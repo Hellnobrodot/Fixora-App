@@ -1,14 +1,7 @@
 name: Fixora OTA Update
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - .github/workflows/eas-update.yml
-      - .github/workflows/verify-fixora-auth.yml
-      - scripts/verify-fixora-auth.mjs
-
+  workflow_dispatch:
 concurrency:
   group: fixora-ota-preview
   cancel-in-progress: true

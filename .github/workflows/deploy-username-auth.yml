@@ -7,12 +7,6 @@ on:
         description: "Email for a one-time signup and profile-trigger test"
         required: false
         type: string
-  push:
-    branches:
-      - main
-    paths:
-      - "supabase/functions/username-auth/**"
-
 permissions:
   contents: read
 

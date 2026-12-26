@@ -1,3 +1,6 @@
+import { visibleVideo } from "./playback";
+import { isVideoMedia } from "./MediaPreview";
+import { useIsFocused } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +21,7 @@ const tabs = [
 type Tab = typeof tabs[number]["label"];
 export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const router = useRouter();
+  const focused = useIsFocused();
   const { session } = useAuth();
   const intro = useRef(new Animated.Value(0)).current;
   const [tab, setTab] = useState<Tab>("Posts");
@@ -40,14 +44,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
 
   const updateActivePost = () => {
     if (!profileViewportHeight.current) return;
-    const top = profileScrollY.current;
-    const bottom = top + profileViewportHeight.current;
-    let mostVisible: { id: string; amount: number } | null = null;
-    postLayouts.current.forEach((frame, id) => {
-      const visible = Math.max(0, Math.min(frame.y + frame.height, bottom) - Math.max(frame.y, top));
-      if (visible > (mostVisible?.amount || 0)) mostVisible = { id, amount: visible };
-    });
-    setActivePostId(current => current === mostVisible?.id ? current : mostVisible?.id || null);
+    const top = profileScrollY.current - profileContentY.current - postsSectionY.current;
+    setActivePostId(visibleVideo(postLayouts.current, videoIds, top, profileViewportHeight.current));
   };
 
   useEffect(() => { Animated.spring(intro, { toValue: 1, damping: 17, stiffness: 105, mass: 0.8, useNativeDriver: true }).start(); }, [intro]);
@@ -57,6 +55,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   useEffect(() => { if (!isSelf) return; return subscribeProfilePosts(() => setPosts([...getProfilePosts()])); }, [isSelf]);
   useEffect(() => {
     let mounted = true;
+    setPublicData(null);
     setLoading(true); setError("");
     if (!profileId || profileId === session?.user.id) {
       if (!session) { setLoading(false); return () => { mounted = false; }; }
@@ -141,6 +140,17 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     likedByMe: Boolean(post.liked_by_me), repostedByMe: Boolean(post.reposted_by_me), savedByMe: Boolean(post.saved_by_me),
   })) : posts;
 
+  const videoIds = new Set<string>(visiblePosts
+    .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
+    .map(post => post.id));
+  const layoutIds = JSON.stringify(visiblePosts.map(post => post.id));
+  useEffect(() => {
+    const ids = new Set(JSON.parse(layoutIds));
+    for (const id of postLayouts.current.keys()) {
+      if (!ids.has(id)) postLayouts.current.delete(id);
+    }
+    updateActivePost();
+  }, [layoutIds, tab]);
   const publish = async () => {
     if (!draft.trim()) return;
     try {
@@ -179,7 +189,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
         <View style={s.tabBar}>{tabs.map(item => <ProfileTab key={item.label} item={item} active={tab === item.label} onPress={() => setTab(item.label)} />)}</View>
-        {tab === "Posts" && <Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} composing={composing} draft={draft} setDraft={setDraft} activePostId={activePostId} onSectionLayout={y => { postsSectionY.current = y; updateActivePost(); }} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y: profileContentY.current + postsSectionY.current + y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} onCancel={() => { setComposing(false); setDraft(""); }} onPublish={publish} />}
+        {tab === "Posts" && <Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} composing={composing} draft={draft} setDraft={setDraft} activePostId={focused ? activePostId : null} onSectionLayout={y => { postsSectionY.current = y; updateActivePost(); }} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} onCancel={() => { setComposing(false); setDraft(""); }} onPublish={publish} />}
         {tab === "Shop" && <ShopTab profileId={isSelf ? undefined : targetProfileId} />}
         {tab === "Services" && <ServicesTab profileId={isSelf ? undefined : targetProfileId} />}
         {tab === "Class" && <ClassesTab profileId={isSelf ? undefined : targetProfileId} />}

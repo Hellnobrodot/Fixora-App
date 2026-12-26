@@ -30,7 +30,7 @@ jobs:
           npm --version
 
       - name: Install dependencies for Expo config
-        run: npm install --no-package-lock --legacy-peer-deps
+        run: npm ci
 
       - name: Install EAS CLI
         run: npm install --global eas-cli

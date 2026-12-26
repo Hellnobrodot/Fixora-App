@@ -1,3 +1,6 @@
+import { visibleVideo, nextMediaIndex } from "./playback";
+import { BlurView } from "expo-blur";
+import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -493,14 +496,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const checkVisiblePostViews = () => {
     if (!communityIsActive || !feedViewportHeight.current) return;
     const top = feedScrollY.current;
-    const bottom = top + feedViewportHeight.current;
-    let mostVisible: { id: string; amount: number } | null = null;
-    postLayouts.current.forEach((frame, id) => {
-      const visible = Math.max(0, Math.min(frame.y + frame.height, bottom) - Math.max(frame.y, top));
-      if (visible > (mostVisible?.amount || 0)) mostVisible = { id, amount: visible };
-      if (visible >= Math.min(frame.height * 0.35, 140)) recordPostViewOnce(id);
-    });
-    setActiveFeedPostId(current => current === mostVisible?.id ? current : mostVisible?.id || null);
+    setActiveFeedPostId(visibleVideo(postLayouts.current, videoIds, top, feedViewportHeight.current, recordPostViewOnce));
   };
   const handleCommunityScroll = (event: any) => {
     onScroll(event);
@@ -801,6 +797,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }));
   const query = searchText.trim().toLowerCase();
   const visiblePosts = posts.filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
+  const videoIds = new Set<string>(visiblePosts
+    .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
+    .map(post => post.id));
+  const layoutIds = JSON.stringify(visiblePosts.map(post => post.id));
+  useEffect(() => {
+    const ids = new Set(JSON.parse(layoutIds));
+    for (const id of postLayouts.current.keys()) {
+      if (!ids.has(id)) postLayouts.current.delete(id);
+    }
+    if (!mediaViewer) checkVisiblePostViews();
+  }, [layoutIds, mediaViewer]);
   const photoViewerItems = visiblePosts.flatMap(post => post.images
     .map((uri, mediaIndex) => ({ postId: post.id, mediaIndex, uri, isVideo: false }))
     .filter(item => Boolean(item.uri) && !isVideoMedia(item.uri)));
@@ -811,8 +818,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const moveMediaViewer = (direction: -1 | 1) => {
     if (!mediaViewer) return;
     const index = viewerItems.findIndex(item => item.postId === mediaViewer.postId && item.mediaIndex === mediaViewer.mediaIndex);
-    const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= viewerItems.length) return;
+    const nextIndex = nextMediaIndex(index, direction, viewerItems.length, mediaViewer.isVideo);
+    if (nextIndex < 0) return;
     const next = viewerItems[nextIndex];
     recordPostViewOnce(next.postId);
     setActiveFeedPostId(next.postId);
@@ -885,7 +892,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   return <View style={feedStyles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
       <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
-      {searchOpen && <View style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></View>}
+      {searchOpen && <Motion.View entering={FadeInDown.duration(200)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
       <View style={feedStyles.tabs}><Text style={[feedStyles.tab, feedStyles.active]}>For You</Text><Text style={feedStyles.tab}>Following</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable disabled={uploadingStory} onPress={chooseStoryCreation} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name={uploadingStory ? "hourglass-outline" : "image-outline"} size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>{uploadingStory ? "Uploading…" : "Create story"}</Text></Pressable>
@@ -893,7 +900,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       </ScrollView>
       {visiblePosts.map((post, index) => {
         const viewerMedia: PostCardViewerMedia | null = mediaViewer?.postId === post.id
-          ? { ...mediaViewer, onClose: () => setMediaViewer(null), onNavigate: moveMediaViewer }
+          ? { ...mediaViewer, singleVideo: videoViewerItems.length === 1, onClose: () => setMediaViewer(null), onNavigate: moveMediaViewer }
           : null;
         return <PostCard key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
@@ -924,7 +931,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     </View>}
     {messagesOpen && <MessagesPage onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
     <Modal visible={storyPickerOpen} transparent animationType="slide" onRequestClose={() => setStoryPickerOpen(false)}>
-      <View style={feedStyles.composeModalRoot}>
+      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
         <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setStoryPickerOpen(false)} />
         <View style={feedStyles.storyPickerSheet}>
           <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create a story</Text><Pressable onPress={() => setStoryPickerOpen(false)} hitSlop={8} accessibilityLabel="Close story options"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
@@ -937,7 +944,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       </View>
     </Modal>
     <Modal visible={composeOpen} transparent animationType="slide" onRequestClose={() => setComposeOpen(false)}>
-      <View style={feedStyles.composeModalRoot}><Pressable style={StyleSheet.absoluteFillObject} onPress={() => setComposeOpen(false)} /><KeyboardAvoidingView style={feedStyles.composeSheet} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} /><Pressable style={StyleSheet.absoluteFillObject} onPress={() => setComposeOpen(false)} /><KeyboardAvoidingView style={feedStyles.composeSheet} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
         <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create post</Text><Pressable onPress={() => setComposeOpen(false)} hitSlop={8} accessibilityLabel="Close post composer"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
         <TextInput autoFocus multiline value={postDraft} onChangeText={setPostDraft} placeholder="Share something with the community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />
         <View style={feedStyles.composeMediaActions}>
@@ -955,7 +962,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       </KeyboardAvoidingView></View>
     </Modal>
     <Modal visible={storyTextOpen} transparent animationType="slide" onRequestClose={() => setStoryTextOpen(false)}>
-      <View style={feedStyles.composeModalRoot}>
+      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
         <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setStoryTextOpen(false)} />
         <KeyboardAvoidingView style={feedStyles.composeSheet} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
           <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Text story</Text><Pressable onPress={() => setStoryTextOpen(false)} hitSlop={8} accessibilityLabel="Close text story"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>

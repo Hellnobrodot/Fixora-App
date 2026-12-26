@@ -1,5 +1,5 @@
-import { Component, useEffect, type ReactNode } from "react";
-import { Image, StyleProp, View, ViewStyle } from "react-native";
+import { Component, useEffect, useState, type ReactNode } from "react";
+import { AppState, Image, StyleProp, View, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 export function isVideoMedia(uri: string, mediaType?: string | null) {
@@ -31,7 +31,7 @@ export function MediaPreview({
 }) {
   return isVideoMedia(uri, mediaType)
     ? <AutoplayVideo uri={uri} style={style} muted={muted} contentFit={contentFit} nativeControls={nativeControls} loop={loop} playing={playing} onPlaybackEnd={onPlaybackEnd} />
-    : <Image source={{ uri }} style={style as any} resizeMode={contentFit === "contain" ? "contain" : "cover"} />;
+    : <Image fadeDuration={210} source={{ uri }} style={style as any} resizeMode={contentFit === "contain" ? "contain" : "cover"} />;
 }
 
 function AutoplayVideo({ uri, style, muted, contentFit, nativeControls, loop, playing, onPlaybackEnd }: {
@@ -81,22 +81,44 @@ function AutoplayVideoPlayer({ videoModule, uri, style, muted, contentFit, nativ
   const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
     videoPlayer.loop = loop;
     videoPlayer.muted = muted;
-    if (playing) videoPlayer.play();
   });
+  const [foreground, setForeground] = useState(AppState.currentState !== "background");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", state => setForeground(state === "active"));
+    return () => listener.remove();
+  }, []);
+  // useVideoPlayer releases its native object on unmount. Never pause it in cleanup.
   useEffect(() => {
     player.loop = loop;
     player.muted = muted;
-  }, [player, loop, muted]);
-  useEffect(() => {
-    if (playing) player.play();
+    if (playing && foreground) player.play();
     else player.pause();
-  }, [player, playing]);
-  useEffect(() => () => player.pause(), [player]);
+  }, [player, playing, foreground, loop, muted]);
+  useEffect(() => {
+    let retried = false;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = ({ status }: { status: string }) => {
+      if (disposed || status !== "error") return;
+      if (retried) { setFailed(true); return; }
+      retried = true;
+      timer = setTimeout(() => {
+        player.replaceAsync(uri).then(() => {
+          if (!disposed && AppState.currentState === "active") player.play();
+        }).catch(() => { if (!disposed) setFailed(true); });
+      }, 800);
+    };
+    const listener = player.addListener("statusChange", check);
+    check(player);
+    return () => { disposed = true; clearTimeout(timer); listener.remove(); };
+  }, [player, uri]);
   useEffect(() => {
     if (!onPlaybackEnd) return;
     const subscription = player.addListener("playToEnd", onPlaybackEnd);
     return () => subscription.remove();
   }, [player, onPlaybackEnd]);
+  if (failed) return <View style={[style, { backgroundColor: "#16191f", alignItems: "center", justifyContent: "center" }]}><Ionicons name="play-circle-outline" size={42} color="#fff" /></View>;
   const VideoView = videoModule.VideoView;
   return <VideoView
     player={player}

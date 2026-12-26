@@ -6,18 +6,19 @@ if (!url || !key) {
   process.exit(1);
 }
 
-const endpoint = new URL("/rest/v1/products?select=id&limit=1", url);
-const response = await fetch(endpoint, {
-  headers: {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    Accept: "application/json",
-  },
-});
-
-if (!response.ok) {
-  console.error(`Supabase smoke test failed: products read returned HTTP ${response.status}.`);
-  process.exit(1);
+for (const [table, column] of [
+  ["products", "id"],
+  ["profiles", "id"],
+  ["follows", "follower_id"],
+  ["posts_feed", "id,media_urls,author_id"],
+]) {
+  const endpoint = new URL(`/rest/v1/${table}?select=${column}&limit=1`, url);
+  const response = await fetch(endpoint, {
+    headers: { apikey: key, Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok || !Array.isArray(await response.json())) {
+    throw new Error(`Supabase smoke test failed for ${table} (HTTP ${response.status}).`);
+  }
+  console.log(`Supabase read passed for ${table}.`);
 }
-
-console.log("Supabase smoke test passed: publishable-key REST read from public.products succeeded.");

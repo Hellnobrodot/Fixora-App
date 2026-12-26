@@ -1,6 +1,7 @@
+import Motion, { FadeInUp } from "react-native-reanimated";
 import { Feather, FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { Alert, Animated, Easing, Image, Pressable, Text, TextInput, View, StyleSheet, ScrollView, Modal, Keyboard, KeyboardAvoidingView, PanResponder, Platform, StatusBar } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
@@ -21,6 +22,7 @@ const bubbleLayout = [
 export type PostCardViewerMedia = {
   uri: string;
   isVideo: boolean;
+  singleVideo?: boolean;
   mediaIndex: number;
   onClose: () => void;
   onNavigate: (direction: -1 | 1) => void;
@@ -57,7 +59,7 @@ export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [previewMediaIndex, setPreviewMediaIndex] = useState(0);
   const [interactionPaused, setInteractionPaused] = useState(false);
-  const [viewerSwipeActive, setViewerSwipeActive] = useState(false);
+
   const [commentText, setCommentText] = useState("");
   const [localComments, setLocalComments] = useState<Array<any>>(initialComments);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
@@ -85,15 +87,15 @@ export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", 
   const viewerPanGesture = useMemo(() => Gesture.Pan()
     .runOnJS(true)
     .minDistance(18)
-    .onBegin(() => setViewerSwipeActive(true))
+
     .onEnd(event => {
       if (Math.abs(event.translationX) >= 55 && Math.abs(event.translationX) > Math.abs(event.translationY)) {
         navigateViewer(event.translationX < 0 ? 1 : -1);
       } else if (Math.abs(event.translationY) >= 55 && Math.abs(event.translationY) > Math.abs(event.translationX)) {
-        navigateViewer(event.translationY > 0 ? 1 : -1);
+        navigateViewer(event.translationY < 0 ? 1 : -1);
       }
     })
-    .onFinalize(() => setViewerSwipeActive(false)), [navigateViewer]);
+, [navigateViewer]);
   const pauseForInteraction = useCallback(() => {
     setInteractionPaused(true);
     if (interactionResumeTimer.current) clearTimeout(interactionResumeTimer.current);
@@ -417,11 +419,11 @@ export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", 
         <MediaPreview uri={imageUris[0]} style={styles.postImage} muted playing={mediaPlaybackActive && !pausePreviewPlayback && !fullscreenMedia && !commentsOpen && !interactionPaused} contentFit="cover" />{imageHeartOverlay(0)}
       </Pressable>
     ) : imageUris.length > 1 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.postImageRow} onScrollEndDrag={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))} onMomentumScrollEnd={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))}>{imageUris.map((uri, index) => <Pressable key={uri + "-" + index} onPress={() => handleMediaTap(index)} accessibilityRole="button" accessibilityLabel={isVideoMedia(uri) ? "Open video full screen" : "Open photo full screen"} accessibilityHint="Double tap to like" testID={"post-media-open-" + index} style={[styles.postImageMultipleTap, isVideoMedia(uri) && styles.postVideoMultipleTap]}><MediaPreview uri={uri} style={styles.postImageMultiple} muted playing={mediaPlaybackActive && !pausePreviewPlayback && !fullscreenMedia && !commentsOpen && !interactionPaused && previewMediaIndex === index} contentFit="cover" />{imageHeartOverlay(index)}</Pressable>)}</ScrollView>
+      <ScrollView horizontal snapToInterval={248} decelerationRate="fast" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.postImageRow} onScrollEndDrag={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))} onMomentumScrollEnd={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))}>{imageUris.map((uri, index) => <Pressable key={uri + "-" + index} onPress={() => handleMediaTap(index)} accessibilityRole="button" accessibilityLabel={isVideoMedia(uri) ? "Open video full screen" : "Open photo full screen"} accessibilityHint="Double tap to like" testID={"post-media-open-" + index} style={[styles.postImageMultipleTap, isVideoMedia(uri) && styles.postVideoMultipleTap]}><MediaPreview uri={uri} style={styles.postImageMultiple} muted playing={mediaPlaybackActive && !pausePreviewPlayback && !fullscreenMedia && !commentsOpen && !interactionPaused && previewMediaIndex === index} contentFit="cover" />{imageHeartOverlay(index)}</Pressable>)}</ScrollView>
     ) : null}
     {renderActionBar()}
     <Modal visible={Boolean(fullscreenMedia)} animationType="none" onRequestClose={closeFullscreenMedia} statusBarTranslucent>
-      <View style={styles.mediaViewerRoot}>
+      <GestureHandlerRootView style={styles.mediaViewerRoot}>
         <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
         <SafeAreaView edges={["top", "bottom"]} style={styles.mediaViewerSafeArea}>
           <View style={styles.mediaViewerHeader}>
@@ -432,8 +434,8 @@ export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", 
             {fullscreenMedia?.isVideo && <Pressable onPress={() => setViewerMuted(value => !value)} accessibilityRole="button" accessibilityLabel={viewerMuted ? "Unmute video" : "Mute video"} style={styles.mediaViewerSound}><Ionicons name={viewerMuted ? "volume-mute" : "volume-high"} size={22} color="#fff" /></Pressable>}
             <Pressable onPress={closeFullscreenMedia} accessibilityRole="button" accessibilityLabel="Close full-screen media" testID="fullscreen-media-close" style={styles.mediaViewerClose}><Ionicons name="close" size={26} color="#fff" /></Pressable>
           </View>
-          <View style={styles.mediaViewerMediaArea}>
-            {fullscreenMedia?.isVideo ? <MediaPreview key={fullscreenMedia.uri} uri={fullscreenMedia.uri} style={styles.mediaViewerContent} muted={viewerMuted} contentFit="contain" nativeControls={false} loop={false} playing={Boolean(!commentsOpen && !interactionPaused && !viewerSwipeActive)} onPlaybackEnd={() => {
+          <Motion.View key={fullscreenMedia?.uri} entering={FadeInUp.duration(185)} style={styles.mediaViewerMediaArea}>
+            {fullscreenMedia?.isVideo ? <MediaPreview key={fullscreenMedia.uri} uri={fullscreenMedia.uri} style={styles.mediaViewerContent} muted={viewerMuted} contentFit="contain" nativeControls={false} loop={!viewerMedia || viewerMedia.singleVideo} playing={!commentsOpen} onPlaybackEnd={() => {
               if (fullscreenMedia && endedVideoUri.current !== fullscreenMedia.uri) {
                 endedVideoUri.current = fullscreenMedia.uri;
                 viewerNavigateRef.current(1);
@@ -444,13 +446,13 @@ export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", 
             </GestureDetector>
             {imageHeartOverlay(viewerMedia?.mediaIndex ?? 0)}
             <CarouselIndicator count={viewerCarouselUris.length} index={viewerCarouselIndex} style={styles.viewerCarouselIndicator} />
-          </View>
+          </Motion.View>
           <ScrollView style={styles.mediaViewerDetails} contentContainerStyle={styles.mediaViewerDetailsContent} showsVerticalScrollIndicator={false}>
             {!!text.trim() && <Text style={styles.mediaViewerCaption}>{text}</Text>}
             {renderActionBar(true)}
           </ScrollView>
         </SafeAreaView>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
     <Modal visible={commentsOpen} transparent animationType="slide" onRequestClose={() => setCommentsOpen(false)}>
       <View style={styles.modalRoot}>

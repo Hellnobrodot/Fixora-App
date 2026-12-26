@@ -16,8 +16,15 @@ This is a **native mobile app**, not a web app. The starter uses Expo/React Nati
 Home, Shop, Repair, Community, Learn, Profile.
 
 ## Run
-npm install
-npx expo start
+Use Node 24 and run `npm ci`. Copy `.env.example` to `.env` and fill in the Supabase publishable key for the existing project. Keep service keys out of the app. Run `npx expo start`.
+
+## Checks and releases
+
+- Run `npx tsc --noEmit` and `node --test scripts/playback.test.mjs`.
+- Run `node --env-file=.env scripts/check-supabase-connection.mjs` to test public REST reads.
+- Run `npx expo export --platform android --platform ios` to check both bundles.
+- On a signed-in device, scroll between videos, open a reel, swipe up and down, background and resume, and close it. Open your own and another profile, switch tabs and return to the feed. Check for a single active player and no audio after leaving.
+- GitHub Actions releases are manual. The APK job needs `EXPO_TOKEN` in GitHub and the two Expo public variables from `.env.example` in the EAS build environment. The OTA job needs those three values as GitHub Actions secrets. The username-auth deployment also needs `SUPABASE_ACCESS_TOKEN`. Pushing source alone does not update installed apps.
 
 ## Email verification codes
 
