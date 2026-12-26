@@ -16,7 +16,7 @@ export default function Home() {
   }
 
   if (!session) {
-    return <Redirect href="/sign-in" />;
+    return <Redirect href="/welcome" />;
   }
 
   return <MainPager initial="home" />;

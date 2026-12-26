@@ -1,14 +1,29 @@
+import { AuthScene, Help, useCooldown } from "../components/AuthScene";
+import { useIsFocused } from "@react-navigation/native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../constants/theme";
 import { useAuth } from "../data/AuthContext";
 import { PasswordField } from "../components/PasswordField";
 
 export default function ForgotPassword() {
+  const { left, start } = useCooldown();
   const router = useRouter();
-  const { requestPasswordReset, verifyPasswordResetCode, updatePassword } = useAuth();
-  const [step, setStep] = useState<"email" | "code" | "password" | "done">("email");
+  const { requestPasswordReset, verifyPasswordResetCode, updatePassword } =
+    useAuth();
+  const [step, setStep] = useState<"email" | "code" | "password" | "done">(
+    "email",
+  );
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -26,9 +41,15 @@ export default function ForgotPassword() {
       setBusy(true);
       try {
         await requestPasswordReset(email);
+        start();
+        setCode("");
         setStep("code");
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "We couldn't send the reset code. Try again.");
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "We couldn't send the reset code. Try again.",
+        );
       } finally {
         setBusy(false);
       }
@@ -44,7 +65,11 @@ export default function ForgotPassword() {
         await verifyPasswordResetCode(email, code);
         setStep("password");
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "We couldn't verify that code. Check it and try again.");
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "We couldn't verify that code. Check it and try again.",
+        );
       } finally {
         setBusy(false);
       }
@@ -63,58 +88,181 @@ export default function ForgotPassword() {
       await updatePassword(password);
       setStep("done");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "We couldn't update your password. Request a new code and try again.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "We couldn't update your password. Request a new code and try again.",
+      );
     } finally {
       setBusy(false);
     }
   };
 
-  return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Pressable onPress={() => router.back()} style={s.back}><Text style={s.backText}>‹  Back</Text></Pressable>
-    <View style={s.form}>
-      <Text style={s.eyebrow}>ACCOUNT RECOVERY</Text>
-      <Text style={s.title}>{step === "done" ? "Password updated" : step === "password" ? "Choose a new password" : "Reset your password"}</Text>
-      <Text style={s.subtitle}>
-        {step === "email" ? "Enter your email and we’ll send a verification code." :
-          step === "code" ? `Enter the reset code sent to ${email.trim().toLowerCase()}.` :
-            step === "password" ? "Use at least 8 characters for your new password." :
-              "Your password has been changed. You can sign in with it now."}
-      </Text>
-      {step === "email" && <>
-        <Text style={s.label}>Email address</Text>
-        <TextInput autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.muted} style={s.input} />
-      </>}
-      {step === "code" && <>
-        <Text style={s.label}>Reset code</Text>
-        <TextInput autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" keyboardType="number-pad" maxLength={8} value={code} onChangeText={setCode} placeholder="Enter your email code" placeholderTextColor={colors.muted} style={s.input} />
-        <Pressable disabled={busy} onPress={() => { setError(""); setStep("email"); }} style={s.returnLink}><Text style={s.returnText}>Change email address</Text></Pressable>
-      </>}
-      {step === "password" && <>
-        <Text style={s.label}>New password</Text>
-        <PasswordField autoComplete="new-password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" placeholderTextColor={colors.muted} wrapperStyle={s.passwordWrap} inputStyle={s.passwordInput} />
-        <Text style={[s.label, { marginTop: 15 }]}>Confirm new password</Text>
-        <PasswordField autoComplete="new-password" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Enter it again" placeholderTextColor={colors.muted} wrapperStyle={s.passwordWrap} inputStyle={s.passwordInput} />
-      </>}
-      {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-      {step === "code" && <Pressable disabled={busy} onPress={async () => {
-        setError("");
-        setBusy(true);
-        try {
-          await requestPasswordReset(email);
-        } catch (reason) {
-          setError(reason instanceof Error ? reason.message : "We couldn't resend the reset code. Try again.");
-        } finally {
-          setBusy(false);
-        }
-      }} style={s.returnLink}><Text style={s.returnText}>{busy ? "Sending…" : "Resend code"}</Text></Pressable>}
-      <Pressable disabled={busy || step === "done"} onPress={step === "done" ? undefined : submit} style={[s.primary, (busy || step === "done") && s.disabled]}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryText}>{step === "email" ? "Send reset code" : step === "code" ? "Verify code" : step === "password" ? "Save new password" : "Password updated"}</Text>}
-      </Pressable>
-      <Pressable onPress={() => router.replace("/sign-in" as never)} style={s.returnLink}>
-        <Text style={s.returnText}>Back to username sign in</Text>
-      </Pressable>
-    </View>
-  </ScrollView></SafeAreaView>;
+  return (
+    <AuthScene
+      index={1}
+      back={() =>
+        router.canGoBack() ? router.back() : router.replace("/welcome")
+      }
+    >
+      <View style={s.form}>
+        <Text style={s.eyebrow}>ACCOUNT RECOVERY</Text>
+        <Text style={s.title}>
+          {step === "done"
+            ? "Password updated"
+            : step === "password"
+              ? "Choose a new password"
+              : "Reset your password"}
+        </Text>
+        <Text style={s.subtitle}>
+          {step === "email"
+            ? "Enter your email and we’ll send a verification code."
+            : step === "code"
+              ? `If this address is registered, check ${email.trim().toLowerCase()} for a code or reset link.`
+              : step === "password"
+                ? "Use at least 8 characters for your new password."
+                : "Your password has been changed. You can sign in with it now."}
+        </Text>
+        {step === "email" && (
+          <>
+            <Text style={s.label}>Email address</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+            />
+          </>
+        )}
+        {step === "code" && (
+          <>
+            <Text style={s.label}>Reset code</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="one-time-code"
+              keyboardType="number-pad"
+              maxLength={10}
+              value={code}
+              onChangeText={setCode}
+              placeholder="Enter your email code"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+            />
+            <Pressable
+              disabled={busy}
+              onPress={() => {
+                setError("");
+                setStep("email");
+              }}
+              style={s.returnLink}
+            >
+              <Text style={s.returnText}>Change email address</Text>
+            </Pressable>
+          </>
+        )}
+        {step === "password" && (
+          <>
+            <Text style={s.label}>New password</Text>
+            <PasswordField
+              autoComplete="new-password"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 8 characters"
+              placeholderTextColor={colors.muted}
+              wrapperStyle={s.passwordWrap}
+              inputStyle={s.passwordInput}
+            />
+            <Text style={[s.label, { marginTop: 15 }]}>
+              Confirm new password
+            </Text>
+            <PasswordField
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Enter it again"
+              placeholderTextColor={colors.muted}
+              wrapperStyle={s.passwordWrap}
+              inputStyle={s.passwordInput}
+            />
+          </>
+        )}
+        {!!error && (
+          <Text accessibilityRole="alert" style={s.error}>
+            {error}
+          </Text>
+        )}
+        {step === "code" && (
+          <Help>
+            Check spam and use the newest code. If your email contains a reset
+            link, open it on this phone. If you used a different address, change
+            it above.
+          </Help>
+        )}
+        {step === "code" && (
+          <Pressable
+            disabled={busy || left > 0}
+            onPress={async () => {
+              setError("");
+              setBusy(true);
+              try {
+                await requestPasswordReset(email);
+                start();
+                setCode("");
+              } catch (reason) {
+                setError(
+                  reason instanceof Error
+                    ? reason.message
+                    : "We couldn't resend the reset code. Try again.",
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+            style={s.returnLink}
+          >
+            <Text style={s.returnText}>
+              {left
+                ? "Resend code · " + left + "s"
+                : busy
+                  ? "Sending…"
+                  : "Resend code"}
+            </Text>
+          </Pressable>
+        )}
+        <Pressable
+          disabled={busy}
+          onPress={step === "done" ? () => router.replace("/") : submit}
+          style={[s.primary, busy && s.disabled]}
+        >
+          {busy ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={s.primaryText}>
+              {step === "email"
+                ? "Send reset code"
+                : step === "code"
+                  ? "Verify code"
+                  : step === "password"
+                    ? "Save new password"
+                    : "Continue"}
+            </Text>
+          )}
+        </Pressable>
+        <Pressable
+          onPress={() => router.replace("/sign-in" as never)}
+          style={s.returnLink}
+        >
+          <Text style={s.returnText}>Back to username sign in</Text>
+        </Pressable>
+      </View>
+    </AuthScene>
+  );
 }
 
 const s = StyleSheet.create({
@@ -122,17 +270,48 @@ const s = StyleSheet.create({
   content: { flexGrow: 1, padding: 24, justifyContent: "center" },
   back: { position: "absolute", top: 18, left: 22, padding: 8, zIndex: 1 },
   backText: { color: colors.blue, fontWeight: "700", fontSize: 15 },
-  form: { width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 28 },
-  eyebrow: { color: colors.blue, fontSize: 11, fontWeight: "800", letterSpacing: 1.5, marginBottom: 9 },
-  title: { color: colors.ink, fontSize: 27, fontWeight: "800" },
-  subtitle: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 22 },
-  label: { color: colors.ink, fontSize: 12, fontWeight: "800", marginBottom: 7 },
-  input: { minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: 14, color: colors.ink },
+  form: { width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 12 },
+  eyebrow: {
+    color: colors.blue,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginBottom: 9,
+  },
+  title: { color: colors.ink, fontSize: 31, fontWeight: "800" },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 8,
+    marginBottom: 22,
+  },
+  label: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: "800",
+    marginBottom: 7,
+  },
+  input: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    color: colors.ink,
+  },
   passwordWrap: {},
   passwordInput: { fontSize: 14 },
   error: { color: "#D74747", fontSize: 13, marginTop: 12 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
-  primary: { minHeight: 52, borderRadius: radius.md, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", marginTop: 18 },
+  primary: {
+    minHeight: 52,
+    borderRadius: 28,
+    backgroundColor: colors.blue,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 18,
+  },
   primaryText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   returnLink: { alignSelf: "center", padding: 10, marginTop: 12 },
   returnText: { color: colors.blue, fontSize: 12, fontWeight: "700" },

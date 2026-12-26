@@ -7,20 +7,39 @@ export function isValidUsername(value: string) {
 }
 
 export function authMessage(error: unknown, fallback: string) {
-  const candidate = error as { code?: string; message?: string; status?: number } | null;
+  const candidate = error as {
+    code?: string;
+    message?: string;
+    status?: number;
+  } | null;
   const code = String(candidate?.code || "").toLowerCase();
   const message = String(candidate?.message || "").toLowerCase();
 
-  if (code === "user_already_exists" || message.includes("already registered") || message.includes("already exists")) {
+  if (
+    code === "user_already_exists" ||
+    message.includes("already registered") ||
+    message.includes("already exists")
+  ) {
     return "That email is already registered. Sign in or reset your password.";
   }
-  if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
-    return "Confirm your email from the link we sent, then try again.";
+  if (
+    code === "email_not_confirmed" ||
+    message.includes("email not confirmed")
+  ) {
+    return "Verify your email before signing in.";
   }
+  if (candidate?.status === 504 || code === "request_timeout") {
+    return "The request timed out. Check your inbox before trying again in a minute.";
+  }
+  if (candidate?.status === 0 || message.includes("network request failed"))
+    return "Check your connection and try again.";
   if (candidate?.status === 429) {
     return "Too many attempts. Wait a moment and try again.";
   }
-  if (message.includes("username") && (message.includes("duplicate") || message.includes("already"))) {
+  if (
+    message.includes("username") &&
+    (message.includes("duplicate") || message.includes("already"))
+  ) {
     return "That username is already taken.";
   }
   return fallback;

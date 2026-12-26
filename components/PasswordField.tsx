@@ -4,16 +4,17 @@ import { Pressable, StyleSheet, TextInput, type StyleProp, type TextInputProps, 
 import { colors, radius } from "../constants/theme";
 
 type PasswordFieldProps = Omit<TextInputProps, "secureTextEntry"> & {
+  ref?: import("react").Ref<TextInput>;
   inputStyle?: StyleProp<TextStyle>;
   wrapperStyle?: StyleProp<ViewStyle>;
 };
 
-export function PasswordField({ inputStyle, wrapperStyle, ...inputProps }: PasswordFieldProps) {
+export function PasswordField({ ref, inputStyle, wrapperStyle, ...inputProps }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
     <View style={[styles.wrapper, wrapperStyle]}>
-      <TextInput {...inputProps} secureTextEntry={!visible} style={[styles.input, inputStyle]} />
+      <TextInput ref={ref} autoCapitalize="none" autoCorrect={false} {...inputProps} secureTextEntry={!visible} style={[styles.input, inputStyle]} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={visible ? "Hide password" : "Show password"}

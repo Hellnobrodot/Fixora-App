@@ -1,6 +1,17 @@
+import { AuthScene, Help, useCooldown } from "../components/AuthScene";
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { colors, radius } from "../constants/theme";
 import { useAuth } from "../data/AuthContext";
 import { isValidUsername, normalizeUsername } from "../data/authValidation";
@@ -8,7 +19,18 @@ import { PasswordField } from "../components/PasswordField";
 
 export default function SignUp() {
   const router = useRouter();
-  const { session, loading: authLoading, signUp, verifySignUpCode, resendSignUpCode } = useAuth();
+  const { verify } = useLocalSearchParams<{ verify?: string }>();
+  const [stage, setStage] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const { left, start } = useCooldown();
+  const focused = useIsFocused();
+  const {
+    session,
+    loading: authLoading,
+    signUp,
+    verifySignUpCode,
+    resendSignUpCode,
+  } = useAuth();
   const [fullName, setFullName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
@@ -18,24 +40,44 @@ export default function SignUp() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [awaitingCode, setAwaitingCode] = useState(false);
+  const [awaitingCode, setAwaitingCode] = useState(verify === "yes");
   const [verificationCode, setVerificationCode] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (!authLoading && session) router.replace("/");
-  }, [authLoading, session, router]);
+    if (focused && !authLoading && session) router.replace("/");
+  }, [focused, authLoading, session, router]);
 
   const submit = async () => {
     setError("");
     setMessage("");
+    if (stage === 0) {
+      if (!fullName.trim() || !lastName.trim()) {
+        setError("Enter your full name and last name.");
+        return;
+      }
+      if (!isValidUsername(username)) {
+        setError(
+          "Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.",
+        );
+        return;
+      }
+      setStage(1);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
     if (!fullName.trim() || !lastName.trim() || !email.trim()) {
       setError("Enter your full name, last name, and email address.");
       return;
     }
     if (!isValidUsername(username)) {
-      setError("Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.");
+      setError(
+        "Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.",
+      );
       return;
     }
     if (password.length < 8) {
@@ -59,12 +101,14 @@ export default function SignUp() {
       });
       if (result.needsEmailConfirmation) {
         setAwaitingCode(true);
-        setMessage(`We sent a verification code to ${email.trim().toLowerCase()}.`);
-      } else {
-        router.replace("/");
+        start();
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "We couldn't create your account. Check your details and try again.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "We couldn't create your account. Check your details and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -79,9 +123,12 @@ export default function SignUp() {
     setBusy(true);
     try {
       await verifySignUpCode(email, verificationCode);
-      router.replace("/");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "We couldn't verify your email. Check the code and try again.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "We couldn't verify your email. Check the code and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -89,58 +136,225 @@ export default function SignUp() {
 
   const resendCode = async () => {
     setError("");
+    if (!email.trim().includes("@")) {
+      setError("Enter your email address.");
+      return;
+    }
     setResending(true);
     try {
       await resendSignUpCode(email);
-      setMessage(`A new verification code was sent to ${email.trim().toLowerCase()}.`);
+      start();
+      setVerificationCode("");
+      setMessage("Check your inbox and spam folder for the latest code.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "We couldn't resend the verification code. Try again.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "We couldn't resend the verification code. Try again.",
+      );
     } finally {
       setResending(false);
     }
   };
 
-  const field = (label: string, value: string, setter: (next: string) => void, placeholder: string, options: { email?: boolean; secure?: boolean; username?: boolean } = {}) => (
+  const field = (
+    label: string,
+    value: string,
+    setter: (next: string) => void,
+    placeholder: string,
+    options: { email?: boolean; secure?: boolean; username?: boolean } = {},
+  ) => (
     <View style={s.field} key={label}>
       <Text style={s.label}>{label}</Text>
-      {options.secure
-        ? <PasswordField value={value} onChangeText={setter} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" placeholder={placeholder} placeholderTextColor={colors.muted} wrapperStyle={s.passwordWrap} inputStyle={s.passwordInput} />
-        : <TextInput value={value} onChangeText={setter} autoCapitalize={options.email || options.username ? "none" : "words"} autoCorrect={false} autoComplete={options.email ? "email" : options.username ? "username-new" : "off"} keyboardType={options.email ? "email-address" : "default"} placeholder={placeholder} placeholderTextColor={colors.muted} style={s.input} />}
+      {options.secure ? (
+        <PasswordField
+          value={value}
+          onChangeText={setter}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          wrapperStyle={s.passwordWrap}
+          inputStyle={s.passwordInput}
+        />
+      ) : (
+        <TextInput
+          value={value}
+          onChangeText={setter}
+          autoCapitalize={options.email || options.username ? "none" : "words"}
+          autoCorrect={false}
+          autoComplete={
+            options.email ? "email" : options.username ? "username-new" : "off"
+          }
+          keyboardType={options.email ? "email-address" : "default"}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          style={s.input}
+        />
+      )}
     </View>
   );
 
-  return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Pressable onPress={() => router.back()} style={s.back}><Text style={s.backText}>‹  Back</Text></Pressable>
-    <View style={s.form}>
-      <Text style={s.eyebrow}>JOIN THE COMMUNITY</Text>
-      <Text style={s.title}>{awaitingCode ? "Verify your email" : "Create your account"}</Text>
-      <Text style={s.subtitle}>{awaitingCode ? `Enter the code we sent to ${email.trim().toLowerCase()}.` : "Set up your Fixora profile to connect with the community."}</Text>
-      {awaitingCode ? <>
-        <Text style={s.label}>Verification code</Text>
-        <TextInput value={verificationCode} onChangeText={setVerificationCode} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" keyboardType="number-pad" maxLength={8} placeholder="Enter your email code" placeholderTextColor={colors.muted} style={s.input} />
-        <Pressable disabled={resending || busy} onPress={() => void resendCode()} style={s.resend}><Text style={s.resendText}>{resending ? "Sending…" : "Resend code"}</Text></Pressable>
-        <Pressable onPress={() => { setAwaitingCode(false); setVerificationCode(""); setError(""); setMessage(""); }} style={s.resend}><Text style={s.resendText}>Edit account details</Text></Pressable>
-      </> : <>
-        {field("Full name", fullName, setFullName, "Your first and middle names")}
-        {field("Last name", lastName, setLastName, "Your last name")}
-        {field("Username", username, setUsername, "Choose a username", { username: true })}
-        <Text style={s.hint}>3–30 characters: letters, numbers, dots, underscores, or hyphens.</Text>
-        {field("Email address", email, setEmail, "you@example.com", { email: true })}
-        {field("Location (optional)", location, setLocation, "City or area")}
-        {field("Password", password, setPassword, "At least 8 characters", { secure: true })}
-        {field("Confirm password", confirmPassword, setConfirmPassword, "Enter your password again", { secure: true })}
-      </>}
-      {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-      {!!message && <Text accessibilityRole="alert" style={s.message}>{message}</Text>}
-      <Pressable disabled={busy || authLoading || resending} onPress={awaitingCode ? confirmEmail : submit} style={[s.primary, (busy || authLoading || resending) && s.disabled]}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryText}>{awaitingCode ? "Verify email" : "Create account"}</Text>}
-      </Pressable>
-      <View style={s.signinRow}>
-        <Text style={s.signinPrompt}>Already have an account?</Text>
-        <Pressable onPress={() => router.replace("/sign-in" as never)}><Text style={s.signinLink}> Sign in</Text></Pressable>
+  return (
+    <AuthScene
+      index={awaitingCode ? 2 : stage}
+      back={() =>
+        stage === 1 && !awaitingCode
+          ? setStage(0)
+          : router.canGoBack()
+            ? router.back()
+            : router.replace("/welcome")
+      }
+    >
+      <View style={s.form}>
+        <Text style={s.eyebrow}>
+          JOIN THE COMMUNITY · {awaitingCode ? 3 : stage + 1} / 3
+        </Text>
+        <Text style={s.title}>
+          {awaitingCode ? "Verify your email" : "Create your account"}
+        </Text>
+        <Text style={s.subtitle}>
+          {awaitingCode
+            ? "Enter your email code or request a new one below."
+            : "Set up your Fixora profile to connect with the community."}
+        </Text>
+        {awaitingCode ? (
+          <>
+            {verify === "yes" ? (
+              field("Email address", email, setEmail, "you@example.com", {
+                email: true,
+              })
+            ) : (
+              <Text style={s.subtitle}>{email}</Text>
+            )}
+            <Text style={s.label}>Verification code</Text>
+            <TextInput
+              value={verificationCode}
+              onChangeText={setVerificationCode}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="one-time-code"
+              keyboardType="number-pad"
+              maxLength={10}
+              placeholder="Enter your email code"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+            />
+            <Pressable
+              disabled={left > 0 || resending || busy}
+              onPress={() => void resendCode()}
+              style={s.resend}
+            >
+              <Text style={s.resendText}>
+                {left
+                  ? "Resend code · " + left + "s"
+                  : resending
+                    ? "Sending…"
+                    : "Resend code"}
+              </Text>
+            </Pressable>
+            <Help>
+              Check spam and confirm the address. Use only the newest code. If
+              your email contains a confirmation link, open it on this phone.
+            </Help>
+            <Pressable
+              onPress={() => {
+                setAwaitingCode(false);
+                setVerificationCode("");
+                setError("");
+                setMessage("");
+              }}
+              style={s.resend}
+            >
+              <Text style={s.resendText}>Edit account details</Text>
+            </Pressable>
+          </>
+        ) : stage === 0 ? (
+          <>
+            {field(
+              "Full name",
+              fullName,
+              setFullName,
+              "Your first and middle names",
+            )}
+            {field("Last name", lastName, setLastName, "Your last name")}
+            {field("Username", username, setUsername, "Choose a username", {
+              username: true,
+            })}
+            <Text style={s.hint}>
+              3–30 characters: letters, numbers, dots, underscores, or hyphens.
+            </Text>
+          </>
+        ) : (
+          <>
+            {field("Email address", email, setEmail, "you@example.com", {
+              email: true,
+            })}
+            <Pressable
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded(!expanded)}
+              style={{ paddingVertical: 14 }}
+            >
+              <Text style={s.resendText}>
+                Location (optional) {expanded ? "−" : "+"}
+              </Text>
+            </Pressable>
+            {expanded &&
+              field(
+                "Location (optional)",
+                location,
+                setLocation,
+                "City or area",
+              )}
+            {field("Password", password, setPassword, "At least 8 characters", {
+              secure: true,
+            })}
+            {field(
+              "Confirm password",
+              confirmPassword,
+              setConfirmPassword,
+              "Enter your password again",
+              { secure: true },
+            )}
+          </>
+        )}
+        {!!error && (
+          <Text accessibilityRole="alert" style={s.error}>
+            {error}
+          </Text>
+        )}
+        {!!message && (
+          <Text accessibilityRole="alert" style={s.message}>
+            {message}
+          </Text>
+        )}
+        <Pressable
+          disabled={busy || authLoading || resending}
+          onPress={awaitingCode ? confirmEmail : submit}
+          style={[s.primary, (busy || authLoading || resending) && s.disabled]}
+        >
+          {busy ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={s.primaryText}>
+              {awaitingCode
+                ? "Verify email"
+                : stage === 0
+                  ? "Continue"
+                  : "Create account"}
+            </Text>
+          )}
+        </Pressable>
+        <View style={s.signinRow}>
+          <Text style={s.signinPrompt}>Already have an account?</Text>
+          <Pressable onPress={() => router.replace("/sign-in" as never)}>
+            <Text style={s.signinLink}> Sign in</Text>
+          </Pressable>
+        </View>
       </View>
-    </View>
-  </ScrollView></SafeAreaView>;
+    </AuthScene>
+  );
 }
 
 const s = StyleSheet.create({
@@ -148,19 +362,62 @@ const s = StyleSheet.create({
   content: { flexGrow: 1, padding: 24 },
   back: { padding: 8, alignSelf: "flex-start", marginLeft: -8, marginTop: 4 },
   backText: { color: colors.blue, fontWeight: "700", fontSize: 15 },
-  form: { width: "100%", maxWidth: 480, alignSelf: "center", paddingBottom: 36 },
-  eyebrow: { color: colors.blue, fontSize: 11, fontWeight: "800", letterSpacing: 1.5, marginTop: 13, marginBottom: 9 },
-  title: { color: colors.ink, fontSize: 27, fontWeight: "800", letterSpacing: -0.5 },
-  subtitle: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 12 },
+  form: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+    paddingBottom: 36,
+  },
+  eyebrow: {
+    color: colors.blue,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginTop: 13,
+    marginBottom: 9,
+  },
+  title: {
+    color: colors.ink,
+    fontSize: 31,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 8,
+    marginBottom: 12,
+  },
   field: { marginTop: 12 },
-  label: { color: colors.ink, fontSize: 12, fontWeight: "800", marginBottom: 7 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: 14, color: colors.ink, backgroundColor: colors.card },
+  label: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: "800",
+    marginBottom: 7,
+  },
+  input: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    color: colors.ink,
+    backgroundColor: colors.card,
+  },
   passwordWrap: {},
   passwordInput: { fontSize: 14 },
   hint: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
   error: { color: "#D74747", fontSize: 13, lineHeight: 19, marginTop: 14 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
-  primary: { minHeight: 52, borderRadius: radius.md, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", marginTop: 19 },
+  primary: {
+    minHeight: 52,
+    borderRadius: 28,
+    backgroundColor: colors.blue,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 19,
+  },
   primaryText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   signinRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
   signinPrompt: { color: colors.muted, fontSize: 13 },

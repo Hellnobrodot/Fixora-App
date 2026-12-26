@@ -1,8 +1,23 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
-import { isSupabaseConfigured, requireSupabaseConfig, supabase } from "../supabase";
-import { authMessage, isValidUsername, normalizeUsername } from "./authValidation";
+import {
+  isSupabaseConfigured,
+  requireSupabaseConfig,
+  supabase,
+} from "../supabase";
+import {
+  authMessage,
+  isValidUsername,
+  normalizeUsername,
+} from "./authValidation";
 
 export type SignUpInput = {
   fullName: string;
@@ -34,7 +49,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function readLinkParams(url: string) {
   const beforeHash = url.split("#", 1)[0];
-  const query = beforeHash.includes("?") ? beforeHash.slice(beforeHash.indexOf("?") + 1) : "";
+  const query = beforeHash.includes("?")
+    ? beforeHash.slice(beforeHash.indexOf("?") + 1)
+    : "";
   const fragment = url.includes("#") ? url.slice(url.indexOf("#") + 1) : "";
   const params: Record<string, string> = {};
   for (const entry of `${query}&${fragment}`.split("&")) {
@@ -43,7 +60,9 @@ function readLinkParams(url: string) {
     const key = splitAt < 0 ? entry : entry.slice(0, splitAt);
     const value = splitAt < 0 ? "" : entry.slice(splitAt + 1);
     try {
-      params[decodeURIComponent(key.replace(/\+/g, " "))] = decodeURIComponent(value.replace(/\+/g, " "));
+      params[decodeURIComponent(key.replace(/\+/g, " "))] = decodeURIComponent(
+        value.replace(/\+/g, " "),
+      );
     } catch {
       // Ignore malformed URL parameters; Supabase will reject an invalid token.
     }
@@ -51,12 +70,26 @@ function readLinkParams(url: string) {
   return params;
 }
 
-function isOtpType(value: string): value is "signup" | "invite" | "magiclink" | "recovery" | "email_change" | "email" {
-  return ["signup", "invite", "magiclink", "recovery", "email_change", "email"].includes(value);
+function isOtpType(
+  value: string,
+): value is
+  "signup" | "invite" | "magiclink" | "recovery" | "email_change" | "email" {
+  return [
+    "signup",
+    "invite",
+    "magiclink",
+    "recovery",
+    "email_change",
+    "email",
+  ].includes(value);
 }
 
 async function functionErrorMessage(error: unknown) {
   const context = (error as { context?: Response } | null)?.context;
+  if (!context || context.status >= 500)
+    return "Sign-in is unavailable. Try your email address or try again shortly.";
+  if (context.status === 429)
+    return "Too many attempts. Wait a moment and try again.";
   if (context && typeof context.clone === "function") {
     try {
       const body = await context.clone().json();
@@ -103,11 +136,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const params = readLinkParams(url);
       const type = params.type || "";
       if (params.error || params.error_description) {
-        setAuthLinkError("That email link is invalid or expired. Request a new one and try again.");
+        setAuthLinkError(
+          "That email link is invalid or expired. Request a new one and try again.",
+        );
         setLoading(false);
         return;
       }
-      if (!params.code && !params.token_hash && !(params.access_token && params.refresh_token)) return;
+      if (
+        !params.code &&
+        !params.token_hash &&
+        !(params.access_token && params.refresh_token)
+      )
+        return;
       if (handlingLink) return;
 
       handlingLink = true;
@@ -116,7 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         let error: Error | null = null;
         if (params.code) {
-          const result = await supabase.auth.exchangeCodeForSession(params.code);
+          const result = await supabase.auth.exchangeCodeForSession(
+            params.code,
+          );
           error = result.error;
         } else if (params.token_hash && isOtpType(type)) {
           const result = await supabase.auth.verifyOtp({
@@ -134,14 +176,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error;
         if (alive) setAuthLinkType(type || "signup");
       } catch {
-        if (alive) setAuthLinkError("That email link is invalid or expired. Request a new one and try again.");
+        if (alive)
+          setAuthLinkError(
+            "That email link is invalid or expired. Request a new one and try again.",
+          );
       } finally {
         handlingLink = false;
         if (alive) setLoading(false);
       }
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!alive) return;
       setSession(nextSession);
       setLoading(false);
@@ -156,7 +203,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (initialUrl) await handleAuthLink(initialUrl);
         const { data, error } = await supabase.auth.getSession();
         if (!alive) return;
-        if (error) console.warn("Unable to restore Supabase session:", error.message);
+        if (error)
+          console.warn("Unable to restore Supabase session:", error.message);
         setSession(data.session);
       } catch (error) {
         if (alive) console.warn("Unable to restore Supabase session:", error);
@@ -173,123 +221,204 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    session,
-    loading,
-    authLinkError,
-    authLinkType,
-    clearAuthLinkError() {
-      setAuthLinkError("");
-    },
-    async checkUsername(username) {
-      requireSupabaseConfig();
-      const normalized = normalizeUsername(username);
-      if (!isValidUsername(normalized)) throw new Error("Use 3–30 letters, numbers, dots, underscores, or hyphens.");
-      const { data, error } = await supabase.functions.invoke("username-auth", {
-        body: { action: "check-username", username: normalized },
-      });
-      if (error) {
-        logUsernameAvailabilityError(error);
-        throw new Error("Could not check username availability. Try again in a moment.");
-      }
-      if (typeof data?.available !== "boolean") {
-        console.warn("[auth] username availability response was invalid", { hasData: Boolean(data) });
-        throw new Error("Could not check username availability. Try again in a moment.");
-      }
-      return data.available;
-    },
-    async signIn(username, password) {
-      requireSupabaseConfig();
-      const normalized = normalizeUsername(username);
-      if (!isValidUsername(normalized) || !password) throw new Error("Enter your username and password.");
-      const { data, error } = await supabase.functions.invoke("username-auth", {
-        body: { action: "sign-in", username: normalized, password },
-      });
-      if (error) throw new Error(await functionErrorMessage(error));
-      if (!data?.access_token || !data?.refresh_token) throw new Error("Username or password is incorrect.");
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: data.access_token,
-        refresh_token: data.refresh_token,
-      });
-      if (sessionError) throw new Error("Sign-in could not be completed. Try again.");
-    },
-    async signUp(input) {
-      requireSupabaseConfig();
-      const username = normalizeUsername(input.username);
-      if (!isValidUsername(username)) throw new Error("Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.");
-      const { data: usernameCheck, error: usernameCheckError } = await supabase.functions.invoke("username-auth", {
-        body: { action: "check-username", username },
-      });
-      if (usernameCheckError) {
-        logUsernameAvailabilityError(usernameCheckError);
-        throw new Error("Could not check username availability. Try again in a moment.");
-      }
-      if (typeof usernameCheck?.available !== "boolean") {
-        console.warn("[auth] username availability response was invalid", { hasData: Boolean(usernameCheck) });
-        throw new Error("Could not check username availability. Try again in a moment.");
-      }
-      if (!usernameCheck.available) throw new Error("That username is already taken.");
-      const { data, error } = await supabase.auth.signUp({
-        email: input.email.trim().toLowerCase(),
-        password: input.password,
-        options: {
-          emailRedirectTo: "fixora://auth/callback",
-          data: {
-            full_name: input.fullName.trim(),
-            last_name: input.lastName.trim(),
-            username,
-            location: input.location.trim(),
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      loading,
+      authLinkError,
+      authLinkType,
+      clearAuthLinkError() {
+        setAuthLinkError("");
+      },
+      async checkUsername(username) {
+        requireSupabaseConfig();
+        const normalized = normalizeUsername(username.replace(/^\s*@/, ""));
+        if (!isValidUsername(normalized))
+          throw new Error(
+            "Use 3–30 letters, numbers, dots, underscores, or hyphens.",
+          );
+        const { data, error } = await supabase.functions.invoke(
+          "username-auth",
+          {
+            body: { action: "check-username", username: normalized },
           },
-        },
-      });
-      if (error) throw new Error(authMessage(error, "We couldn't create your account. Check your details and try again."));
-      return { needsEmailConfirmation: !data.session };
-    },
-    async verifySignUpCode(email, code) {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: code.trim(),
-        type: "signup",
-      });
-      if (error) throw new Error("That verification code is invalid or expired. Request a new code and try again.");
-    },
-    async resendSignUpCode(email) {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: "fixora://auth/callback" },
-      });
-      if (error) throw new Error("We couldn't resend the verification code. Wait a moment and try again.");
-    },
-    async requestPasswordReset(email) {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: "fixora://reset-password",
-      });
-      if (error) throw new Error("We couldn't send the reset code. Check the address and try again.");
-    },
-    async verifyPasswordResetCode(email, code) {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: code.trim(),
-        type: "recovery",
-      });
-      if (error) throw new Error("That reset code is invalid or expired. Request a new code and try again.");
-    },
-    async updatePassword(password) {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw new Error("We couldn't update your password. Request a new reset code and try again.");
-    },
-    async signOut() {
-      requireSupabaseConfig();
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-    },
-  }), [session, loading, authLinkError, authLinkType]);
+        );
+        if (error) {
+          logUsernameAvailabilityError(error);
+          throw new Error(
+            "Could not check username availability. Try again in a moment.",
+          );
+        }
+        if (typeof data?.available !== "boolean") {
+          console.warn("[auth] username availability response was invalid", {
+            hasData: Boolean(data),
+          });
+          throw new Error(
+            "Could not check username availability. Try again in a moment.",
+          );
+        }
+        return data.available;
+      },
+      async signIn(username, password) {
+        requireSupabaseConfig();
+        const normalized = normalizeUsername(username.replace(/^\s*@/, ""));
+        if (normalized.includes("@") && !normalized.startsWith("@")) {
+          const { error } = await supabase.auth.signInWithPassword({
+            email: normalized,
+            password,
+          });
+          if (error)
+            throw new Error(
+              authMessage(error, "Email or password is incorrect."),
+            );
+          return;
+        }
+        if (!isValidUsername(normalized) || !password)
+          throw new Error("Enter your username and password.");
+        const { data, error } = await supabase.functions.invoke(
+          "username-auth",
+          {
+            body: { action: "sign-in", username: normalized, password },
+          },
+        );
+        if (error) throw new Error(await functionErrorMessage(error));
+        if (!data?.access_token || !data?.refresh_token)
+          throw new Error("Username or password is incorrect.");
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
+        if (sessionError)
+          throw new Error("Sign-in could not be completed. Try again.");
+      },
+      async signUp(input) {
+        requireSupabaseConfig();
+        const username = normalizeUsername(input.username);
+        if (!isValidUsername(username))
+          throw new Error(
+            "Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.",
+          );
+        const { data: usernameCheck, error: usernameCheckError } =
+          await supabase.functions.invoke("username-auth", {
+            body: { action: "check-username", username },
+          });
+        if (usernameCheckError) {
+          logUsernameAvailabilityError(usernameCheckError);
+          throw new Error(
+            "Could not check username availability. Try again in a moment.",
+          );
+        }
+        if (typeof usernameCheck?.available !== "boolean") {
+          console.warn("[auth] username availability response was invalid", {
+            hasData: Boolean(usernameCheck),
+          });
+          throw new Error(
+            "Could not check username availability. Try again in a moment.",
+          );
+        }
+        if (!usernameCheck.available)
+          throw new Error("That username is already taken.");
+        const { data, error } = await supabase.auth.signUp({
+          email: input.email.trim().toLowerCase(),
+          password: input.password,
+          options: {
+            emailRedirectTo: Linking.createURL("auth/callback"),
+            data: {
+              full_name: input.fullName.trim(),
+              last_name: input.lastName.trim(),
+              username,
+              location: input.location.trim(),
+            },
+          },
+        });
+        if (error)
+          throw new Error(
+            authMessage(
+              error,
+              "We couldn't create your account. Check your details and try again.",
+            ),
+          );
+        if (!data.session && data.user?.identities?.length === 0) {
+          throw new Error(
+            "If you already have an account, sign in or use Forgot password? to recover it.",
+          );
+        }
+        return { needsEmailConfirmation: !data.session };
+      },
+      async verifySignUpCode(email, code) {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: code.trim(),
+          type: "signup",
+        });
+        if (error)
+          throw new Error(
+            "That verification code is invalid or expired. Request a new code and try again.",
+          );
+      },
+      async resendSignUpCode(email) {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email: email.trim().toLowerCase(),
+          options: { emailRedirectTo: Linking.createURL("auth/callback") },
+        });
+        if (error)
+          throw new Error(
+            authMessage(
+              error,
+              "We couldn't resend the verification code. Wait a moment and try again.",
+            ),
+          );
+      },
+      async requestPasswordReset(email) {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          email.trim().toLowerCase(),
+          {
+            redirectTo: Linking.createURL("reset-password"),
+          },
+        );
+        if (error)
+          throw new Error(
+            authMessage(
+              error,
+              "We couldn't send the reset code. Check the address and try again.",
+            ),
+          );
+      },
+      async verifyPasswordResetCode(email, code) {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: code.trim(),
+          type: "recovery",
+        });
+        if (error)
+          throw new Error(
+            "That reset code is invalid or expired. Request a new code and try again.",
+          );
+      },
+      async updatePassword(password) {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error)
+          throw new Error(
+            authMessage(
+              error,
+              "We couldn't update your password. Request a new reset code and try again.",
+            ),
+          );
+      },
+      async signOut() {
+        requireSupabaseConfig();
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      },
+    }),
+    [session, loading, authLinkError, authLinkType],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
