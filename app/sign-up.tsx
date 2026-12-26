@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
@@ -24,6 +25,8 @@ export default function SignUp() {
   const [expanded, setExpanded] = useState(false);
   const { left, start } = useCooldown();
   const focused = useIsFocused();
+  const [fieldMode, mode] = useState<"idle" | "typing" | "secret">("idle");
+  const [look, track] = useState(0);
   const {
     session,
     loading: authLoading,
@@ -46,7 +49,12 @@ export default function SignUp() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (focused && !authLoading && session) router.replace("/");
+    if (focused && !authLoading && session) {
+      const route = setTimeout(() => router.dismissTo("/"), 930);
+      return () => {
+        clearTimeout(route);
+      };
+    }
   }, [focused, authLoading, session, router]);
 
   const submit = async () => {
@@ -165,11 +173,40 @@ export default function SignUp() {
     options: { email?: boolean; secure?: boolean; username?: boolean } = {},
   ) => (
     <View style={s.field} key={label}>
-      <Text style={s.label}>{label}</Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 7,
+          marginBottom: 6,
+        }}
+      >
+        <Ionicons
+          name={
+            options.secure
+              ? "lock-closed-outline"
+              : options.email
+                ? "mail-outline"
+                : options.username
+                  ? "at-outline"
+                  : "person-outline"
+          }
+          size={16}
+          color={colors.blue}
+        />
+        <Text style={{ fontWeight: "600", color: colors.ink }}>{label}</Text>
+      </View>
       {options.secure ? (
         <PasswordField
           value={value}
-          onChangeText={setter}
+          onFocus={() => mode(options.secure ? "secret" : "typing")}
+          onBlur={() => mode("idle")}
+          onChangeText={(v) => {
+            setter(v);
+            setError("");
+            mode(options.secure ? "secret" : "typing");
+            if (!options.secure) track(Math.min(6, Math.floor(v.length / 2)));
+          }}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="new-password"
@@ -181,7 +218,14 @@ export default function SignUp() {
       ) : (
         <TextInput
           value={value}
-          onChangeText={setter}
+          onFocus={() => mode(options.secure ? "secret" : "typing")}
+          onBlur={() => mode("idle")}
+          onChangeText={(v) => {
+            setter(v);
+            setError("");
+            mode(options.secure ? "secret" : "typing");
+            if (!options.secure) track(Math.min(6, Math.floor(v.length / 2)));
+          }}
           autoCapitalize={options.email || options.username ? "none" : "words"}
           autoCorrect={false}
           autoComplete={
@@ -198,6 +242,9 @@ export default function SignUp() {
 
   return (
     <AuthScene
+      mood={session ? "happy" : busy ? "waiting" : error ? "sad" : fieldMode}
+      look={look}
+      progress={awaitingCode ? 3 : stage + 1}
       index={awaitingCode ? 2 : stage}
       back={() =>
         stage === 1 && !awaitingCode
@@ -212,7 +259,11 @@ export default function SignUp() {
           JOIN THE COMMUNITY · {awaitingCode ? 3 : stage + 1} / 3
         </Text>
         <Text style={s.title}>
-          {awaitingCode ? "Verify your email" : "Create your account"}
+          {awaitingCode
+            ? "Verify your email"
+            : stage === 0
+              ? "Create your account"
+              : "Secure your account"}
         </Text>
         <Text style={s.subtitle}>
           {awaitingCode
@@ -231,7 +282,12 @@ export default function SignUp() {
             <Text style={s.label}>Verification code</Text>
             <TextInput
               value={verificationCode}
-              onChangeText={setVerificationCode}
+              onChangeText={(v) => {
+                setVerificationCode(v);
+                setError("");
+                track(v.length);
+                mode("typing");
+              }}
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="one-time-code"
@@ -369,6 +425,7 @@ const s = StyleSheet.create({
     paddingBottom: 36,
   },
   eyebrow: {
+    textAlign: "center",
     color: colors.blue,
     fontSize: 11,
     fontWeight: "800",
@@ -377,12 +434,14 @@ const s = StyleSheet.create({
     marginBottom: 9,
   },
   title: {
+    textAlign: "center",
     color: colors.ink,
-    fontSize: 31,
+    fontSize: 32,
     fontWeight: "800",
-    letterSpacing: -0.5,
+    letterSpacing: -1.3,
   },
   subtitle: {
+    textAlign: "center",
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
@@ -403,22 +462,22 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 14,
     color: colors.ink,
-    backgroundColor: colors.card,
+    backgroundColor: "#F1F6FF",
   },
-  passwordWrap: {},
+  passwordWrap: { backgroundColor: "#F1F6FF", borderWidth: 0 },
   passwordInput: { fontSize: 14 },
   hint: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
   error: { color: "#D74747", fontSize: 13, lineHeight: 19, marginTop: 14 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
   primary: {
-    minHeight: 52,
-    borderRadius: 28,
+    minHeight: 56,
+    borderRadius: 18,
     backgroundColor: colors.blue,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 19,
   },
-  primaryText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   signinRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
   signinPrompt: { color: colors.muted, fontSize: 13 },
   signinLink: { color: colors.blue, fontSize: 13, fontWeight: "800" },

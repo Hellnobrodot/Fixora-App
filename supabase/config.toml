@@ -5,3 +5,7 @@ verify_jwt = true
 
 [functions.repair-assistant]
 verify_jwt = true
+
+# Public Expo manifest only. No account or database access.
+[functions.fixora-updates]
+verify_jwt = false

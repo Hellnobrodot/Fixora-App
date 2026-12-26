@@ -1,0 +1,37 @@
+name: Fixora Android OTA
+on:
+  workflow_dispatch:
+    inputs:
+      publishable_key:
+        description: Supabase mobile publishable key
+        type: string
+        required: true
+permissions:
+  contents: write
+concurrency: fixora-android-ota
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://epnlgpakpkydkcfhjohl.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publishable_key }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci
+          node --test scripts/*.test.mjs
+          npx tsc --noEmit
+          node scripts/check-supabase-connection.mjs
+          node scripts/standalone.cjs
+          npx expo export --platform android
+          git fetch origin android-ota
+          git worktree add --detach ../delivery FETCH_HEAD
+          node scripts/manifest.mjs ../delivery
+          cd ../delivery
+          git add assets fixora-android-3.json
+          git -c user.name=Fixora -c user.email=actions@users.noreply.github.com commit -m "Android update for $GITHUB_SHA"
+          git push origin HEAD:android-ota

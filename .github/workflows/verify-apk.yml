@@ -27,4 +27,8 @@ jobs:
           unzip -p Fixora.apk assets/index.android.bundle > bundle
           grep -aFq 'epnlgpakpkydkcfhjohl.supabase.co' bundle
           grep -aFq 'sb_publishable_' bundle
+          "$tools/aapt" dump xmltree Fixora.apk AndroidManifest.xml > manifest
+          grep -q 'functions/v1/fixora-updates' manifest
+          grep -q 'fixora-android-3' manifest
+          grep -q 'apikey' manifest
           sha256sum Fixora.apk
