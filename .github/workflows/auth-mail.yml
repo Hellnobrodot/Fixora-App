@@ -1,0 +1,25 @@
+name: Fixora email code settings
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        type: boolean
+        description: Add missing codes to signup and recovery emails
+        default: false
+permissions:
+  contents: read
+jobs:
+  mail:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check hosted email configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/auth-mail.mjs ${{ inputs.apply && '--apply' || '' }}
