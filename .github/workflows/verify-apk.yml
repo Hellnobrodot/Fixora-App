@@ -28,7 +28,12 @@ jobs:
           grep -aFq 'epnlgpakpkydkcfhjohl.supabase.co' bundle
           grep -aFq 'sb_publishable_' bundle
           "$tools/aapt" dump xmltree Fixora.apk AndroidManifest.xml > manifest
+          "$tools/aapt" dump --values resources Fixora.apk > resources
+          grep -E 'expo.modules.updates.(ENABLED|EXPO_|UPDATES_)' manifest | cut -c1-150
+          echo "Checking manifest endpoint"
           grep -q 'functions/v1/fixora-updates' manifest
-          grep -q 'fixora-android-3' manifest
+          echo "Checking runtime string resource"
+          grep -q 'fixora-android-3' manifest resources
+          echo 'Checking public request header'
           grep -q 'apikey' manifest
           sha256sum Fixora.apk
