@@ -1,0 +1,9 @@
+name: Fixora preview OTA
+jobs:
+  publish:
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: node scripts/check-supabase-connection.mjs
+      - run: npx --yes eas-cli@latest update --channel preview --platform android --environment preview --non-interactive --message "Fixora feed and profile fixes"
