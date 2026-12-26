@@ -1,0 +1,113 @@
+import {
+  createPost, getCurrentProfile, listMyPosts, saveProfile,
+} from "./fixoraRepository";
+
+export type ProfilePost = {
+  id: string; name: string; handle: string; text: string; image: string;
+  images?: string[];
+  authorId?: string; createdAt?: string; likes?: number; comments?: number; reposts?: number;
+  likedByMe?: boolean; repostedByMe?: boolean; savedByMe?: boolean;
+};
+export type ProfileData = {
+  name: string; handle: string; bio: string; location: string; website: string;
+  dateOfBirth: string; company: string; joined: string; avatarUrl: string; coverImageUrl: string; verified: boolean;
+};
+
+let profile: ProfileData = {
+  name: "", handle: "", bio: "", location: "", website: "",
+  dateOfBirth: "", company: "", joined: "", avatarUrl: "", coverImageUrl: "", verified: false,
+};
+let posts: ProfilePost[] = [];
+const listeners = new Set<() => void>();
+
+function notify() { listeners.forEach(listener => listener()); }
+function fromRow(row: any): ProfileData {
+  return {
+    name: row?.full_name || "",
+    handle: row?.username ? `@${row.username}` : "",
+    bio: row?.bio || "",
+    location: row?.location || "",
+    website: row?.website || "",
+    dateOfBirth: "",
+    company: row?.company || "",
+    joined: row?.created_at ? `Joined ${new Date(row.created_at).toLocaleDateString()}` : "",
+    avatarUrl: row?.avatar_url || "",
+    coverImageUrl: row?.cover_image || row?.cover_image_url || "",
+    verified: Boolean(row?.is_verified),
+  };
+}
+function fromPosts(rows: any[]): ProfilePost[] {
+  return rows.map(row => ({
+    id: row.id,
+    name: profile.name || "Fixora member",
+    handle: profile.handle,
+    text: row.body || "",
+    image: row.media_urls?.[0] || "",
+    images: Array.isArray(row.media_urls) ? row.media_urls.filter(Boolean) : [],
+    authorId: row.author_id || "",
+    createdAt: row.created_at || "",
+    likes: Number(row.like_count || 0),
+    comments: Number(row.comment_count || 0),
+    reposts: Number(row.repost_count || 0),
+    likedByMe: Boolean(row.liked_by_me),
+    repostedByMe: Boolean(row.reposted_by_me),
+    savedByMe: Boolean(row.saved_by_me),
+  }));
+}
+
+export function getProfile() { return profile; }
+export function subscribeProfile(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export async function loadProfileFromSupabase() {
+  const row = await getCurrentProfile();
+  profile = fromRow(row);
+  let rows: any[] = [];
+  try {
+    const ownRows = await listMyPosts();
+    rows = Array.isArray(ownRows) ? ownRows as any[] : [];
+  } catch (error) {
+    console.warn("Profile posts unavailable:", error instanceof Error ? error.message : error);
+  }
+  posts = fromPosts(rows);
+  notify();
+  return profile;
+}
+export async function updateProfile(changes: Partial<ProfileData>) {
+  const username = changes.handle?.replace(/^@/, "");
+  const row = await saveProfile({
+    ...(changes.name !== undefined ? { full_name: changes.name } : {}),
+    ...(username !== undefined ? { username } : {}),
+    ...(changes.bio !== undefined ? { bio: changes.bio } : {}),
+    ...(changes.location !== undefined ? { location: changes.location } : {}),
+    ...(changes.website !== undefined ? { website: changes.website } : {}),
+    ...(changes.company !== undefined ? { company: changes.company } : {}),
+    ...(changes.avatarUrl !== undefined ? { avatar_url: changes.avatarUrl } : {}),
+    ...(changes.coverImageUrl !== undefined ? {
+      cover_image: changes.coverImageUrl,
+      cover_image_url: changes.coverImageUrl,
+    } : {}),
+  });
+  profile = fromRow(row);
+  const rows = await listMyPosts().catch(() => null) as any[] | null;
+  if (rows) posts = fromPosts(rows);
+  notify();
+  return profile;
+}
+export function getProfilePosts() { return posts; }
+export function subscribeProfilePosts(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export async function addProfilePost(text: string) {
+  const row = await createPost(text);
+  const post: ProfilePost = {
+    id: row.id, name: profile.name || "Fixora member",
+    handle: profile.handle, text: row.body, image: row.media_urls?.[0] || "",
+    images: Array.isArray(row.media_urls) ? row.media_urls.filter(Boolean) : [],
+  };
+  posts = [post, ...posts];
+  notify();
+  return post;
+}

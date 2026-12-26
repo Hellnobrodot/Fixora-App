@@ -1,0 +1,550 @@
+import { Feather, FontAwesome6, Ionicons } from "@expo/vector-icons";
+import { Alert, Animated, Easing, Image, Pressable, Text, TextInput, View, StyleSheet, ScrollView, Modal, Keyboard, KeyboardAvoidingView, PanResponder, Platform, StatusBar } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useAuth } from "../data/AuthContext";
+import { colors, radius } from "../constants/theme";
+import { addComment, getPostCommentCount, getPostInteractionState, listComments, setPostLike, setPostRepost, toggleSavedPost } from "../data/fixoraRepository";
+import { isVideoMedia, MediaPreview } from "./MediaPreview";
+import { CarouselIndicator } from "./CarouselIndicator";
+
+const bubbleLayout = [
+  { left: 24, drift: -28, rise: 88, rotate: "-18deg" },
+  { left: 52, drift: 18, rise: 104, rotate: "14deg" },
+  { left: 82, drift: 34, rise: 76, rotate: "25deg" },
+  { left: 12, drift: -12, rise: 116, rotate: "-30deg" },
+  { left: 68, drift: -22, rise: 94, rotate: "-8deg" },
+];
+
+export type PostCardViewerMedia = {
+  uri: string;
+  isVideo: boolean;
+  mediaIndex: number;
+  onClose: () => void;
+  onNavigate: (direction: -1 | 1) => void;
+};
+
+function formatPostTimestamp(value: string | undefined, now: number) {
+  if (!value) return "";
+  const timestamp = new Date(value).getTime();
+  if (Number.isNaN(timestamp)) return "";
+  const elapsed = Math.max(0, now - timestamp);
+  if (elapsed < 10_000) return "Just Now";
+  if (elapsed < 60_000) return `${Math.floor(elapsed / 1_000)} sec ago`;
+  if (elapsed < 3_600_000) { const minutes = Math.floor(elapsed / 60_000); return `${minutes} min ago`; }
+  if (elapsed < 86_400_000) { const hours = Math.floor(elapsed / 3_600_000); return `${hours} hr ago`; }
+  if (elapsed < 7 * 86_400_000) { const days = Math.floor(elapsed / 86_400_000); return `${days} day${days === 1 ? "" : "s"} ago`; }
+  const date = new Date(timestamp);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+export function PostCard({ postId, authorId, authorImage, commenterAvatar = "", verified = false, createdAt, name, handle, text, image, images, likes = "0", comments = "0", reposts = "0", views, delay = 0, initialComments = [], initialLiked = false, initialReposted = false, initialSaved = false, authorPressDisabled = false, onMediaOpen, onPostLayout, mediaPlaybackActive = false, pausePreviewPlayback = false, viewerMedia = null }: { postId?: string; authorId?: string; authorImage?: string; commenterAvatar?: string; verified?: boolean; createdAt?: string; name: string; handle: string; text: string; image: string; images?: string[]; likes?: string; comments?: string; reposts?: string; views?: number | string; delay?: number; initialComments?: Array<string | any>; initialLiked?: boolean; initialReposted?: boolean; initialSaved?: boolean; authorPressDisabled?: boolean; onMediaOpen?: (index: number) => void; onPostLayout?: (postId: string, y: number, height: number) => void; mediaPlaybackActive?: boolean; pausePreviewPlayback?: boolean; viewerMedia?: PostCardViewerMedia | null }) {
+  const router = useRouter();
+  const { session } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [liked, setLiked] = useState(initialLiked);
+  const [reposted, setReposted] = useState(initialReposted);
+  const [repostSaving, setRepostSaving] = useState(false);
+  const [saved, setSaved] = useState(initialSaved);
+  const [likeCount, setLikeCount] = useState(Number(likes) || 0);
+  const [repostCount, setRepostCount] = useState(Number(reposts) || 0);
+  const [commentCount, setCommentCount] = useState(Number(comments) || 0);
+  const viewCount = Number(views) || 0;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [previewMediaIndex, setPreviewMediaIndex] = useState(0);
+  const [interactionPaused, setInteractionPaused] = useState(false);
+  const [viewerSwipeActive, setViewerSwipeActive] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [localComments, setLocalComments] = useState<Array<any>>(initialComments);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentError, setCommentError] = useState("");
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  const [imageHeartIndex, setImageHeartIndex] = useState<number | null>(null);
+  const [localFullscreenMedia, setLocalFullscreenMedia] = useState<{ uri: string; isVideo: boolean } | null>(null);
+  const fullscreenMedia = viewerMedia || localFullscreenMedia;
+  const [viewerMuted, setViewerMuted] = useState(false);
+  const likedRef = useRef(initialLiked);
+  const repostedRef = useRef(initialReposted);
+  const savedRef = useRef(initialSaved);
+  const likePending = useRef(false);
+  const repostPending = useRef(false);
+  const savePending = useRef(false);
+  const likeRevision = useRef(0);
+  const mediaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewerTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const interactionResumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endedVideoUri = useRef<string | null>(null);
+  const viewerNavigateRef = useRef<(direction: -1 | 1) => void>(() => {});
+  viewerNavigateRef.current = direction => viewerMedia?.onNavigate(direction);
+  const navigateViewer = useCallback((direction: -1 | 1) => viewerNavigateRef.current(direction), []);
+  const viewerPanGesture = useMemo(() => Gesture.Pan()
+    .runOnJS(true)
+    .minDistance(18)
+    .onBegin(() => setViewerSwipeActive(true))
+    .onEnd(event => {
+      if (Math.abs(event.translationX) >= 55 && Math.abs(event.translationX) > Math.abs(event.translationY)) {
+        navigateViewer(event.translationX < 0 ? 1 : -1);
+      } else if (Math.abs(event.translationY) >= 55 && Math.abs(event.translationY) > Math.abs(event.translationX)) {
+        navigateViewer(event.translationY > 0 ? 1 : -1);
+      }
+    })
+    .onFinalize(() => setViewerSwipeActive(false)), [navigateViewer]);
+  const pauseForInteraction = useCallback(() => {
+    setInteractionPaused(true);
+    if (interactionResumeTimer.current) clearTimeout(interactionResumeTimer.current);
+    interactionResumeTimer.current = setTimeout(() => {
+      interactionResumeTimer.current = null;
+      setInteractionPaused(false);
+    }, 1_500);
+  }, []);
+  const imageUris = [...new Set((images?.length ? images : image ? [image] : []).filter(Boolean))];
+  const viewerCarouselUris = fullscreenMedia
+    ? imageUris.filter(uri => isVideoMedia(uri) === fullscreenMedia.isVideo)
+    : [];
+  const viewerCarouselIndex = Math.max(0, viewerCarouselUris.indexOf(fullscreenMedia?.uri || ""));
+  const sheetDragY = useRef(new Animated.Value(0)).current;
+  const commentsScrollY = useRef(0);
+  const keyboardVisible = useRef(false);
+  const sheetPan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, gesture) => !keyboardVisible.current && commentsScrollY.current <= 0 && gesture.dy > 7 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.2,
+    onPanResponderGrant: () => sheetDragY.setValue(0),
+    onPanResponderMove: (_, gesture) => sheetDragY.setValue(Math.max(0, gesture.dy)),
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy > 115 || gesture.vy > 1.05) {
+        Animated.timing(sheetDragY, { toValue: 650, duration: 170, useNativeDriver: true }).start(() => {
+          setCommentsOpen(false);
+          sheetDragY.setValue(0);
+        });
+      } else {
+        Animated.spring(sheetDragY, { toValue: 0, useNativeDriver: true, friction: 9, tension: 110 }).start();
+      }
+    },
+    onPanResponderTerminate: () => Animated.spring(sheetDragY, { toValue: 0, useNativeDriver: true, friction: 9, tension: 110 }).start(),
+  })).current;
+  useEffect(() => {
+    const timestamp = createdAt ? new Date(createdAt).getTime() : NaN;
+    if (!Number.isFinite(timestamp) || Date.now() - timestamp >= 7 * 86_400_000) return;
+    const timer = setInterval(() => setClockNow(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, [createdAt]);
+  useEffect(() => {
+    if (!commentsOpen) { keyboardVisible.current = false; return; }
+    const show = Keyboard.addListener("keyboardDidShow", () => { keyboardVisible.current = true; });
+    const hide = Keyboard.addListener("keyboardDidHide", () => { keyboardVisible.current = false; });
+    return () => { show.remove(); hide.remove(); };
+  }, [commentsOpen]);
+  useEffect(() => { if (commentsOpen) sheetDragY.setValue(0); }, [commentsOpen, sheetDragY]);
+  useEffect(() => {
+    if (interactionResumeTimer.current) {
+      clearTimeout(interactionResumeTimer.current);
+      interactionResumeTimer.current = null;
+    }
+    setInteractionPaused(commentsOpen);
+  }, [commentsOpen]);
+  useEffect(() => () => {
+    if (mediaTapTimer.current) clearTimeout(mediaTapTimer.current);
+    if (viewerTapTimer.current) clearTimeout(viewerTapTimer.current);
+    if (interactionResumeTimer.current) clearTimeout(interactionResumeTimer.current);
+  }, []);
+  useEffect(() => { setViewerMuted(false); }, [fullscreenMedia?.uri]);
+  useEffect(() => { endedVideoUri.current = null; }, [fullscreenMedia?.uri]);
+  const entry = useRef(new Animated.Value(0)).current;
+  const likeScale = useRef(new Animated.Value(1)).current;
+  const imageHeart = useRef(new Animated.Value(0)).current;
+  const repostScale = useRef(new Animated.Value(1)).current;
+  const commentScale = useRef(new Animated.Value(1)).current;
+  const bubbleValues = useRef(bubbleLayout.map(() => new Animated.Value(0))).current;
+
+  useEffect(() => {
+    let active = true;
+    const revisionAtStart = likeRevision.current;
+    if (postId) {
+      getPostInteractionState(postId).then(state => {
+        if (!active || likeRevision.current !== revisionAtStart) return;
+        setLikeCount(state.likes);
+        setRepostCount(state.reposts);
+        setCommentCount(state.comments);
+        likedRef.current = state.liked;
+        setLiked(state.liked);
+        repostedRef.current = state.reposted;
+        setReposted(state.reposted);
+        savedRef.current = state.saved;
+        setSaved(state.saved);
+      }).catch(error => console.warn("Post interaction state unavailable:", error instanceof Error ? error.message : error));
+    }
+    return () => { active = false; };
+  }, [postId]);
+
+  const refreshComments = async () => {
+    if (!postId) return;
+    setCommentsLoading(true);
+    setCommentError("");
+    try {
+      const [rows, count] = await Promise.all([listComments(postId), getPostCommentCount(postId)]);
+      setLocalComments(rows as any[]);
+      setCommentCount(count);
+    } catch (error) {
+      setCommentError(error instanceof Error ? error.message : "Could not load comments.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const animateImageHeart = (index: number) => {
+    setImageHeartIndex(index);
+    imageHeart.stopAnimation();
+    imageHeart.setValue(0);
+    Animated.sequence([
+      Animated.timing(imageHeart, { toValue: 0.65, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.delay(420),
+      Animated.timing(imageHeart, { toValue: 1, duration: 380, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+    ]).start(() => setImageHeartIndex(current => current === index ? null : current));
+  };
+
+  const toggleLike = (imageIndex?: number) => {
+    if (!postId || likePending.current) return;
+    const previous = likedRef.current;
+    const next = !previous;
+    const revision = ++likeRevision.current;
+    likePending.current = true;
+    likedRef.current = next;
+    setLiked(next);
+    setLikeCount(count => Math.max(0, count + (next ? 1 : -1)));
+    if (next) {
+      if (imageIndex !== undefined) animateImageHeart(imageIndex);
+      else {
+        Animated.sequence([
+          Animated.timing(likeScale, { toValue: 1.3, duration: 110, useNativeDriver: true }),
+          Animated.spring(likeScale, { toValue: 1, friction: 4, tension: 150, useNativeDriver: true }),
+        ]).start();
+        bubbleValues.forEach((value, index) => {
+          value.setValue(0);
+          Animated.timing(value, { toValue: 1, duration: 860, delay: index * 65, useNativeDriver: true }).start();
+        });
+      }
+    }
+    void setPostLike(postId, next)
+      .then(async () => {
+        likePending.current = false;
+        try {
+          const state = await getPostInteractionState(postId);
+          if (likeRevision.current === revision) setLikeCount(state.likes);
+        } catch (error) {
+          console.warn("Post like count refresh unavailable:", error instanceof Error ? error.message : error);
+        }
+      })
+      .catch(error => {
+        if (likeRevision.current === revision) {
+          likedRef.current = previous;
+          setLiked(previous);
+          setLikeCount(count => Math.max(0, count + (previous ? 1 : -1)));
+        }
+        Alert.alert("Like not saved", error instanceof Error ? error.message : "Please try again.");
+      })
+      .finally(() => { likePending.current = false; });
+  };
+  const handleMediaTap = (index: number) => {
+    const uri = imageUris[index];
+    if (!uri) return;
+    if (mediaTapTimer.current) {
+      clearTimeout(mediaTapTimer.current);
+      mediaTapTimer.current = null;
+      pauseForInteraction();
+      if (!likedRef.current) toggleLike(index);
+      else animateImageHeart(index);
+      return;
+    }
+    mediaTapTimer.current = setTimeout(() => {
+      mediaTapTimer.current = null;
+      if (onMediaOpen) onMediaOpen(index);
+      else setLocalFullscreenMedia({ uri, isVideo: isVideoMedia(uri) });
+    }, 240);
+  };
+  const imageHeartOverlay = (index: number) => (
+    <Animated.View pointerEvents="none" style={[styles.imageHeartOverlay, {
+      opacity: imageHeartIndex === index ? imageHeart.interpolate({ inputRange: [0, 0.1, 0.65, 1], outputRange: [0, 1, 1, 0] }) : 0,
+      transform: [{ scale: imageHeart.interpolate({ inputRange: [0, 0.28, 0.65, 1], outputRange: [0.35, 1.2, 1, 0.92] }) }],
+    }]}>
+      <Ionicons name="heart" size={88} color={colors.accent} />
+    </Animated.View>
+  );
+  const handleFullscreenMediaTap = () => {
+    const mediaIndex = viewerMedia?.mediaIndex ?? 0;
+    if (viewerTapTimer.current) {
+      clearTimeout(viewerTapTimer.current);
+      viewerTapTimer.current = null;
+      pauseForInteraction();
+      if (!likedRef.current) toggleLike(mediaIndex);
+      else animateImageHeart(mediaIndex);
+      return;
+    }
+    viewerTapTimer.current = setTimeout(() => {
+      viewerTapTimer.current = null;
+    }, 240);
+  };
+
+  const toggleComments = () => {
+    setCommentsOpen(value => {
+      const next = !value;
+      if (next) void refreshComments();
+      return next;
+    });
+    Animated.sequence([
+      Animated.timing(commentScale, { toValue: 1.16, duration: 100, useNativeDriver: true }),
+      Animated.spring(commentScale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+    ]).start();
+  };
+
+  const toggleRepost = async () => {
+    if (repostPending.current) return;
+    const previous = repostedRef.current;
+    const previousCount = repostCount;
+    const next = !previous;
+    repostPending.current = true;
+    setRepostSaving(true);
+    repostedRef.current = next;
+    setReposted(next);
+    setRepostCount(count => Math.max(0, count + (next ? 1 : -1)));
+    Animated.sequence([
+      Animated.timing(repostScale, { toValue: 1.22, duration: 120, useNativeDriver: true }),
+      Animated.spring(repostScale, { toValue: 1, friction: 5, tension: 130, useNativeDriver: true }),
+    ]).start();
+    try {
+      if (postId) await setPostRepost(postId, next);
+    } catch (error) {
+      repostedRef.current = previous;
+      setReposted(previous);
+      setRepostCount(previousCount);
+      Alert.alert("Repost not saved", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      repostPending.current = false;
+      setRepostSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    Animated.timing(entry, { toValue: 1, duration: 540, delay, useNativeDriver: true }).start();
+  }, [delay, entry]);
+
+  const submitComment = async () => {
+    const value = commentText.trim();
+    if (!value || !postId) return;
+    try {
+      await addComment(postId, value, replyingTo || undefined);
+      setReplyingTo(null);
+      setCommentText("");
+      await refreshComments();
+    }
+    catch (error) { Alert.alert("Comment not posted", error instanceof Error ? error.message : "Please try again."); }
+  };
+  const toggleSaved = async () => {
+    if (savePending.current) return;
+    const previous = savedRef.current;
+    const next = !previous;
+    savedRef.current = next;
+    setSaved(next);
+    if (!postId) return;
+    savePending.current = true;
+    try { await toggleSavedPost(postId, next); }
+    catch (error) {
+      savedRef.current = previous;
+      setSaved(previous);
+      Alert.alert("Saved post not updated", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      savePending.current = false;
+    }
+  };
+  const closeFullscreenMedia = () => {
+    if (viewerMedia) viewerMedia.onClose();
+    else setLocalFullscreenMedia(null);
+  };
+  const openProfile = () => {
+    if (authorPressDisabled) return;
+    if (session?.user.id && authorId === session.user.id) {
+      router.push("/profile/me" as never);
+      return;
+    }
+    const id = authorId || (handle || name).replace(/^@/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    router.push({ pathname: "/profile/[id]", params: { id } } as never);
+  };
+  const createdLabel = formatPostTimestamp(createdAt, clockNow);
+  const topLevelComments = localComments.filter(comment => !comment || typeof comment === "string" || !comment.parent_comment_id);
+  const commentBody = (comment: any) => typeof comment === "string" ? comment : String(comment?.body || "");
+  const commentAuthor = (comment: any) => comment?.author?.full_name || comment?.author?.username || "Fixora member";
+  const renderActionBar = (inViewer = false) => {
+    const inactiveColor = inViewer ? "#fff" : colors.muted;
+    const countStyle = inViewer ? styles.viewerCount : styles.count;
+    return <View style={[styles.actions, inViewer && styles.viewerActions]}>
+      <Pressable onPressIn={pauseForInteraction} onPress={() => toggleLike()} hitSlop={8} style={styles.action}><Animated.View style={{ transform: [{ scale: likeScale }] }}><Ionicons name={liked ? "heart" : "heart-outline"} size={21} color={liked ? colors.accent : inactiveColor} /></Animated.View><Text style={liked ? styles.activeText : countStyle}>{likeCount}</Text></Pressable>
+      <Pressable onPressIn={pauseForInteraction} onPress={toggleComments} hitSlop={8} accessibilityRole="button" accessibilityLabel={commentsOpen ? "Hide comments" : "View comments"} style={[styles.action, commentsOpen && styles.commentAction]}><Animated.View style={{ transform: [{ scale: commentScale }] }}><Ionicons name={commentsOpen ? "chatbubble" : "chatbubble-outline"} size={20} color={commentsOpen ? colors.blue : inactiveColor} /></Animated.View><Text style={commentsOpen ? styles.commentText : countStyle}>{commentCount}</Text></Pressable>
+      <Pressable onPressIn={pauseForInteraction} onPress={() => void toggleRepost()} disabled={repostSaving} hitSlop={8} accessibilityRole="button" accessibilityLabel={reposted ? "Remove reshare" : "Reshare post"} style={[styles.action, styles.repostButton]}><Animated.View style={{ transform: [{ scale: repostScale }] }}><FontAwesome6 name="retweet" size={20} color={reposted ? colors.green : inactiveColor} /></Animated.View><Text style={reposted ? styles.repostText : countStyle}>{repostCount}</Text></Pressable>
+      <View style={styles.action} accessibilityRole="text" accessibilityLabel={`${viewCount} views`}><Feather name="bar-chart-2" size={20} color={inactiveColor} /><Text style={countStyle}>{viewCount}</Text></View>
+      <Pressable onPressIn={pauseForInteraction} onPress={() => void toggleSaved()} hitSlop={8} accessibilityRole="button" accessibilityLabel={saved ? "Remove saved post" : "Save post"} style={styles.action}><Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={20} color={saved ? colors.blue : inactiveColor} /></Pressable>
+      <Pressable onPressIn={pauseForInteraction} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel="Share post"><Ionicons name="share-outline" size={20} color={inactiveColor} /></Pressable>
+    </View>;
+  };
+  const renderComment = (comment: any, index: number, isReply = false) => (
+    <View key={comment?.id || `${isReply ? "reply" : "comment"}-${index}`} style={[styles.commentEntry, isReply && styles.replyEntry]}>
+      {comment?.author?.avatar_url ? <Image source={{ uri: comment.author.avatar_url }} style={styles.commentAvatar} /> : <View style={styles.commentAvatar}><Ionicons name="person" size={15} color={colors.muted} /></View>}
+      <View style={{ flex: 1 }}>
+        <View style={styles.commentBubble}><Text style={styles.commentAuthor}>{commentAuthor(comment)}</Text><Text style={styles.commentCopy}>{commentBody(comment)}</Text></View>
+        <Text style={styles.commentMeta}>{comment?.created_at ? new Date(comment.created_at).toLocaleDateString() : ""} · <Text onPress={() => comment?.id && setReplyingTo(String(comment.id))}>Reply</Text></Text>
+      </View>
+    </View>
+  );
+
+  return <Animated.View onLayout={event => { if (postId) onPostLayout?.(postId, event.nativeEvent.layout.y, event.nativeEvent.layout.height); }} style={[styles.card, { opacity: entry, transform: [{ translateY: entry.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>
+    <View pointerEvents="none" style={styles.bubbles}>
+      {bubbleValues.map((value, index) => {
+        const bubble = bubbleLayout[index];
+        return <Animated.Text key={index} style={[styles.bubble, { left: bubble.left, transform: [
+          { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, bubble.drift] }) },
+          { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [0, -bubble.rise] }) },
+          { scale: value.interpolate({ inputRange: [0, 0.22, 1], outputRange: [0.25, 1.1, 0.72] }) },
+          { rotate: bubble.rotate },
+        ], opacity: value.interpolate({ inputRange: [0, 0.24, 0.76, 1], outputRange: [0, 1, 0.82, 0] }) }]}>♥</Animated.Text>;
+      })}
+    </View>
+    <Pressable onPress={openProfile} accessibilityRole="button" accessibilityLabel={"View " + name + " profile"} style={styles.head}>{authorImage ? <Image source={{ uri: authorImage }} style={styles.avatar} /> : <View style={[styles.avatar, styles.avatarFallback]}><Ionicons name="person" size={18} color={colors.muted} /></View>}<View style={{ flex: 1 }}><View style={styles.nameRow}><Text style={styles.name}>{name}</Text>{verified && <View style={styles.badge}><Text style={styles.badgeText}>✓</Text></View>}</View><Text style={styles.handle}>{handle}{createdLabel ? " · " + createdLabel : ""}</Text></View><Ionicons name="ellipsis-horizontal" size={19} color={colors.muted} /></Pressable>
+    <Text style={styles.text}>{text}</Text>
+    {imageUris.length === 1 ? (
+      <Pressable onPress={() => handleMediaTap(0)} accessibilityRole="button" accessibilityLabel={isVideoMedia(imageUris[0]) ? "Open video full screen" : "Open photo full screen"} accessibilityHint="Double tap to like" testID="post-media-open-0" style={[styles.postImageTap, isVideoMedia(imageUris[0]) && styles.postVideoTap]}>
+        <MediaPreview uri={imageUris[0]} style={styles.postImage} muted playing={mediaPlaybackActive && !pausePreviewPlayback && !fullscreenMedia && !commentsOpen && !interactionPaused} contentFit="cover" />{imageHeartOverlay(0)}
+      </Pressable>
+    ) : imageUris.length > 1 ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.postImageRow} onScrollEndDrag={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))} onMomentumScrollEnd={event => setPreviewMediaIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / 248)))}>{imageUris.map((uri, index) => <Pressable key={uri + "-" + index} onPress={() => handleMediaTap(index)} accessibilityRole="button" accessibilityLabel={isVideoMedia(uri) ? "Open video full screen" : "Open photo full screen"} accessibilityHint="Double tap to like" testID={"post-media-open-" + index} style={[styles.postImageMultipleTap, isVideoMedia(uri) && styles.postVideoMultipleTap]}><MediaPreview uri={uri} style={styles.postImageMultiple} muted playing={mediaPlaybackActive && !pausePreviewPlayback && !fullscreenMedia && !commentsOpen && !interactionPaused && previewMediaIndex === index} contentFit="cover" />{imageHeartOverlay(index)}</Pressable>)}</ScrollView>
+    ) : null}
+    {renderActionBar()}
+    <Modal visible={Boolean(fullscreenMedia)} animationType="none" onRequestClose={closeFullscreenMedia} statusBarTranslucent>
+      <View style={styles.mediaViewerRoot}>
+        <StatusBar barStyle="light-content" backgroundColor={colors.ink} />
+        <SafeAreaView edges={["top", "bottom"]} style={styles.mediaViewerSafeArea}>
+          <View style={styles.mediaViewerHeader}>
+            <View style={styles.mediaViewerIdentity}>
+              {authorImage ? <Image source={{ uri: authorImage }} style={styles.mediaViewerAvatar} /> : <View style={[styles.mediaViewerAvatar, styles.avatarFallback]}><Ionicons name="person" size={17} color="#fff" /></View>}
+              <View style={{ flex: 1 }}><Text style={styles.mediaViewerName} numberOfLines={1}>{name}</Text><Text style={styles.mediaViewerMeta} numberOfLines={1}>{handle}{createdLabel ? " · " + createdLabel : ""}</Text></View>
+            </View>
+            {fullscreenMedia?.isVideo && <Pressable onPress={() => setViewerMuted(value => !value)} accessibilityRole="button" accessibilityLabel={viewerMuted ? "Unmute video" : "Mute video"} style={styles.mediaViewerSound}><Ionicons name={viewerMuted ? "volume-mute" : "volume-high"} size={22} color="#fff" /></Pressable>}
+            <Pressable onPress={closeFullscreenMedia} accessibilityRole="button" accessibilityLabel="Close full-screen media" testID="fullscreen-media-close" style={styles.mediaViewerClose}><Ionicons name="close" size={26} color="#fff" /></Pressable>
+          </View>
+          <View style={styles.mediaViewerMediaArea}>
+            {fullscreenMedia?.isVideo ? <MediaPreview key={fullscreenMedia.uri} uri={fullscreenMedia.uri} style={styles.mediaViewerContent} muted={viewerMuted} contentFit="contain" nativeControls={false} loop={false} playing={Boolean(!commentsOpen && !interactionPaused && !viewerSwipeActive)} onPlaybackEnd={() => {
+              if (fullscreenMedia && endedVideoUri.current !== fullscreenMedia.uri) {
+                endedVideoUri.current = fullscreenMedia.uri;
+                viewerNavigateRef.current(1);
+              }
+            }} /> : fullscreenMedia ? <Image source={{ uri: fullscreenMedia.uri }} style={styles.mediaViewerContent as any} resizeMode="contain" /> : null}
+            <GestureDetector gesture={viewerPanGesture}>
+              <Pressable collapsable={false} style={StyleSheet.absoluteFillObject} onPress={handleFullscreenMediaTap} accessibilityRole="button" accessibilityLabel="Double tap to like" />
+            </GestureDetector>
+            {imageHeartOverlay(viewerMedia?.mediaIndex ?? 0)}
+            <CarouselIndicator count={viewerCarouselUris.length} index={viewerCarouselIndex} style={styles.viewerCarouselIndicator} />
+          </View>
+          <ScrollView style={styles.mediaViewerDetails} contentContainerStyle={styles.mediaViewerDetailsContent} showsVerticalScrollIndicator={false}>
+            {!!text.trim() && <Text style={styles.mediaViewerCaption}>{text}</Text>}
+            {renderActionBar(true)}
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+    <Modal visible={commentsOpen} transparent animationType="slide" onRequestClose={() => setCommentsOpen(false)}>
+      <View style={styles.modalRoot}>
+        <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setCommentsOpen(false)} />
+        <KeyboardAvoidingView style={styles.sheetKeyboard} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}>
+        <Animated.View {...sheetPan.panHandlers} collapsable={false} style={[styles.commentsSheet, { transform: [{ translateY: sheetDragY }] }]}>
+          <View style={styles.sheetHandleArea}><View style={styles.sheetHandle} /></View>
+          <View style={styles.sheetHeader}><Text style={styles.sheetTitle}>Comments</Text><Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
+          <View style={styles.sortRow}><Text style={styles.sortText}>Most relevant</Text><Ionicons name="chevron-down" size={14} color={colors.muted} /></View>
+          <ScrollView style={styles.commentList} contentContainerStyle={styles.commentListContent} keyboardShouldPersistTaps="always" onScroll={event => { commentsScrollY.current = Math.max(0, event.nativeEvent.contentOffset.y); }} scrollEventThrottle={16}>
+            {commentsLoading && <Text style={styles.emptyComments}>Loading comments…</Text>}
+            {!!commentError && <Text style={styles.commentError}>{commentError}</Text>}
+            {topLevelComments.length ? topLevelComments.map((comment, index) => <View key={comment?.id || "comment-" + index}>
+              {renderComment(comment, index)}
+              {comment?.id && localComments.filter(reply => reply.parent_comment_id === comment.id).map((reply, replyIndex) => renderComment(reply, replyIndex, true))}
+            </View>) : !commentsLoading && <Text style={styles.emptyComments}>Be the first to comment.</Text>}
+          </ScrollView>
+          <View style={styles.commentComposer}>{commenterAvatar ? <Image source={{ uri: commenterAvatar }} style={styles.commentCurrentAvatar} /> : <View style={styles.commentCurrentAvatar}><Ionicons name="person" size={16} color={colors.muted} /></View>}<View style={styles.commentInputWrap}>{replyingTo && <Text style={styles.replyingLabel}>Replying to a comment <Text onPress={() => setReplyingTo(null)}>×</Text></Text>}<TextInput value={commentText} onChangeText={setCommentText} onSubmitEditing={submitComment} returnKeyType="send" placeholder={replyingTo ? "Write a reply..." : "Write a comment..."} placeholderTextColor={colors.muted} style={styles.commentInput} /></View><Pressable onPress={submitComment} hitSlop={8} accessibilityLabel={replyingTo ? "Post reply" : "Post comment"}><Ionicons name="send" size={20} color={commentText.trim() ? colors.blue : colors.line} /></Pressable></View>
+        </Animated.View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  </Animated.View>;
+}
+
+const styles = StyleSheet.create({
+  card: { position: "relative", backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 18 },
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
+  avatar: { width: 40, height: 40, borderRadius: 20 },
+  avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  nameRow: { flexDirection: "row", alignItems: "center" },
+  name: { fontSize: 15, fontWeight: "700", color: colors.ink },
+  handle: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  badge: { marginLeft: 5, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
+  badgeText: { color: "#fff", fontSize: 9, fontWeight: "800" },
+  text: { fontSize: 15, lineHeight: 22, color: colors.ink, marginTop: 12, marginBottom: 12 },
+  postImageTap: { width: "100%", height: 215, borderRadius: radius.md, overflow: "hidden", position: "relative" },
+  postVideoTap: { height: 330 },
+  postImage: { width: "100%", height: "100%" },
+  postImageRow: { gap: 8 },
+  postImageMultipleTap: { width: 240, height: 215, borderRadius: radius.md, overflow: "hidden", position: "relative" },
+  postVideoMultipleTap: { height: 300 },
+  postImageMultiple: { width: "100%", height: "100%" },
+  mediaViewerRoot: { flex: 1, backgroundColor: "#101114" },
+  mediaViewerContent: { width: "100%", height: "100%" },
+  mediaViewerSafeArea: { flex: 1 },
+  mediaViewerHeader: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14 },
+  mediaViewerIdentity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  mediaViewerAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#272a31", alignItems: "center", justifyContent: "center" },
+  mediaViewerName: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  mediaViewerMeta: { color: "rgba(255,255,255,.72)", fontSize: 11, marginTop: 2 },
+  mediaViewerSound: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,.12)", alignItems: "center", justifyContent: "center" },
+  mediaViewerClose: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,.12)", alignItems: "center", justifyContent: "center" },
+  mediaViewerMediaArea: { flex: 1, width: "100%", alignItems: "center", justifyContent: "center", position: "relative" },
+  viewerCarouselIndicator: { position: "absolute", bottom: 16, alignSelf: "center" },
+  mediaViewerDetails: { maxHeight: 162, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.15)" },
+  mediaViewerDetailsContent: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 },
+  mediaViewerCaption: { color: "#fff", fontSize: 14, lineHeight: 20, marginBottom: 3 },
+  imageHeartOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", zIndex: 4, shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 8, elevation: 8 },
+  bubbles: { position: "absolute", left: 0, bottom: 36, width: 140, height: 130, zIndex: 2 },
+  bubble: { position: "absolute", bottom: 0, color: colors.accent, fontSize: 18, fontWeight: "800" },
+  actions: { flexDirection: "row", justifyContent: "space-between", paddingTop: 12 },
+  viewerActions: { paddingTop: 5 },
+  action: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6, paddingVertical: 5, borderRadius: 14 },
+  count: { color: colors.muted, fontSize: 13 },
+  viewerCount: { color: "#fff", fontSize: 12 },
+  commentAction: { backgroundColor: "#eef5ff" },
+  commentText: { color: colors.blue, fontSize: 13, fontWeight: "700" },
+  repostButton: { backgroundColor: "transparent" },
+  activeText: { color: colors.accent, fontWeight: "700", fontSize: 13 },
+  repostText: { color: colors.green, fontWeight: "700", fontSize: 13 },
+  modalRoot: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,.48)" },
+  sheetKeyboard: { flex: 1, justifyContent: "flex-end" },
+  commentsSheet: { height: "76%", maxHeight: "88%", backgroundColor: "#fff", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 9, paddingBottom: 18, overflow: "hidden" },
+  sheetHandleArea: { minHeight: 24, alignItems: "center", justifyContent: "center", marginBottom: 7 },
+  sheetHandle: { width: 38, height: 4, borderRadius: 2, backgroundColor: "#d0d2d6" },
+  sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "#eceef1" },
+  sheetTitle: { color: colors.ink, fontSize: 17, fontWeight: "800" },
+  sortRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 10 },
+  sortText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  commentList: { flex: 1, marginHorizontal: -16 },
+  commentListContent: { paddingHorizontal: 16, paddingVertical: 12 },
+  commentEntry: { flexDirection: "row", alignItems: "flex-start", gap: 9, marginBottom: 14 },
+  replyEntry: { marginLeft: 34 },
+  commentAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  commentBubble: { alignSelf: "flex-start", maxWidth: "100%", backgroundColor: "#f0f2f5", borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+  commentAuthor: { color: colors.ink, fontSize: 12, fontWeight: "800", marginBottom: 2 },
+  commentCopy: { color: colors.ink, fontSize: 14, lineHeight: 19 },
+  commentMeta: { color: colors.muted, fontSize: 11, marginTop: 4, marginLeft: 10 },
+  commentError: { color: colors.accent, textAlign: "center", paddingVertical: 12, fontSize: 12 },
+  emptyComments: { color: colors.muted, textAlign: "center", paddingTop: 30, fontSize: 14 },
+  commentComposer: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#eceef1" },
+  commentCurrentAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  commentInputWrap: { flex: 1 },
+  replyingLabel: { color: colors.blue, fontSize: 10, fontWeight: "700", marginLeft: 12, marginBottom: 2 },
+  commentInput: { flex: 1, height: 40, borderRadius: 20, backgroundColor: "#f0f2f5", paddingHorizontal: 14, color: colors.ink, fontSize: 13 },
+});

@@ -1,0 +1,120 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { colors, radius } from "../../constants/theme";
+import { DetailEmpty, DetailSection, ProfileDetailShell } from "../../components/ProfileDetailShell";
+import { listMyTutorialProgress, listPublishedTutorials, saveTutorialProgress } from "../../data/fixoraRepository";
+
+type LearningItem = {
+  id: string;
+  title: string;
+  meta: string;
+  image: string;
+  durationSeconds: number;
+  progress: number;
+  lastPositionSeconds: number;
+  completedAt: string | null;
+};
+
+export default function Learning() {
+  const router = useRouter();
+  const [items, setItems] = useState<LearningItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listPublishedTutorials(), listMyTutorialProgress()])
+      .then(([tutorialRows, progressRows]) => {
+        if (!active) return;
+        const progressById = new Map((progressRows as any[]).map(row => [String(row.tutorial_id), row]));
+        setItems((tutorialRows as any[]).flatMap(tutorial => {
+          const progress = progressById.get(String(tutorial.id));
+          const percent = Math.max(0, Math.min(100, Number(progress?.progress_percent) || 0));
+          if (!progress || percent <= 0) return [];
+          return [{
+            id: String(tutorial.id),
+            title: tutorial.title || "Tutorial",
+            meta: [tutorial.duration_minutes ? `${tutorial.duration_minutes} min` : "", tutorial.difficulty || ""].filter(Boolean).join(" · "),
+            image: tutorial.cover_url || "",
+            durationSeconds: Math.max(0, Number(tutorial.duration_minutes) || 0) * 60,
+            progress: percent,
+            lastPositionSeconds: Math.max(0, Number(progress.last_position_seconds) || 0),
+            completedAt: progress.completed_at || null,
+          }];
+        }));
+      })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load your learning progress."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const markComplete = async (item: LearningItem) => {
+    if (savingId) return;
+    setSavingId(item.id);
+    setError("");
+    try {
+      const saved = await saveTutorialProgress({
+        tutorial_id: item.id,
+        progress_percent: 100,
+        last_position_seconds: Math.max(item.lastPositionSeconds, item.durationSeconds),
+        completed_at: new Date().toISOString(),
+      });
+      setItems(current => current.map(row => row.id === item.id ? {
+        ...row,
+        progress: Math.max(0, Math.min(100, Number(saved.progress_percent) || 100)),
+        lastPositionSeconds: Number(saved.last_position_seconds) || row.durationSeconds,
+        completedAt: saved.completed_at || new Date().toISOString(),
+      } : row));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save lesson progress.");
+    } finally {
+      setSavingId("");
+    }
+  };
+
+  return <ProfileDetailShell title="My learning" eyebrow="YOUR PROGRESS" subtitle="Continue lessons you have started and track real completion from your account.">
+    {loading && <ActivityIndicator color={colors.blue} style={{ marginTop: 28 }} />}
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!loading && !error && !items.length && <View style={s.empty}>
+      <DetailEmpty emoji="📚" title="No learning progress yet" copy="Tutorials you start and their saved progress will appear here." />
+      <Pressable onPress={() => router.push("/learn" as never)} style={s.explore}><Text style={s.exploreText}>Explore tutorials</Text><Ionicons name="arrow-forward" size={16} color="#fff" /></Pressable>
+    </View>}
+    {!!items.length && <DetailSection title="Continue learning" action={`${items.length} started`}>
+      {items.map(item => <View key={item.id} style={s.course}>
+        {item.image ? <Image source={{ uri: item.image }} style={s.thumb} /> : <View style={[s.thumb, s.placeholder]}><Ionicons name="school-outline" size={23} color={colors.blue} /></View>}
+        <View style={s.courseCopy}>
+          <Text style={s.courseTitle}>{item.title}</Text>
+          <Text style={s.meta}>{item.meta || "Tutorial"}</Text>
+          <View style={s.progressTrack}><View style={[s.progress, { width: `${item.progress}%` }]} /></View>
+          <Text style={s.progressText}>{item.progress}% complete{item.completedAt ? " · Completed" : ""}</Text>
+        </View>
+        {item.progress < 100
+          ? <Pressable disabled={Boolean(savingId)} onPress={() => void markComplete(item)} style={s.completeButton} accessibilityRole="button" accessibilityLabel={`Mark ${item.title} complete`}>
+              <Text style={s.completeText}>{savingId === item.id ? "Saving…" : "Complete"}</Text>
+            </Pressable>
+          : <Ionicons name="checkmark-circle" size={23} color={colors.green} />}
+      </View>)}
+    </DetailSection>}
+  </ProfileDetailShell>;
+}
+
+const s = StyleSheet.create({
+  course: { minHeight: 94, padding: 10, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 },
+  thumb: { width: 64, height: 64, borderRadius: 14 },
+  placeholder: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  courseCopy: { flex: 1 },
+  courseTitle: { color: colors.ink, fontSize: 13, fontWeight: "800" },
+  meta: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  progressTrack: { height: 5, borderRadius: 3, backgroundColor: colors.soft, marginTop: 9, overflow: "hidden" },
+  progress: { height: "100%", borderRadius: 3, backgroundColor: colors.blue },
+  progressText: { color: colors.muted, fontSize: 10, marginTop: 5 },
+  completeButton: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.soft },
+  completeText: { color: colors.blue, fontSize: 10, fontWeight: "800" },
+  empty: { alignItems: "center" },
+  explore: { minHeight: 44, paddingHorizontal: 16, borderRadius: 15, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", gap: 8, marginTop: 18 },
+  exploreText: { color: "#fff", fontSize: 13, fontWeight: "800" },
+  error: { color: "#D74747", fontSize: 12, marginTop: 14 },
+});

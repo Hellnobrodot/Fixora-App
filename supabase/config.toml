@@ -1,0 +1,7 @@
+project_id = "epnlgpakpkydkcfhjohl"
+
+[functions.username-auth]
+verify_jwt = true
+
+[functions.repair-assistant]
+verify_jwt = true

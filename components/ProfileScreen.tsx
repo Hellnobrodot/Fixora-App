@@ -1,0 +1,232 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors } from "../constants/theme";
+import { PostCard } from "./PostCard";
+import { addProfilePost, getProfile, getProfilePosts, loadProfileFromSupabase, ProfilePost, subscribeProfile, subscribeProfilePosts } from "../data/profileStore";
+import { useAuth } from "../data/AuthContext";
+import { getMyProfileStats, getMyRepairerProfile, getPublicProfile, getRepairerProfile, listMyProducts, listMyTutorials, listProfileProducts, listProfileTutorials, listStories, setUserFollow } from "../data/fixoraRepository";
+
+const tabs = [
+  { label: "Posts", icon: "list-outline" },
+  { label: "Shop", icon: "storefront-outline" },
+  { label: "Services", icon: "construct-outline" },
+  { label: "Class", icon: "school-outline" },
+] as const;
+type Tab = typeof tabs[number]["label"];
+export default function ProfileScreen({ profileId }: { profileId?: string }) {
+  const router = useRouter();
+  const { session } = useAuth();
+  const intro = useRef(new Animated.Value(0)).current;
+  const [tab, setTab] = useState<Tab>("Posts");
+  const [profile, setProfile] = useState(getProfile());
+  const [publicData, setPublicData] = useState<any>(null);
+  const followRequest = useRef(false);
+  const [composing, setComposing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [posts, setPosts] = useState<ProfilePost[]>(getProfilePosts());
+  const [stats, setStats] = useState({ followers: 0, following: 0 });
+  const [activeStories, setActiveStories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const profileScrollY = useRef(0);
+  const profileViewportHeight = useRef(0);
+  const profileContentY = useRef(0);
+  const postsSectionY = useRef(0);
+  const postLayouts = useRef(new Map<string, { y: number; height: number }>());
+  const [activePostId, setActivePostId] = useState<string | null>(null);
+
+  const updateActivePost = () => {
+    if (!profileViewportHeight.current) return;
+    const top = profileScrollY.current;
+    const bottom = top + profileViewportHeight.current;
+    let mostVisible: { id: string; amount: number } | null = null;
+    postLayouts.current.forEach((frame, id) => {
+      const visible = Math.max(0, Math.min(frame.y + frame.height, bottom) - Math.max(frame.y, top));
+      if (visible > (mostVisible?.amount || 0)) mostVisible = { id, amount: visible };
+    });
+    setActivePostId(current => current === mostVisible?.id ? current : mostVisible?.id || null);
+  };
+
+  useEffect(() => { Animated.spring(intro, { toValue: 1, damping: 17, stiffness: 105, mass: 0.8, useNativeDriver: true }).start(); }, [intro]);
+  const targetProfileId = String(publicData?.profile?.id || profileId || session?.user.id || "");
+  const isSelf = !profileId || profileId === session?.user.id || Boolean(publicData?.isSelf);
+  useEffect(() => { if (!isSelf) return; return subscribeProfile(() => setProfile({ ...getProfile() })); }, [isSelf]);
+  useEffect(() => { if (!isSelf) return; return subscribeProfilePosts(() => setPosts([...getProfilePosts()])); }, [isSelf]);
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true); setError("");
+    if (!profileId || profileId === session?.user.id) {
+      if (!session) { setLoading(false); return () => { mounted = false; }; }
+      Promise.all([
+        loadProfileFromSupabase().catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile."); }),
+        getMyProfileStats().then(value => { if (mounted) setStats(value); }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile statistics."); }),
+      ]).finally(() => { if (mounted) setLoading(false); });
+    } else {
+      getPublicProfile(profileId).then(async value => {
+        if (!mounted) return;
+        if (!value) { setError("This Fixora profile is unavailable."); return; }
+        if (value.isSelf) {
+          await loadProfileFromSupabase().catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile."); });
+          if (!mounted) return;
+          setProfile({ ...getProfile() }); setPosts([...getProfilePosts()]);
+          const ownStats = await getMyProfileStats().catch(() => null);
+          if (mounted && ownStats) setStats(ownStats);
+        }
+        setPublicData(value);
+        setStats({ followers: value.followers || 0, following: value.following || 0 });
+      }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load this profile."); })
+        .finally(() => { if (mounted) setLoading(false); });
+    }
+    return () => { mounted = false; };
+  }, [profileId, session?.user.id]);
+  useEffect(() => {
+    let active = true;
+    if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
+    listStories().then(rows => {
+      if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId));
+    }).catch(() => { if (active) setActiveStories([]); });
+    return () => { active = false; };
+  }, [targetProfileId]);
+
+  const openConnections = (type: "followers" | "following") => {
+    if (!targetProfileId || (isSelf && !session?.user.id)) { router.push("/sign-in" as never); return; }
+    router.push({ pathname: "/profile/[id]/connections", params: { id: targetProfileId, type } } as never);
+  };
+  const toggleFollow = async () => {
+    if (!targetProfileId || !publicData || followRequest.current) return;
+    if (!session?.user.id) { router.push("/sign-in" as never); return; }
+    const wasFollowing = Boolean(publicData.isFollowing);
+    const wasFollowerCount = Number(publicData.followers ?? stats.followers ?? 0);
+    const shouldFollow = !wasFollowing;
+    const nextFollowerCount = Math.max(0, wasFollowerCount + (shouldFollow ? 1 : -1));
+    followRequest.current = true;
+    setPublicData((current: any) => current ? { ...current, isFollowing: shouldFollow, followers: nextFollowerCount } : current);
+    setStats(current => ({ ...current, followers: nextFollowerCount }));
+    try {
+      await setUserFollow(targetProfileId, shouldFollow);
+    } catch (reason) {
+      setPublicData((current: any) => current ? { ...current, isFollowing: wasFollowing, followers: wasFollowerCount } : current);
+      setStats(current => ({ ...current, followers: wasFollowerCount }));
+      Alert.alert("Follow not updated", reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      followRequest.current = false;
+    }
+  };
+  const openMessage = () => {
+    if (!targetProfileId || isSelf) return;
+    if (!session?.user.id) { router.push("/sign-in" as never); return; }
+    router.push({ pathname: "/community", params: { messageTo: targetProfileId } } as never);
+  };
+
+  const displayProfile = !isSelf && publicData?.profile ? {
+    name: publicData.profile.full_name || publicData.profile.username || "Fixora member",
+    handle: publicData.profile.username ? "@" + publicData.profile.username : "",
+    bio: publicData.profile.bio || "", company: publicData.profile.company || "",
+    location: publicData.profile.location || "", website: publicData.profile.website || "",
+    joined: publicData.profile.created_at ? "Joined " + new Date(publicData.profile.created_at).toLocaleDateString() : "",
+    avatarUrl: publicData.profile.avatar_url || "",
+    coverImageUrl: publicData.profile.cover_image || publicData.profile.cover_image_url || "",
+    dateOfBirth: "",
+    verified: Boolean(publicData.profile.is_verified),
+  } : profile;
+  const visibleStats = !isSelf && publicData ? { followers: publicData.followers || 0, following: publicData.following || 0 } : stats;
+  const visiblePosts: ProfilePost[] = !isSelf && publicData ? (publicData.posts || []).map((post: any) => ({
+    id: String(post.id), authorId: String(post.author_id || targetProfileId),
+    name: post.full_name || displayProfile.name, handle: post.username ? "@" + post.username : displayProfile.handle,
+    text: post.body || "", image: post.media_urls?.[0] || "", images: Array.isArray(post.media_urls) ? post.media_urls.filter(Boolean) : [], createdAt: post.created_at || "",
+    likes: Number(post.like_count || 0), comments: Number(post.comment_count || 0), reposts: Number(post.repost_count || 0),
+    likedByMe: Boolean(post.liked_by_me), repostedByMe: Boolean(post.reposted_by_me), savedByMe: Boolean(post.saved_by_me),
+  })) : posts;
+
+  const publish = async () => {
+    if (!draft.trim()) return;
+    try {
+      await addProfilePost(draft.trim());
+      setStats(await getMyProfileStats());
+      setDraft("");
+      setComposing(false);
+    }
+    catch (reason) { Alert.alert("Post not published", reason instanceof Error ? reason.message : "Please try again."); }
+  };
+
+  if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.loading}>Loading profile…</Text></SafeAreaView>;
+  if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
+
+  return <SafeAreaView style={s.safe} edges={["top"]}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content} onLayout={event => { profileViewportHeight.current = event.nativeEvent.layout.height; updateActivePost(); }} onScroll={event => { profileScrollY.current = event.nativeEvent.contentOffset.y; updateActivePost(); }} scrollEventThrottle={16}>
+      <View style={s.header}>
+        <Pressable onPress={() => router.back()} hitSlop={10}><Ionicons name="chevron-back" size={27} color={colors.ink} /></Pressable>
+        <Text style={s.headerTitle}>Profile</Text>
+        <View style={s.headerActions}><Pressable hitSlop={10}><Ionicons name="share-outline" size={22} color={colors.ink} /></Pressable><Pressable hitSlop={10}><Ionicons name="ellipsis-horizontal" size={22} color={colors.ink} /></Pressable></View>
+      </View>
+      <Animated.View onLayout={event => { profileContentY.current = event.nativeEvent.layout.y; updateActivePost(); }} style={{ opacity: intro, transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}>
+        <View style={s.cover}>{displayProfile.coverImageUrl ? <Image source={{ uri: displayProfile.coverImageUrl }} style={s.coverImage} /> : null}<View style={s.coverOrb} /></View>
+        <View style={s.identityBlock}>
+           <Pressable onPress={() => { if (activeStories[0]) router.push({ pathname: "/community", params: { storyId: activeStories[0].id } } as never); }} accessibilityRole="button" accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={{ uri: displayProfile.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!!displayProfile.avatarUrl && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
+          <View style={s.nameRow}><Text style={s.name}>{displayProfile.name}</Text>{displayProfile.verified ? <View style={s.verified}><Ionicons name="checkmark" size={12} color="#fff" /></View> : isSelf ? <Pressable onPress={() => router.push("/profile/join" as never)} style={s.getVerified}><Ionicons name="checkmark-circle" size={15} color={colors.blue} /><Text style={s.getVerifiedText}>Get verified</Text></Pressable> : null}</View>
+          {!!displayProfile.handle.trim() && <Text style={s.handle}>{displayProfile.handle}</Text>}
+          {!!displayProfile.bio.trim() && <Text style={s.bio}>{displayProfile.bio}</Text>}
+          <InfoRow icon="briefcase-outline" text={displayProfile.company} />
+          {(!!displayProfile.location.trim() || !!displayProfile.website.trim()) && <View style={s.infoLine}><InfoRow icon="location-outline" text={displayProfile.location} /><InfoRow icon="link-outline" text={displayProfile.website} linked /></View>}
+          {!!displayProfile.joined && <InfoRow icon="calendar-outline" text={displayProfile.joined} />}
+          <View style={s.following}><Pressable onPress={() => openConnections("following")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.following + " following"}><Text style={s.followNumber}>{visibleStats.following}</Text><Text style={s.followLabel}> Following</Text></Pressable><Pressable onPress={() => openConnections("followers")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.followers + " followers"}><Text style={s.followNumber}>{visibleStats.followers}</Text><Text style={s.followLabel}> Followers</Text></Pressable></View>
+          <View style={s.actions}>{isSelf ? <><Pressable style={s.secondaryButton}><Text style={s.secondaryText}>Share</Text></Pressable><Pressable onPress={() => router.push("/profile/edit" as never)} style={s.secondaryButton}><Text style={s.secondaryText}>Edit profile</Text></Pressable></> : <><Pressable onPress={openMessage} style={s.secondaryButton}><Text style={s.secondaryText}>Message</Text></Pressable><Pressable onPress={() => void toggleFollow()} style={[s.secondaryButton, s.publicFollow]}><Text style={[s.secondaryText, s.publicFollowText]}>{publicData?.isFollowing ? "Following" : "Follow"}</Text></Pressable></>}</View>
+        </View>
+        {loading && <Text style={s.loading}>Loading profile…</Text>}
+        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
+        <View style={s.tabBar}>{tabs.map(item => <ProfileTab key={item.label} item={item} active={tab === item.label} onPress={() => setTab(item.label)} />)}</View>
+        {tab === "Posts" && <Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} composing={composing} draft={draft} setDraft={setDraft} activePostId={activePostId} onSectionLayout={y => { postsSectionY.current = y; updateActivePost(); }} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y: profileContentY.current + postsSectionY.current + y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} onCancel={() => { setComposing(false); setDraft(""); }} onPublish={publish} />}
+        {tab === "Shop" && <ShopTab profileId={isSelf ? undefined : targetProfileId} />}
+        {tab === "Services" && <ServicesTab profileId={isSelf ? undefined : targetProfileId} />}
+        {tab === "Class" && <ClassesTab profileId={isSelf ? undefined : targetProfileId} />}
+      </Animated.View>
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+function ProfileTab({ item, active, onPress }: { item: typeof tabs[number]; active: boolean; onPress: () => void }) { const progress = useRef(new Animated.Value(active ? 1 : 0)).current; useEffect(() => { Animated.timing(progress, { toValue: active ? 1 : 0, duration: 220, useNativeDriver: true }).start(); }, [active, progress]); return <Pressable onPress={onPress} style={[s.tab, active && s.tabActive, active && s.tabExpanded]}><Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={17} color={active ? colors.ink : colors.muted} /><Animated.Text style={[s.tabText, { opacity: progress, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }]}>{item.label}</Animated.Text></Pressable>; }
+function InfoRow({ icon, text, linked }: { icon: keyof typeof Ionicons.glyphMap; text: string; linked?: boolean }) { if (!text?.trim()) return null; return <View style={s.infoRow}><Ionicons name={icon} size={16} color={colors.muted} /><Text style={[s.infoText, linked && s.linkText]}>{text}</Text></View>; }
+function Posts({ posts, profile, currentUserId, canCompose, composing, draft, setDraft, activePostId, onSectionLayout, onPostLayout, onCompose, onCancel, onPublish }: { posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; composing: boolean; draft: string; setDraft: (value: string) => void; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; onCancel: () => void; onPublish: () => void }) {
+  return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
+    {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
+    {canCompose && composing && <View style={s.composer}><TextInput autoFocus value={draft} onChangeText={setDraft} multiline style={s.postInput} placeholder="Share a repair, product, or lesson..." placeholderTextColor={colors.muted} /><View style={s.editorActions}><Pressable onPress={onCancel}><Text style={s.cancel}>Cancel</Text></Pressable><Pressable onPress={onPublish} style={s.publish}><Text style={s.publishText}>Publish</Text></Pressable></View></View>}
+    {posts.length === 0 && <View style={s.empty}><Ionicons name="images-outline" size={31} color={colors.blue} /><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
+    {posts.map((post, index) => <PostCard key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+  </View>;
+}
+function ShopTab({ profileId }: { profileId?: string }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => { let mounted = true; (profileId ? listProfileProducts(profileId) : listMyProducts()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load products."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
+  return <View style={s.section}><SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <Text style={s.emptyCopy}>No products listed.</Text>}<View style={s.shopGrid}>{rows.map(item => <View key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></View>)}</View></View>;
+}
+function ServicesTab({ profileId }: { profileId?: string }) {
+  const [row, setRow] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => { let mounted = true; (profileId ? getRepairerProfile(profileId) : getMyRepairerProfile()).then(data => { if (mounted) setRow(data); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load services."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
+  const items = (row?.services || []).map((title: string) => ({ title, meta: row.service_area || "", icon: "construct-outline" as const }));
+  return <>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><SectionHead title="Services" copy="No repair services listed on this profile." /></View>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
+}
+function ClassesTab({ profileId }: { profileId?: string }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load tutorials."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
+  const items = rows.map(row => ({ title: row.title, meta: `${row.difficulty || ""} · ${row.duration_minutes || 0} min`, icon: "school-outline" as const }));
+  return <>{loading && <Text style={s.loading}>Loading tutorials…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><SectionHead title="Class" copy="No tutorials published on this profile." /></View>}{!!items.length && <ListTab title="Class" copy="Tutorials published from this profile." items={items} />}</>;
+}
+function ListTab({ title, copy, items }: { title: string; copy: string; items: Array<{ title: string; meta: string; icon: keyof typeof Ionicons.glyphMap }> }) { return <View style={s.section}><SectionHead title={title} copy={copy} />{items.map(item => <Pressable key={item.title} style={s.listItem}><View style={s.listIcon}><Ionicons name={item.icon} size={21} color={colors.blue} /></View><View style={{ flex: 1 }}><Text style={s.productTitle}>{item.title}</Text><Text style={s.productMeta}>{item.meta}</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted} /></Pressable>)}</View>; }
+function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></View>; }
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.card }, content: { paddingBottom: 45 }, header: { height: 50, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card }, headerTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" }, headerActions: { flexDirection: "row", gap: 19 }, cover: { height: 106, backgroundColor: "#d4dce1", overflow: "hidden" }, coverImage: { width: "100%", height: "100%", position: "absolute" }, coverOrb: { width: 210, height: 210, borderRadius: 105, backgroundColor: "rgba(255,255,255,.23)", position: "absolute", right: -45, top: -90 }, identityBlock: { paddingHorizontal: 17, paddingBottom: 17, backgroundColor: colors.card }, avatarWrap: { width: 82, height: 82, borderRadius: 41, padding: 4, backgroundColor: colors.card, position: "absolute", top: -41, left: 17 }, avatarStoryRing: { borderWidth: 2, borderColor: colors.blue }, avatar: { width: "100%", height: "100%", borderRadius: 38 }, avatarPlaceholder: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, avatarBadge: { position: "absolute", right: -1, bottom: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.card }, nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 47 },
+  getVerified: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: "#cbd0d3", borderRadius: 18, paddingHorizontal: 8, paddingVertical: 4 },
+  getVerifiedText: { color: colors.ink, fontSize: 12, fontWeight: "800" },
+  connectionStat: { flexDirection: "row", alignItems: "baseline" }, name: { color: colors.ink, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 }, verified: { width: 18, height: 18, borderRadius: 10, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, handle: { color: colors.muted, fontSize: 13, marginTop: 3 }, bio: { color: colors.ink, fontSize: 14, lineHeight: 20, marginTop: 16, maxWidth: 370 }, infoLine: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 7 }, infoRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 7 }, infoText: { color: colors.muted, fontSize: 12 }, linkText: { color: "#2b9cca" }, following: { flexDirection: "row", alignItems: "baseline", marginTop: 15 }, followNumber: { color: colors.ink, fontSize: 14, fontWeight: "800" }, followLabel: { color: colors.muted, fontSize: 13 }, actions: { flexDirection: "row", gap: 9, marginTop: 13 }, secondaryButton: { flex: 1, height: 41, borderRadius: 24, borderWidth: 1, borderColor: "#cbd0d3", alignItems: "center", justifyContent: "center" }, secondaryText: { color: colors.ink, fontSize: 15, fontWeight: "800" }, publicFollow: { backgroundColor: colors.ink, borderColor: colors.ink }, publicFollowText: { color: "#fff" }, tabBar: { height: 51, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, flexDirection: "row", backgroundColor: colors.card }, tab: { flex: 1, alignItems: "center", justifyContent: "center", gap: 0, borderBottomWidth: 3, borderBottomColor: "transparent" }, tabActive: { borderBottomColor: colors.blue }, tabExpanded: { flexDirection: "row", gap: 5, paddingHorizontal: 7 }, tabText: { color: colors.muted, fontSize: 10, fontWeight: "700" }, tabTextActive: { color: colors.ink }, section: { paddingHorizontal: 17, marginTop: 10 }, compose: { minHeight: 50, paddingHorizontal: 11, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 9 }, composeAvatar: { width: 30, height: 30, borderRadius: 17 }, composeText: { flex: 1, color: colors.muted, fontSize: 12 }, composer: { padding: 12, borderBottomWidth: 1, borderColor: colors.line }, postInput: { minHeight: 74, color: colors.ink, fontSize: 14, textAlignVertical: "top" }, editorActions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 15, marginTop: 10 }, cancel: { color: colors.muted, fontSize: 13, fontWeight: "700" }, publish: { paddingHorizontal: 15, paddingVertical: 9, backgroundColor: colors.ink, borderRadius: 17 }, publishText: { color: "#fff", fontSize: 12, fontWeight: "800" }, empty: { alignItems: "center", paddingVertical: 38, borderBottomWidth: 1, borderColor: colors.line }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: "800", marginTop: 11 }, emptyCopy: { color: colors.muted, fontSize: 13, marginTop: 5, textAlign: "center" }, post: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line }, postHead: { flexDirection: "row", alignItems: "center", gap: 9 }, postAvatar: { width: 34, height: 34, borderRadius: 19 }, postName: { color: colors.ink, fontSize: 13, fontWeight: "800" }, postMeta: { color: colors.muted, fontSize: 11, marginTop: 3 }, postText: { color: colors.ink, fontSize: 14, lineHeight: 20, marginTop: 10 }, postActions: { flexDirection: "row", justifyContent: "space-between", marginTop: 14, paddingRight: 16 }, sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }, sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: "800" }, sectionCopy: { color: colors.muted, fontSize: 12, marginTop: 3 }, shopGrid: { flexDirection: "row", gap: 11 }, product: { flex: 1 }, productImage: { width: "100%", height: 134, borderRadius: 13 }, productTitle: { color: colors.ink, fontSize: 13, fontWeight: "800", marginTop: 8 }, productMeta: { color: colors.muted, fontSize: 11, marginTop: 4 }, price: { color: colors.ink, fontSize: 12, fontWeight: "800", marginTop: 5 }, listItem: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 11, borderBottomWidth: 1, borderBottomColor: colors.line }, listIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, loading: { color: colors.muted, fontSize: 13, textAlign: "center", paddingVertical: 18 }, error: { color: "#D74747", fontSize: 12, padding: 12 }, signIn: { margin: 18, padding: 14, backgroundColor: colors.blue, borderRadius: 12 }, signInText: { color: "#fff", textAlign: "center", fontWeight: "800" },
+});

@@ -1,0 +1,110 @@
+import { Component, useEffect, type ReactNode } from "react";
+import { Image, StyleProp, View, ViewStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+
+export function isVideoMedia(uri: string, mediaType?: string | null) {
+  const normalizedType = mediaType?.toLowerCase();
+  return normalizedType === "video" || normalizedType?.startsWith("video/") === true ||
+    /\.(mp4|m4v|mov|webm|m3u8)(?:[?#].*)?$/i.test(uri);
+}
+
+export function MediaPreview({
+  uri,
+  mediaType,
+  style,
+  muted = true,
+  contentFit = "cover",
+  nativeControls = false,
+  loop = true,
+  playing = true,
+  onPlaybackEnd,
+}: {
+  uri: string;
+  mediaType?: string | null;
+  style: StyleProp<ViewStyle>;
+  muted?: boolean;
+  contentFit?: "cover" | "contain";
+  nativeControls?: boolean;
+  loop?: boolean;
+  playing?: boolean;
+  onPlaybackEnd?: () => void;
+}) {
+  return isVideoMedia(uri, mediaType)
+    ? <AutoplayVideo uri={uri} style={style} muted={muted} contentFit={contentFit} nativeControls={nativeControls} loop={loop} playing={playing} onPlaybackEnd={onPlaybackEnd} />
+    : <Image source={{ uri }} style={style as any} resizeMode={contentFit === "contain" ? "contain" : "cover"} />;
+}
+
+function AutoplayVideo({ uri, style, muted, contentFit, nativeControls, loop, playing, onPlaybackEnd }: {
+  uri: string;
+  style: StyleProp<ViewStyle>;
+  muted: boolean;
+  contentFit: "cover" | "contain";
+  nativeControls: boolean;
+  loop: boolean;
+  playing: boolean;
+  onPlaybackEnd?: () => void;
+}) {
+  if (!playing) {
+    return <View style={[style, { backgroundColor: "#16191f", alignItems: "center", justifyContent: "center" }]}><Ionicons name="play-circle-outline" size={42} color="#fff" /></View>;
+  }
+  let videoModule: any;
+  try {
+    // A native client built before expo-video was added may not contain its module.
+    // Load it only for video media so that missing native support cannot prevent app startup.
+    videoModule = require("expo-video");
+  } catch {
+    return <View style={[style, { backgroundColor: "#16191f", alignItems: "center", justifyContent: "center" }]}><Ionicons name="play-circle-outline" size={42} color="#fff" /></View>;
+  }
+  return <VideoPlayerErrorBoundary key={uri} fallback={<View style={[style, { backgroundColor: "#16191f", alignItems: "center", justifyContent: "center" }]}><Ionicons name="play-circle-outline" size={42} color="#fff" /></View>}><AutoplayVideoPlayer videoModule={videoModule} uri={uri} style={style} muted={muted} contentFit={contentFit} nativeControls={nativeControls} loop={loop} playing={playing} onPlaybackEnd={onPlaybackEnd} /></VideoPlayerErrorBoundary>;
+}
+
+class VideoPlayerErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) {
+    console.warn("[Fixora] Video playback unavailable:", error.message);
+  }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+function AutoplayVideoPlayer({ videoModule, uri, style, muted, contentFit, nativeControls, loop, playing, onPlaybackEnd }: {
+  videoModule: any;
+  uri: string;
+  style: StyleProp<ViewStyle>;
+  muted: boolean;
+  contentFit: "cover" | "contain";
+  nativeControls: boolean;
+  loop: boolean;
+  playing: boolean;
+  onPlaybackEnd?: () => void;
+}) {
+  const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
+    videoPlayer.loop = loop;
+    videoPlayer.muted = muted;
+    if (playing) videoPlayer.play();
+  });
+  useEffect(() => {
+    player.loop = loop;
+    player.muted = muted;
+  }, [player, loop, muted]);
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [player, playing]);
+  useEffect(() => () => player.pause(), [player]);
+  useEffect(() => {
+    if (!onPlaybackEnd) return;
+    const subscription = player.addListener("playToEnd", onPlaybackEnd);
+    return () => subscription.remove();
+  }, [player, onPlaybackEnd]);
+  const VideoView = videoModule.VideoView;
+  return <VideoView
+    player={player}
+    style={style}
+    contentFit={contentFit}
+    nativeControls={nativeControls}
+    allowsFullscreen={false}
+    allowsPictureInPicture={false}
+    surfaceType="textureView"
+  />;
+}
