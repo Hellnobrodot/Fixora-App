@@ -18,13 +18,23 @@ Home, Shop, Repair, Community, Learn, Profile.
 ## Run
 Use Node 24 and run `npm ci`. Copy `.env.example` to `.env` and fill in the Supabase publishable key for the existing project. Keep service keys out of the app. Run `npx expo start`.
 
+## Android test updates
+
+The standalone build uses package `com.fixora.standalone` and runtime `fixora-android-3`. Test builds through version code 2 disabled remote updates. They require one replacement install. The standalone workflow generates a temporary signing key, so an APK produced by a later build cannot upgrade that install in place. Preserve a dedicated signing key before distributing a long-lived native release.
+
+For compatible JavaScript and artwork changes, run **Fixora Android OTA** on main with the mobile publishable key. It tests and exports the app, then updates the separate `android-ota` branch. No APK or Expo access token is needed for that operation. The mobile publishable key is public. Never pass a management or service-role key. Only trusted maintainers should have write access to that branch and the update function. The HTTPS manifest and asset hashes rely on the integrity of the GitHub repo and Supabase project.
+
+On cold launch the app waits up to 1.5 seconds for a compatible update. If it takes longer, the current version opens while the update downloads for the next cold launch. The previous version can run offline. Native library, permission and runtime changes require a new binary and a distinct runtime. Keep the Supabase endpoint and publishable key compatible with existing installs.
+
+Run `node --env-file=.env scripts/verify-ota.mjs` to check the served manifest, runtime filtering, current-update response, and every referenced file. This downloads the entire release on the developer machine. For a rollback, publish the last good compatible source with a fresh update ID and creation time.
+
 ## Checks and releases
 
 - Run `npx tsc --noEmit` and `node --test scripts/playback.test.mjs`.
 - Run `node --env-file=.env scripts/check-supabase-connection.mjs` to test public REST reads.
 - Run `npx expo export --platform android --platform ios` to check both bundles.
 - On a signed-in device, scroll between videos, open a reel, swipe up and down, background and resume, and close it. Open your own and another profile, switch tabs and return to the feed. Check for a single active player and no audio after leaving.
-- GitHub Actions releases are manual. The APK job needs `EXPO_TOKEN` in GitHub and the two Expo public variables from `.env.example` in the EAS build environment. The OTA job needs those three values as GitHub Actions secrets. The username-auth deployment also needs `SUPABASE_ACCESS_TOKEN`. Pushing source alone does not update installed apps.
+- GitHub Actions releases are manual. The original EAS APK job needs `EXPO_TOKEN` in GitHub and the two Expo public variables from `.env.example` in the EAS build environment. The original EAS preview OTA job needs those three values as GitHub Actions secrets. The username-auth deployment also needs `SUPABASE_ACCESS_TOKEN`. Pushing source alone does not update installed apps.
 
 ## Email verification codes
 

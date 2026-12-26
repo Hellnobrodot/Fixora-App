@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+
+const url =
+  "https://epnlgpakpkydkcfhjohl.supabase.co/functions/v1/fixora-updates";
+const runtime = "fixora-android-3";
+const headers = {
+  "expo-platform": "android",
+  "expo-runtime-version": runtime,
+  apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+};
+const response = await fetch(url, { headers });
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("expo-protocol-version"), "1");
+const manifest = await response.json();
+assert.equal(manifest.runtimeVersion, runtime);
+assert.equal(
+  manifest.extra.expoClient.android.package,
+  "com.fixora.standalone",
+);
+for (const override of [
+  { "expo-current-update-id": manifest.id },
+  { "expo-runtime-version": "incompatible" },
+  { "expo-platform": "ios" },
+]) {
+  const check = await fetch(url, { headers: { ...headers, ...override } });
+  assert.equal(check.status, 204);
+}
+const queue = [manifest.launchAsset, ...manifest.assets];
+const count = queue.length;
+let bytes = 0;
+async function verify() {
+  while (queue.length) {
+    const item = queue.shift();
+    assert.equal(
+      item.url,
+      "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/android-ota/assets/" +
+        item.key,
+    );
+    const res = await fetch(item.url, { signal: AbortSignal.timeout(45000) });
+    assert.equal(res.status, 200, item.key);
+    const body = Buffer.from(await res.arrayBuffer());
+    assert.equal(
+      createHash("sha256").update(body).digest("base64url"),
+      item.hash,
+    );
+    bytes += body.length;
+  }
+}
+await Promise.all(Array.from({ length: 5 }, verify));
+console.log(
+  "Verified",
+  manifest.id,
+  count,
+  "files",
+  bytes,
+  "bytes including cached assets.",
+);
