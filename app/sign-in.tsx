@@ -1,3 +1,12 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  LockKeyhole,
+  UserRound,
+} from "lucide-react-native";
+import { cleanCode, validEmail } from "../data/authValidation";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
@@ -31,7 +40,7 @@ export default function SignIn() {
 
   useEffect(() => {
     if (focused && !authLoading && session) {
-      const route = setTimeout(() => router.dismissTo("/"), 930);
+      const route = setTimeout(() => router.replace("/"), 930);
       return () => {
         clearTimeout(route);
       };
@@ -39,6 +48,7 @@ export default function SignIn() {
   }, [focused, authLoading, session, router]);
 
   const submit = async () => {
+    if (busy || session) return;
     setMessage("");
     if (username.trim().length < 3 || !password) {
       setMessage("Enter your username and password.");
@@ -72,8 +82,14 @@ export default function SignIn() {
         <Text style={s.subtitle}>
           Use your username or email and password to continue.
         </Text>
-        <View style={s.inputRow}>
-          <Ionicons name="person-outline" color={colors.blue} size={20} />
+        <Text style={s.label}>Username or email</Text>
+        <View
+          style={[
+            s.inputRow,
+            fieldMode === "typing" && { borderColor: colors.blue },
+          ]}
+        >
+          <UserRound color={colors.blue} size={20} />
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
@@ -89,14 +105,20 @@ export default function SignIn() {
             }}
             blurOnSubmit={false}
             onSubmitEditing={() => passwordRef.current?.focus()}
-            placeholder="Username or email"
+            placeholder="Your username or email"
             placeholderTextColor={colors.muted}
             style={s.input}
             returnKeyType="next"
           />
         </View>
-        <View style={s.inputRow}>
-          <Ionicons name="lock-closed-outline" color={colors.blue} size={20} />
+        <Text style={s.label}>Password</Text>
+        <View
+          style={[
+            s.inputRow,
+            fieldMode === "secret" && { borderColor: colors.blue },
+          ]}
+        >
+          <LockKeyhole color={colors.blue} size={20} />
           <PasswordField
             ref={passwordRef}
             autoComplete="password"
@@ -109,7 +131,7 @@ export default function SignIn() {
               mode("secret");
             }}
             onSubmitEditing={submit}
-            placeholder="Password"
+            placeholder="Your password"
             placeholderTextColor={colors.muted}
             wrapperStyle={s.passwordWrap}
             inputStyle={s.passwordInput}
@@ -126,14 +148,25 @@ export default function SignIn() {
           <Pressable
             style={{ paddingVertical: 9 }}
             onPress={() =>
-              router.push({ pathname: "/sign-up", params: { verify: "yes" } })
+              router.push({
+                pathname: "/sign-up",
+                params: {
+                  verify: "yes",
+                  email: validEmail(username) ? username.trim() : "",
+                },
+              })
             }
           >
             <Text style={s.forgotText}>Verify your email</Text>
           </Pressable>
           <Pressable
             style={{ paddingVertical: 9 }}
-            onPress={() => router.push("/forgot-password")}
+            onPress={() =>
+              router.push({
+                pathname: "/forgot-password",
+                params: validEmail(username) ? { email: username.trim() } : {},
+              })
+            }
           >
             <Text style={s.forgotText}>Forgot password?</Text>
           </Pressable>
@@ -155,6 +188,7 @@ export default function SignIn() {
               {session ? "Welcome back" : "Sign in"}
             </Text>
           )}
+          {!busy && <ArrowRight color="white" size={19} />}
         </Pressable>
         <View style={s.signupRow}>
           <Text style={s.signupPrompt}>New to Fixora?</Text>
@@ -171,25 +205,26 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.card },
   content: { flexGrow: 1, padding: 24, justifyContent: "center" },
   back: { position: "absolute", top: 18, left: 22, padding: 8, zIndex: 1 },
-  backText: { color: colors.blue, fontWeight: "700", fontSize: 15 },
+  backText: { color: colors.blue, fontFamily: "JakartaSemi", fontSize: 15 },
   form: { width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 12 },
   eyebrow: {
-    textAlign: "center",
+    textAlign: "left",
     color: colors.blue,
     fontSize: 11,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     letterSpacing: 1.5,
     marginBottom: 9,
   },
   title: {
-    textAlign: "center",
+    textAlign: "left",
     color: colors.ink,
-    fontSize: 32,
-    fontWeight: "800",
+    fontSize: 29,
+    fontFamily: "JakartaBold",
     letterSpacing: -1.3,
   },
   subtitle: {
-    textAlign: "center",
+    fontFamily: "Jakarta",
+    textAlign: "left",
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
@@ -199,46 +234,56 @@ const s = StyleSheet.create({
   label: {
     color: colors.ink,
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     marginBottom: 7,
   },
   inputRow: {
+    borderColor: "#DCE4F1",
+    borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#F1F6FF",
+    backgroundColor: "#F7F9FD",
     paddingHorizontal: 16,
     minHeight: 58,
-    borderRadius: 18,
+    borderRadius: 15,
     marginBottom: 12,
   },
-  input: { flex: 1, color: colors.ink, fontSize: 16, minHeight: 54 },
+  input: {
+    fontFamily: "Jakarta",
+    flex: 1,
+    color: colors.ink,
+    fontSize: 16,
+    minHeight: 54,
+  },
   passwordWrap: {
     flex: 1,
     backgroundColor: "transparent",
     borderWidth: 0,
     paddingHorizontal: 0,
   },
-  passwordInput: { fontSize: 16 },
+  passwordInput: { fontFamily: "Jakarta", fontSize: 16 },
   forgot: {
     alignSelf: "flex-end",
     paddingVertical: 4,
     marginTop: -9,
     marginBottom: 13,
   },
-  forgotText: { color: colors.blue, fontSize: 12, fontWeight: "700" },
+  forgotText: { color: colors.blue, fontSize: 12, fontFamily: "JakartaSemi" },
   message: { color: "#D74747", fontSize: 13, lineHeight: 19, marginBottom: 12 },
   primary: {
+    flexDirection: "row",
+    gap: 10,
     minHeight: 56,
-    borderRadius: 18,
+    borderRadius: 15,
     backgroundColor: colors.blue,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 3,
   },
-  primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
+  primaryText: { color: "#fff", fontSize: 16, fontFamily: "JakartaBold" },
   signupRow: { flexDirection: "row", justifyContent: "center", marginTop: 21 },
   signupPrompt: { color: colors.muted, fontSize: 13 },
-  signupLink: { color: colors.blue, fontSize: 13, fontWeight: "800" },
+  signupLink: { color: colors.blue, fontSize: 13, fontFamily: "JakartaBold" },
   disabled: { opacity: 0.6 },
 });

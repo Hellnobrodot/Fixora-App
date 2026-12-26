@@ -1,3 +1,12 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  LockKeyhole,
+  UserRound,
+} from "lucide-react-native";
+import { cleanCode, validEmail } from "../data/authValidation";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useState } from "react";
@@ -11,7 +20,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { colors, radius } from "../constants/theme";
 import { useAuth } from "../data/AuthContext";
 import { PasswordField } from "../components/PasswordField";
@@ -24,7 +33,8 @@ export default function ForgotPassword() {
   const [step, setStep] = useState<"email" | "code" | "password" | "done">(
     "email",
   );
-  const [email, setEmail] = useState("");
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email || "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -34,7 +44,7 @@ export default function ForgotPassword() {
   const submit = async () => {
     setError("");
     if (step === "email") {
-      if (!email.trim() || !email.includes("@")) {
+      if (!validEmail(email)) {
         setError("Enter the email address connected to your account.");
         return;
       }
@@ -100,7 +110,18 @@ export default function ForgotPassword() {
 
   return (
     <AuthScene
-      index={1}
+      index={["email", "code", "password", "done"].indexOf(step)}
+      mood={
+        step === "done"
+          ? "happy"
+          : busy
+            ? "waiting"
+            : error
+              ? "sad"
+              : step === "password"
+                ? "secret"
+                : "idle"
+      }
       back={() =>
         router.canGoBack() ? router.back() : router.replace("/welcome")
       }
@@ -149,7 +170,10 @@ export default function ForgotPassword() {
               keyboardType="number-pad"
               maxLength={10}
               value={code}
-              onChangeText={setCode}
+              onChangeText={(v) => {
+                setError("");
+                setCode(cleanCode(v));
+              }}
               placeholder="Enter your email code"
               placeholderTextColor={colors.muted}
               style={s.input}
@@ -191,6 +215,21 @@ export default function ForgotPassword() {
               inputStyle={s.passwordInput}
             />
           </>
+        )}
+        {step === "email" && (
+          <Pressable
+            style={s.returnLink}
+            onPress={() => {
+              if (!validEmail(email)) {
+                setError("Enter the email address connected to your account.");
+                return;
+              }
+              setError("");
+              setStep("code");
+            }}
+          >
+            <Text style={s.returnText}>I already have a reset code</Text>
+          </Pressable>
         )}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
@@ -269,17 +308,18 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.card },
   content: { flexGrow: 1, padding: 24, justifyContent: "center" },
   back: { position: "absolute", top: 18, left: 22, padding: 8, zIndex: 1 },
-  backText: { color: colors.blue, fontWeight: "700", fontSize: 15 },
+  backText: { color: colors.blue, fontFamily: "JakartaSemi", fontSize: 15 },
   form: { width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 12 },
   eyebrow: {
     color: colors.blue,
     fontSize: 11,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     letterSpacing: 1.5,
     marginBottom: 9,
   },
-  title: { color: colors.ink, fontSize: 31, fontWeight: "800" },
+  title: { color: colors.ink, fontSize: 31, fontFamily: "JakartaBold" },
   subtitle: {
+    fontFamily: "Jakarta",
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
@@ -289,10 +329,11 @@ const s = StyleSheet.create({
   label: {
     color: colors.ink,
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     marginBottom: 7,
   },
   input: {
+    fontFamily: "Jakarta",
     minHeight: 52,
     borderWidth: 1,
     borderColor: colors.line,
@@ -301,10 +342,12 @@ const s = StyleSheet.create({
     color: colors.ink,
   },
   passwordWrap: {},
-  passwordInput: { fontSize: 14 },
+  passwordInput: { fontFamily: "Jakarta", fontSize: 14 },
   error: { color: "#D74747", fontSize: 13, marginTop: 12 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
   primary: {
+    flexDirection: "row",
+    gap: 10,
     minHeight: 52,
     borderRadius: 28,
     backgroundColor: colors.blue,
@@ -312,8 +355,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginTop: 18,
   },
-  primaryText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  primaryText: { color: "#fff", fontSize: 15, fontFamily: "JakartaBold" },
   returnLink: { alignSelf: "center", padding: 10, marginTop: 12 },
-  returnText: { color: colors.blue, fontSize: 12, fontWeight: "700" },
+  returnText: { color: colors.blue, fontSize: 12, fontFamily: "JakartaSemi" },
   disabled: { opacity: 0.6 },
 });

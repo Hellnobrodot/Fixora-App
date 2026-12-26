@@ -1,3 +1,4 @@
+import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react-native";
 import { useState, useEffect, ReactNode } from "react";
 import {
   Image,
@@ -18,7 +19,7 @@ import Motion, {
 } from "react-native-reanimated";
 import { colors } from "../constants/theme";
 
-import { LiveBear, type Mood } from "./LiveBear";
+import { LiveFlame, type Mood } from "./LiveFlame";
 import { useWindowDimensions, Keyboard } from "react-native";
 export function AuthScene({
   children,
@@ -46,10 +47,10 @@ export function AuthScene({
       b.remove();
     };
   }, []);
-  const size = keyboard ? 88 : Math.min(height * 0.235, 210);
+  const size = keyboard ? 82 : Math.min(height * 0.198, 174);
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: colors.blue }}
+      style={{ flex: 1, backgroundColor: "#F0F6FF" }}
       edges={["top"]}
     >
       <KeyboardAvoidingView
@@ -58,101 +59,80 @@ export function AuthScene({
       >
         <View
           style={{
+            height: size + 8,
             alignItems: "center",
-            paddingTop: keyboard ? 0 : 15,
-            height: size + (keyboard ? 0 : 15),
-            overflow: "hidden",
+            justifyContent: "flex-end",
           }}
         >
-          <View
-            style={{
-              position: "absolute",
-              top: 16,
-              width: size * 1.5,
-              height: size * 1.5,
-              borderRadius: size,
-              backgroundColor: "#FFFFFF1A",
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              top: 32,
-              width: size * 1.2,
-              height: size * 1.2,
-              borderRadius: size,
-              backgroundColor: "#FFFFFF22",
-            }}
-          />
-          <LiveBear size={size} mood={mood} look={look} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back"
             onPress={back}
-            hitSlop={10}
+            hitSlop={8}
             style={{
               position: "absolute",
-              left: 20,
-              top: 10,
+              left: 22,
+              top: 11,
               width: 42,
               height: 42,
-              borderRadius: 23,
-              backgroundColor: "#FFFFFF26",
-              justifyContent: "center",
+              borderRadius: 21,
               alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: colors.card,
             }}
           >
-            <Ionicons name="arrow-back" size={23} color={colors.card} />
+            <ArrowLeft color={colors.ink} size={21} />
           </Pressable>
           <Text
             style={{
               position: "absolute",
-              right: 20,
-              top: 18,
-              color: colors.card,
-              fontWeight: "900",
+              right: 23,
+              top: 19,
+              fontFamily: "JakartaBold",
+              fontSize: 20,
               letterSpacing: -1,
-              fontSize: 21,
+              color: colors.ink,
             }}
           >
-            Fixora.
+            Fixora<Text style={{ color: colors.blue }}>.</Text>
           </Text>
+          <LiveFlame size={size} mood={mood} look={look} />
         </View>
         <View
           style={{
             flex: 1,
-            overflow: "hidden",
-            borderTopLeftRadius: 34,
-            borderTopRightRadius: 34,
             backgroundColor: colors.card,
+            borderTopLeftRadius: 30,
+            borderTopRightRadius: 30,
+            overflow: "hidden",
           }}
         >
           <ScrollView
-            key={index}
             keyboardShouldPersistTaps="handled"
+            key={index}
             contentContainerStyle={{
-              paddingHorizontal: 26,
+              paddingTop: keyboard ? 16 : 24,
               paddingBottom: 48,
-              paddingTop: keyboard ? 12 : 22,
+              paddingHorizontal: 24,
             }}
           >
             <Motion.View
-              entering={reduced ? undefined : FadeInDown.duration(260)}
-              style={{ width: "100%", alignSelf: "center", maxWidth: 470 }}
+              entering={reduced ? undefined : FadeInDown.duration(230)}
+              style={{ width: "100%", maxWidth: 460, alignSelf: "center" }}
             >
               {progress > 0 && (
                 <View
-                  style={{ flexDirection: "row", gap: 6, marginBottom: 14 }}
+                  style={{ flexDirection: "row", gap: 6, marginBottom: 18 }}
                 >
-                  {[1, 2, 3].map((i) => (
+                  {[1, 2, 3].map((n) => (
                     <View
-                      key={i}
+                      key={n}
                       style={{
                         flex: 1,
+                        borderRadius: 3,
                         height: 4,
-                        borderRadius: 4,
                         backgroundColor:
-                          i <= progress ? colors.blue : colors.line,
+                          n <= progress ? colors.blue : "#EAF1FF",
                       }}
                     />
                   ))}
@@ -180,10 +160,14 @@ export function Help({ children }: { children: string }) {
           paddingVertical: 10,
         }}
       >
-        <Text style={{ color: colors.ink, fontWeight: "600" }}>
+        <Text style={{ color: colors.ink, fontFamily: "JakartaSemi" }}>
           Didn’t get a code?
         </Text>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} />
+        {open ? (
+          <ChevronUp size={18} color={colors.ink} />
+        ) : (
+          <ChevronDown size={18} color={colors.ink} />
+        )}
       </Pressable>
       {open && (
         <Motion.Text

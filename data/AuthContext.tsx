@@ -15,6 +15,7 @@ import {
 } from "../supabase";
 import {
   authMessage,
+  cleanCode,
   isValidUsername,
   normalizeUsername,
 } from "./authValidation";
@@ -232,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async checkUsername(username) {
         requireSupabaseConfig();
-        const normalized = normalizeUsername(username.replace(/^\s*@/, ""));
+        const normalized = normalizeUsername(username.trim().replace(/^@/, ""));
         if (!isValidUsername(normalized))
           throw new Error(
             "Use 3–30 letters, numbers, dots, underscores, or hyphens.",
@@ -261,9 +262,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signIn(username, password) {
         requireSupabaseConfig();
-        const normalized = normalizeUsername(username.replace(/^\s*@/, ""));
+        const normalized = normalizeUsername(username.trim().replace(/^@/, ""));
         if (normalized.includes("@") && !normalized.startsWith("@")) {
-          const { error } = await supabase.auth.signInWithPassword({
+          const { data, error } = await supabase.auth.signInWithPassword({
             email: normalized,
             password,
           });
@@ -271,6 +272,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             throw new Error(
               authMessage(error, "Email or password is incorrect."),
             );
+          if (!data?.session)
+            throw new Error("Sign-in could not be completed. Try again.");
+          setSession(data.session);
           return;
         }
         if (!isValidUsername(normalized) || !password)
@@ -284,12 +288,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw new Error(await functionErrorMessage(error));
         if (!data?.access_token || !data?.refresh_token)
           throw new Error("Username or password is incorrect.");
-        const { error: sessionError } = await supabase.auth.setSession({
-          access_token: data.access_token,
-          refresh_token: data.refresh_token,
-        });
-        if (sessionError)
+        const { data: established, error: sessionError } =
+          await supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+          });
+        if (sessionError || !established?.session)
           throw new Error("Sign-in could not be completed. Try again.");
+        setSession(established.session);
       },
       async signUp(input) {
         requireSupabaseConfig();
@@ -347,15 +353,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async verifySignUpCode(email, code) {
         requireSupabaseConfig();
-        const { error } = await supabase.auth.verifyOtp({
+        const { data, error } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
-          token: code.trim(),
+          token: cleanCode(code),
           type: "signup",
         });
         if (error)
           throw new Error(
-            "That verification code is invalid or expired. Request a new code and try again.",
+            authMessage(
+              error,
+              "That verification code is invalid or expired. Request a new code and try again.",
+            ),
           );
+        if (!data?.session)
+          throw new Error(
+            "Your session could not be started. Please try again.",
+          );
+        setSession(data.session);
       },
       async resendSignUpCode(email) {
         requireSupabaseConfig();
@@ -390,15 +404,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async verifyPasswordResetCode(email, code) {
         requireSupabaseConfig();
-        const { error } = await supabase.auth.verifyOtp({
+        const { data, error } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
-          token: code.trim(),
+          token: cleanCode(code),
           type: "recovery",
         });
         if (error)
           throw new Error(
-            "That reset code is invalid or expired. Request a new code and try again.",
+            authMessage(
+              error,
+              "That reset code is invalid or expired. Request a new code and try again.",
+            ),
           );
+        if (!data?.session)
+          throw new Error(
+            "Your session could not be started. Please try again.",
+          );
+        setSession(data.session);
       },
       async updatePassword(password) {
         requireSupabaseConfig();

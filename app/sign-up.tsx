@@ -1,3 +1,12 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  LockKeyhole,
+  UserRound,
+} from "lucide-react-native";
+import { cleanCode, validEmail } from "../data/authValidation";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
@@ -20,7 +29,10 @@ import { PasswordField } from "../components/PasswordField";
 
 export default function SignUp() {
   const router = useRouter();
-  const { verify } = useLocalSearchParams<{ verify?: string }>();
+  const { verify, email: initialEmail } = useLocalSearchParams<{
+    verify?: string;
+    email?: string;
+  }>();
   const [stage, setStage] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const { left, start } = useCooldown();
@@ -31,13 +43,14 @@ export default function SignUp() {
     session,
     loading: authLoading,
     signUp,
+    checkUsername,
     verifySignUpCode,
     resendSignUpCode,
   } = useAuth();
   const [fullName, setFullName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail || "");
   const [location, setLocation] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -50,7 +63,7 @@ export default function SignUp() {
 
   useEffect(() => {
     if (focused && !authLoading && session) {
-      const route = setTimeout(() => router.dismissTo("/"), 930);
+      const route = setTimeout(() => router.replace("/"), 930);
       return () => {
         clearTimeout(route);
       };
@@ -70,6 +83,22 @@ export default function SignUp() {
           "Use 3–30 letters, numbers, dots, underscores, or hyphens for your username.",
         );
         return;
+      }
+      setBusy(true);
+      try {
+        if (!(await checkUsername(normalizeUsername(username)))) {
+          setError("That username is already taken.");
+          return;
+        }
+      } catch (e) {
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Could not check username availability.",
+        );
+        return;
+      } finally {
+        setBusy(false);
       }
       setStage(1);
       return;
@@ -112,6 +141,11 @@ export default function SignUp() {
         start();
       }
     } catch (reason) {
+      if (
+        reason instanceof Error &&
+        reason.message.includes("username is already taken")
+      )
+        setStage(0);
       setError(
         reason instanceof Error
           ? reason.message
@@ -124,6 +158,10 @@ export default function SignUp() {
 
   const confirmEmail = async () => {
     setError("");
+    if (!validEmail(email)) {
+      setError("Enter your email address.");
+      return;
+    }
     if (verificationCode.trim().length < 6) {
       setError("Enter the verification code from your email.");
       return;
@@ -144,7 +182,7 @@ export default function SignUp() {
 
   const resendCode = async () => {
     setError("");
-    if (!email.trim().includes("@")) {
+    if (!validEmail(email)) {
       setError("Enter your email address.");
       return;
     }
@@ -194,7 +232,9 @@ export default function SignUp() {
           size={16}
           color={colors.blue}
         />
-        <Text style={{ fontWeight: "600", color: colors.ink }}>{label}</Text>
+        <Text style={{ fontFamily: "JakartaSemi", color: colors.ink }}>
+          {label}
+        </Text>
       </View>
       {options.secure ? (
         <PasswordField
@@ -283,7 +323,7 @@ export default function SignUp() {
             <TextInput
               value={verificationCode}
               onChangeText={(v) => {
-                setVerificationCode(v);
+                setVerificationCode(cleanCode(v));
                 setError("");
                 track(v.length);
                 mode("typing");
@@ -350,19 +390,30 @@ export default function SignUp() {
             <Pressable
               accessibilityState={{ expanded }}
               onPress={() => setExpanded(!expanded)}
-              style={{ paddingVertical: 14 }}
+              style={{
+                paddingVertical: 14,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
             >
-              <Text style={s.resendText}>
-                Location (optional) {expanded ? "−" : "+"}
-              </Text>
-            </Pressable>
-            {expanded &&
-              field(
-                "Location (optional)",
-                location,
-                setLocation,
-                "City or area",
+              <Text style={s.resendText}>Location (optional)</Text>
+              {expanded ? (
+                <ChevronUp color={colors.blue} size={18} />
+              ) : (
+                <ChevronDown color={colors.blue} size={18} />
               )}
+            </Pressable>
+            {expanded && (
+              <Animated.View entering={FadeInDown.duration(180)}>
+                {field(
+                  "Location (optional)",
+                  location,
+                  setLocation,
+                  "City or area",
+                )}
+              </Animated.View>
+            )}
             {field("Password", password, setPassword, "At least 8 characters", {
               secure: true,
             })}
@@ -374,6 +425,17 @@ export default function SignUp() {
               { secure: true },
             )}
           </>
+        )}
+        {!awaitingCode && stage === 1 && validEmail(email) && (
+          <Pressable
+            onPress={() => {
+              setAwaitingCode(true);
+              setError("");
+            }}
+            style={s.resend}
+          >
+            <Text style={s.resendText}>I already have a verification code</Text>
+          </Pressable>
         )}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
@@ -401,6 +463,7 @@ export default function SignUp() {
                   : "Create account"}
             </Text>
           )}
+          {!busy && <ArrowRight color="white" size={19} />}
         </Pressable>
         <View style={s.signinRow}>
           <Text style={s.signinPrompt}>Already have an account?</Text>
@@ -417,7 +480,7 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.card },
   content: { flexGrow: 1, padding: 24 },
   back: { padding: 8, alignSelf: "flex-start", marginLeft: -8, marginTop: 4 },
-  backText: { color: colors.blue, fontWeight: "700", fontSize: 15 },
+  backText: { color: colors.blue, fontFamily: "JakartaSemi", fontSize: 15 },
   form: {
     width: "100%",
     maxWidth: 480,
@@ -425,23 +488,24 @@ const s = StyleSheet.create({
     paddingBottom: 36,
   },
   eyebrow: {
-    textAlign: "center",
+    textAlign: "left",
     color: colors.blue,
     fontSize: 11,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     letterSpacing: 1.5,
     marginTop: 13,
     marginBottom: 9,
   },
   title: {
-    textAlign: "center",
+    textAlign: "left",
     color: colors.ink,
-    fontSize: 32,
-    fontWeight: "800",
+    fontSize: 29,
+    fontFamily: "JakartaBold",
     letterSpacing: -1.3,
   },
   subtitle: {
-    textAlign: "center",
+    fontFamily: "Jakarta",
+    textAlign: "left",
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
@@ -452,36 +516,39 @@ const s = StyleSheet.create({
   label: {
     color: colors.ink,
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     marginBottom: 7,
   },
   input: {
+    fontFamily: "Jakarta",
     minHeight: 50,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: radius.md,
     paddingHorizontal: 14,
     color: colors.ink,
-    backgroundColor: "#F1F6FF",
+    backgroundColor: "#F7F9FD",
   },
-  passwordWrap: { backgroundColor: "#F1F6FF", borderWidth: 0 },
-  passwordInput: { fontSize: 14 },
+  passwordWrap: { backgroundColor: "#F7F9FD", borderWidth: 0 },
+  passwordInput: { fontFamily: "Jakarta", fontSize: 14 },
   hint: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
   error: { color: "#D74747", fontSize: 13, lineHeight: 19, marginTop: 14 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
   primary: {
+    flexDirection: "row",
+    gap: 10,
     minHeight: 56,
-    borderRadius: 18,
+    borderRadius: 15,
     backgroundColor: colors.blue,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 19,
   },
-  primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
+  primaryText: { color: "#fff", fontSize: 16, fontFamily: "JakartaBold" },
   signinRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
   signinPrompt: { color: colors.muted, fontSize: 13 },
-  signinLink: { color: colors.blue, fontSize: 13, fontWeight: "800" },
+  signinLink: { color: colors.blue, fontSize: 13, fontFamily: "JakartaBold" },
   resend: { alignSelf: "center", padding: 10, marginTop: 7 },
-  resendText: { color: colors.blue, fontSize: 13, fontWeight: "700" },
+  resendText: { color: colors.blue, fontSize: 13, fontFamily: "JakartaSemi" },
   disabled: { opacity: 0.6 },
 });

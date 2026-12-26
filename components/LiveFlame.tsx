@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { View, Image } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 export type Mood = "idle" | "typing" | "secret" | "waiting" | "happy" | "sad";
-export function LiveBear({
+export function LiveFlame({
   mood,
   look,
   size,
@@ -59,7 +59,7 @@ export function LiveBear({
   return (
     <View style={{ width: size, height: size, overflow: "hidden" }}>
       <Image
-        source={require("../assets/guide.webp")}
+        source={require("../assets/flame.webp")}
         fadeDuration={0}
         resizeMode="stretch"
         style={{

@@ -22,3 +22,10 @@ test('normalizes usernames without treating email as a username',()=>{
  assert.equal(normalizeUsername('  FixOra  '),'fixora');
  assert.equal(isValidUsername('user@example.org'),false);
 });
+
+test('pasted email codes preserve leading zeroes and drop separators',async()=>{
+ const {cleanCode,validEmail}=await import('../data/authValidation.ts');
+ assert.equal(cleanCode(" 01 23-45\n"),"012345");
+ assert.equal(validEmail('wrong@'),false);
+ assert.equal(validEmail('  USER+TEST@example.org '),true);
+});

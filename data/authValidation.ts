@@ -44,3 +44,10 @@ export function authMessage(error: unknown, fallback: string) {
   }
   return fallback;
 }
+
+export function cleanCode(value: string) {
+  return value.replace(/[\s-]/g, "");
+}
+export function validEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}

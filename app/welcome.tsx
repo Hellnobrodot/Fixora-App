@@ -26,39 +26,76 @@ import { useAuth } from "../data/AuthContext";
 import { colors } from "../constants/theme";
 const pages = [
   [
-    require("../assets/world0.webp"),
+    require("../assets/boulevard.png"),
     "Welcome to Fixora",
     "Meet the people who repair, sell and share the tech you use every day.",
   ],
   [
-    require("../assets/world1.webp"),
+    require("../assets/city1.webp"),
     "Find a repairer",
     "Choose your device, describe the problem and follow your repair.",
   ],
   [
-    require("../assets/world2.webp"),
+    require("../assets/city2.webp"),
     "Inside the workshop",
     "See how technicians bring laptops back to life, one part at a time.",
   ],
   [
-    require("../assets/world3.webp"),
+    require("../assets/city3.webp"),
     "Shop for tech",
     "Explore phones, accessories and parts from the Fixora community.",
   ],
 ] as const;
-const cameras = [
-  null,
-  require("../assets/turn1.webp"),
-  require("../assets/turn2.webp"),
-  require("../assets/turn3.webp"),
-];
+// 16-frame loops rendered with rlottie from design/lottie. No native rebuild.
+function SceneLoop({
+  source,
+  side,
+  active,
+}: {
+  source: number;
+  side: number;
+  active: boolean;
+}) {
+  const [frame, set] = useState(0);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!active || reduced) return;
+    const timer = setInterval(() => set((n) => (n + 1) % 16), 125);
+    return () => clearInterval(timer);
+  }, [active, reduced]);
+  return (
+    <View
+      style={{
+        width: side,
+        height: side,
+        overflow: "hidden",
+        alignSelf: "center",
+      }}
+    >
+      <Image
+        source={source}
+        resizeMode="stretch"
+        fadeDuration={0}
+        style={{
+          position: "absolute",
+          width: 4 * side,
+          height: 4 * side,
+          left: -(frame % 4) * side,
+          top: -Math.floor(frame / 4) * side,
+        }}
+      />
+    </View>
+  );
+}
 function Scene({
+  active,
   i,
   p,
   w,
   h,
   top,
 }: {
+  active: boolean;
   i: number;
   p: SharedValue<number>;
   w: number;
@@ -67,7 +104,7 @@ function Scene({
 }) {
   const [art, title, copy] = pages[i];
   const reduced = useReducedMotion();
-  const hero = Math.min(h * 0.58, w * 1.1);
+  const hero = Math.min(h * 0.55, w * 1.1);
   const style = useAnimatedStyle((): import("react-native").ViewStyle => {
     const delta = p.value - i,
       d = Math.abs(delta);
@@ -100,20 +137,7 @@ function Scene({
       transform: [{ translateX: reduced ? 0 : -w * d }],
     };
   });
-  // Scrub real camera poses on the UI thread. Swap in full resolution at rest.
   const side = Math.floor(Math.min(w, hero - top));
-  const spin = useAnimatedStyle(() => {
-    const tick = Math.min(9, Math.round(Math.abs(p.value - i) * 13));
-    const frame = Math.max(0, tick - 1);
-    return {
-      opacity: reduced || tick === 0 ? 0 : 1,
-      left: -(frame % 3) * side,
-      top: -Math.floor(frame / 3) * side,
-    };
-  });
-  const front = useAnimatedStyle(() => ({
-    opacity: reduced || Math.abs(p.value - i) < 0.5 / 13 ? 1 : 0,
-  }));
   const frame = useAnimatedStyle(() => ({
     borderWidth: Math.min(10, p.value * 42),
     borderRadius: Math.min(44, p.value * 170),
@@ -128,8 +152,8 @@ function Scene({
           <A.View
             style={[
               {
-                paddingHorizontal: 30,
-                paddingTop: top + Math.max(15, h * 0.045),
+                paddingHorizontal: 34,
+                paddingTop: top + Math.max(16, h * 0.085),
                 zIndex: 1,
               },
               copyStyle,
@@ -138,23 +162,42 @@ function Scene({
             <Text
               style={[
                 s.title,
-                { textAlign: "center", fontSize: h < 550 ? 29 : 40 },
+                {
+                  textAlign: "center",
+                  fontSize: Math.min(37, Math.max(24, h * 0.052)),
+                },
               ]}
             >
-              {title}
+              {"Welcome to\nFixora"}
             </Text>
             <Text style={[s.copy, { textAlign: "center" }]}>{copy}</Text>
+            <Text
+              style={{
+                textAlign: "center",
+                fontFamily: "JakartaBold",
+                color: colors.ink,
+                fontSize: 12,
+                marginTop: 5,
+                marginBottom: 9,
+              }}
+            >
+              Swipe to learn more →
+            </Text>
           </A.View>
-          <Image
-            source={art}
-            resizeMode="contain"
+          <View
             style={{
-              position: "absolute",
-              bottom: 0,
-              width: "100%",
-              height: Math.min(h * 0.67, w * 1.15),
+              flex: 1,
+              justifyContent: "flex-end",
+              backgroundColor: "#B7D5FC",
             }}
-          />
+          >
+            <Image
+              source={art}
+              resizeMode="stretch"
+              fadeDuration={0}
+              style={{ width: "100%", height: "100%", maxHeight: w * 0.94 }}
+            />
+          </View>
         </A.View>
       ) : (
         <>
@@ -171,29 +214,7 @@ function Scene({
               style,
             ]}
           >
-            <View
-              style={{
-                width: side,
-                height: side,
-                overflow: "hidden",
-                alignSelf: "center",
-              }}
-            >
-              <A.Image
-                fadeDuration={0}
-                source={art}
-                style={[{ width: side, height: side }, front]}
-              />
-              <A.Image
-                fadeDuration={0}
-                source={cameras[i]}
-                resizeMode="stretch"
-                style={[
-                  { position: "absolute", width: side * 3, height: side * 3 },
-                  spin,
-                ]}
-              />
-            </View>
+            <SceneLoop source={art} side={side} active={active} />
           </A.View>
           <A.View
             pointerEvents="none"
@@ -226,7 +247,7 @@ export default function Welcome() {
   const { width: w, height } = useWindowDimensions(),
     { top, bottom } = useSafeAreaInsets();
   const h = height - bottom - 116,
-    hero = Math.min(h * 0.58, w * 1.1);
+    hero = Math.min(h * 0.55, w * 1.1);
   const p = useSharedValue(0),
     origin = useSharedValue(0),
     reduce = useReducedMotion();
@@ -284,7 +305,7 @@ export default function Welcome() {
     backgroundColor: interpolateColor(
       p.value,
       [0, 0.48, 1],
-      [colors.blue, colors.card, colors.card],
+      ["#398EFD", colors.card, colors.card],
     ),
   }));
   if (focused && session) return <Redirect href="/" />;
@@ -296,7 +317,11 @@ export default function Welcome() {
             style={[{ position: "absolute", width: w, height: hero }, bg]}
           />
           {pages.map((_, i) => (
-            <Scene key={i} {...{ i, p, w, h, top }} />
+            <Scene
+              active={focused && page === i}
+              key={i}
+              {...{ i, p, w, h, top }}
+            />
           ))}
         </View>
       </GestureDetector>
@@ -342,7 +367,11 @@ export default function Welcome() {
             style={({ pressed }) => [
               s.btn,
               {
-                backgroundColor: i ? colors.ink : colors.card,
+                backgroundColor: i
+                  ? colors.ink
+                  : page === 0
+                    ? "transparent"
+                    : colors.card,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
@@ -351,7 +380,7 @@ export default function Welcome() {
               style={{
                 fontSize: 16,
                 color: i ? colors.card : colors.ink,
-                fontWeight: "700",
+                fontFamily: "JakartaBold",
               }}
             >
               {label}
@@ -364,16 +393,22 @@ export default function Welcome() {
 }
 const s = StyleSheet.create({
   cover: {
-    backgroundColor: "#CDE6FF",
+    backgroundColor: "#B7D5FC",
     overflow: "hidden",
     borderColor: "#123672",
   },
-  title: { fontWeight: "800", letterSpacing: -1.5, color: colors.ink },
-  copy: { fontSize: 16, lineHeight: 22, color: "#334866", marginTop: 11 },
+  title: { fontFamily: "JakartaSemi", letterSpacing: -1.5, color: colors.ink },
+  copy: {
+    fontFamily: "Jakarta",
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#334866",
+    marginTop: 11,
+  },
   btn: {
     borderColor: colors.ink,
     borderWidth: 1,
-    height: 53,
+    height: 49,
     flex: 1,
     borderRadius: 30,
     alignItems: "center",

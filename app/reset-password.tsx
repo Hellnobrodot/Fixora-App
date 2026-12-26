@@ -1,3 +1,12 @@
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  LockKeyhole,
+  UserRound,
+} from "lucide-react-native";
+import { cleanCode, validEmail } from "../data/authValidation";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
@@ -138,12 +147,13 @@ const s = StyleSheet.create({
   eyebrow: {
     color: colors.blue,
     fontSize: 11,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     letterSpacing: 1.5,
     marginBottom: 9,
   },
-  title: { color: colors.ink, fontSize: 31, fontWeight: "800" },
+  title: { color: colors.ink, fontSize: 31, fontFamily: "JakartaBold" },
   subtitle: {
+    fontFamily: "Jakarta",
     color: colors.muted,
     fontSize: 14,
     lineHeight: 21,
@@ -153,10 +163,11 @@ const s = StyleSheet.create({
   label: {
     color: colors.ink,
     fontSize: 12,
-    fontWeight: "800",
+    fontFamily: "JakartaBold",
     marginBottom: 7,
   },
   input: {
+    fontFamily: "Jakarta",
     minHeight: 52,
     borderWidth: 1,
     borderColor: colors.line,
@@ -166,10 +177,12 @@ const s = StyleSheet.create({
     color: colors.ink,
   },
   passwordWrap: { marginBottom: 15 },
-  passwordInput: { fontSize: 14 },
+  passwordInput: { fontFamily: "Jakarta", fontSize: 14 },
   error: { color: "#D74747", fontSize: 13, lineHeight: 19 },
   message: { color: colors.green, fontSize: 13, lineHeight: 19, marginTop: 14 },
   primary: {
+    flexDirection: "row",
+    gap: 10,
     minHeight: 52,
     borderRadius: 28,
     backgroundColor: colors.blue,
@@ -177,8 +190,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginTop: 16,
   },
-  primaryText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  primaryText: { color: "#fff", fontSize: 15, fontFamily: "JakartaBold" },
   returnLink: { alignSelf: "center", padding: 10, marginTop: 12 },
-  returnText: { color: colors.blue, fontSize: 12, fontWeight: "700" },
+  returnText: { color: colors.blue, fontSize: 12, fontFamily: "JakartaSemi" },
   disabled: { opacity: 0.6 },
 });
