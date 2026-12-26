@@ -1,0 +1,30 @@
+name: Verify Fixora standalone APK
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Fixora
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose Fixora.apk
+          "$tools/aapt" dump badging Fixora.apk > info
+          grep "^package: name='com.fixora.standalone'" info
+          grep '^native-code:' info
+          unzip -tq Fixora.apk
+          unzip -p Fixora.apk assets/index.android.bundle > bundle
+          grep -aFq 'epnlgpakpkydkcfhjohl.supabase.co' bundle
+          grep -aFq 'sb_publishable_' bundle
+          sha256sum Fixora.apk
