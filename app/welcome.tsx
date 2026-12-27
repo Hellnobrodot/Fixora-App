@@ -17,6 +17,8 @@ import A, {
   interpolateColor,
   runOnJS,
   withTiming,
+  withRepeat,
+  cancelAnimation,
   Easing,
   SharedValue,
 } from "react-native-reanimated";
@@ -36,55 +38,132 @@ const pages = [
     "Choose your device, describe the problem and follow your repair.",
   ],
   [
-    require("../assets/devices/repair.jpg"),
+    require("../assets/workshop.webp"),
     "Inside the workshop",
     "See how technicians bring laptops back to life, one part at a time.",
   ],
   [
-    require("../assets/rider.webp"),
+    require("../assets/delivery/frame0.png"),
     "Secure delivery",
     "Fixora handles your delivery from pickup to your door.",
   ],
 ] as const;
-// 24-frame loops rendered with rlottie from design/lottie. No native rebuild.
-function SceneLoop({
-  source,
-  side,
-  active,
+// Small, independently decodable rlottie frames for Android.
+const frames = [
+  require("../assets/delivery/frame0.png"),
+  require("../assets/delivery/frame1.png"),
+  require("../assets/delivery/frame2.png"),
+  require("../assets/delivery/frame3.png"),
+  require("../assets/delivery/frame4.png"),
+  require("../assets/delivery/frame5.png"),
+  require("../assets/delivery/frame6.png"),
+  require("../assets/delivery/frame7.png"),
+  require("../assets/delivery/frame8.png"),
+  require("../assets/delivery/frame9.png"),
+  require("../assets/delivery/frame10.png"),
+  require("../assets/delivery/frame11.png"),
+];
+function RiderFrame({
+  index,
+  phase,
+  onLoad,
 }: {
-  source: number;
-  side: number;
-  active: boolean;
+  index: number;
+  phase: SharedValue<number>;
+  onLoad: () => void;
 }) {
-  const [frame, set] = useState(0);
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.floor(phase.value) % frames.length === index ? 1 : 0,
+  }));
+  return (
+    <A.Image
+      source={frames[index]}
+      onLoad={onLoad}
+      fadeDuration={0}
+      style={[
+        StyleSheet.absoluteFillObject,
+        { width: "100%", height: "100%" },
+        style,
+      ]}
+    />
+  );
+}
+function SceneLoop({ side, active }: { side: number; active: boolean }) {
   const reduced = useReducedMotion();
+  const phase = useSharedValue(0);
+  const [loaded, setLoaded] = useState(0);
+  const ready = loaded === (1 << frames.length) - 1;
   useEffect(() => {
-    if (!active || reduced) return;
-    const timer = setInterval(() => set((n) => (n + 1) % 24), 1000 / 24);
-    return () => clearInterval(timer);
-  }, [active, reduced]);
+    phase.value = 0;
+    if (active && ready && !reduced)
+      phase.value = withRepeat(
+        withTiming(frames.length, { duration: 1000, easing: Easing.linear }),
+        -1,
+      );
+    return () => cancelAnimation(phase);
+  }, [active, ready, reduced, phase]);
   return (
     <View
-      style={{
-        width: side,
-        height: (side * 400) / 580,
-        overflow: "hidden",
-        alignSelf: "center",
-      }}
+      style={{ width: side, height: (side * 400) / 580, alignSelf: "center" }}
     >
-      <Image
-        source={source}
-        resizeMode="stretch"
-        fadeDuration={0}
-        style={{
-          position: "absolute",
-          width: 4 * side,
-          height: (6 * side * 400) / 580,
-          left: -(frame % 4) * side,
-          top: (-Math.floor(frame / 4) * side * 400) / 580,
-        }}
-      />
+      {frames.map((source, index) => (
+        <RiderFrame
+          key={source}
+          index={index}
+          phase={phase}
+          onLoad={() => setLoaded((mask) => mask | (1 << index))}
+        />
+      ))}
     </View>
+  );
+}
+function RepairFox({ active, source }: { active: boolean; source: number }) {
+  const reduced = useReducedMotion();
+  const beat = useSharedValue(0);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    beat.value = 0;
+    if (active && ready && !reduced)
+      beat.value = withRepeat(
+        withTiming(4.6, { duration: 4600, easing: Easing.linear }),
+        -1,
+      );
+    return () => cancelAnimation(beat);
+  }, [active, ready, reduced, beat]);
+  const smiling = useAnimatedStyle(() => ({
+    opacity: beat.value >= 0.75 && beat.value < 2.75 ? 1 : 0,
+  }));
+  const resting = useAnimatedStyle(() => ({
+    opacity: beat.value >= 0.75 && beat.value < 2.75 ? 0 : 1,
+  }));
+  const nod = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: interpolate(
+          beat.value,
+          [0, 0.67, 0.76, 0.93, 1.12, 1.3, 2.6, 2.75, 3, 4.6],
+          [0, 3, -5, 1, -3, 0, 0, 3, 0, 0],
+        ),
+      },
+    ],
+  }));
+  const size = { width: "100%", height: "100%" } as const;
+  return (
+    <A.View style={[size, nod]}>
+      <A.Image
+        source={source}
+        fadeDuration={0}
+        resizeMode="contain"
+        style={[size, resting]}
+      />
+      <A.Image
+        source={require("../assets/fox-smile.webp")}
+        onLoad={() => setReady(true)}
+        fadeDuration={0}
+        resizeMode="contain"
+        style={[StyleSheet.absoluteFillObject, size, smiling]}
+      />
+    </A.View>
   );
 }
 function Scene({
@@ -205,11 +284,13 @@ function Scene({
             ]}
           >
             {i === 3 ? (
-              <SceneLoop source={art} side={side} active={active} />
+              <SceneLoop side={side} active={active} />
+            ) : i === 1 ? (
+              <RepairFox source={art} active={active} />
             ) : (
               <Image
                 source={art}
-                resizeMode={i === 1 ? "contain" : "cover"}
+                resizeMode="cover"
                 fadeDuration={0}
                 style={{ width: "100%", height: "100%" }}
               />

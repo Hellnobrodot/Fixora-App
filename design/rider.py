@@ -86,12 +86,10 @@ for item in layers:
 file=dst/'delivery.json'
 file.write_text(json.dumps(dict(v='5.12.2',fr=30,ip=0,op=30,w=1160,h=800,nm='Fixora delivery',ddd=0,assets=[],layers=layers),separators=(',',':')))
 lot=LottieAnimation.from_file(str(file.resolve()))
-sheet=Image.new('RGBA',(580*4,400*6));frames=[]
+frames=[]
+Path('assets/delivery').mkdir(exist_ok=True)
 for n in range(24):
  a=lot.render_pillow_frame(round(n*30/24),width=580,height=400)
  a=Image.frombytes("RGBa",a.size,a.tobytes()).convert("RGBA")
- sheet.paste(a,(n%4*580,n//4*400))
+ if n%2==0: a.save(f'assets/delivery/frame{n//2}.png',optimize=True)
  frame=Image.new('RGB',a.size,'#2D7FF9');frame.paste(a,(0,0),a);frames.append(frame)
-sheet.save('assets/rider.webp',quality=91)
-frames[0].save('/tmp/rider.png')
-frames[0].save('/workspace/shared/Fixora-delivery.gif',save_all=True,append_images=frames[1:],duration=42,loop=0)
