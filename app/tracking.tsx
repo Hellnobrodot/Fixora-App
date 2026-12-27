@@ -1,39 +1,23 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { colors, radius } from "../constants/theme";
+import { colors } from "../constants/theme";
 import { IconButton } from "../components/IconButton";
-import { getRepairRequest, subscribeRepairRequest } from "../data/fixoraRepository";
+import {
+  getRepairRequest,
+  subscribeRepairRequest,
+} from "../data/fixoraRepository";
 
-type DeliveryMode = "motorbike" | "car" | "pickup";
-const parcelImage = "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=700&q=85";
-const modeInfo: Record<DeliveryMode, { label: string; icon: any; eta: string }> = { motorbike: { label: "Motorbike", icon: "bicycle-outline", eta: "20–30 min" }, car: { label: "Car", icon: "car-sport-outline", eta: "30–45 min" }, pickup: { label: "Pickup", icon: "storefront-outline", eta: "Ready today" } };
-
+import { Redirect } from "expo-router";
 export default function Tracking() {
-  const router = useRouter();
-  const { name, price, image, mode, address, requestId } = useLocalSearchParams<{ name?: string; price?: string; image?: string; mode?: string; address?: string; requestId?: string }>();
-  const [notice, setNotice] = useState("");
-  const progress = useRef(new Animated.Value(0)).current;
-  const vehicle = mode === "car" || mode === "pickup" ? mode : "motorbike";
-  const info = modeInfo[vehicle];
-  const orderName = String(name || "iPhone 15 Pro");
-  const orderPrice = String(price || "GH₵14,500");
-  const destination = String(address || "New Market, Central");
-  const showNotice = (text: string) => { setNotice(text); setTimeout(() => setNotice(""), 2400); };
-  useEffect(() => { Animated.timing(progress, { toValue: 1, duration: 1300, useNativeDriver: false }).start(); }, [progress]);
-  if (requestId) return <RepairRequestTracking requestId={String(requestId)} />;
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-    <View style={styles.page}>
-      <View style={styles.mapTop}><IconButton name="chevron-back" onPress={() => router.back()} /><View style={styles.topTitle}><Text style={styles.topKicker}>LIVE DELIVERY</Text><Text style={styles.topText}>Order tracking</Text></View><Pressable onPress={() => showNotice("Tracking updates are on.")} style={styles.topAction}><Ionicons name="notifications-outline" size={18} color="#fff" /></Pressable></View>
-      <View style={styles.mapCard}><Pressable onPress={() => router.back()} style={styles.close}><Ionicons name="close" size={17} color="#fff" /></Pressable><View style={styles.roadA} /><View style={styles.roadB} /><View style={styles.roadC} /><View style={styles.roadD} /><Text style={styles.mapAreaOne}>CENTRAL</Text><Text style={styles.mapAreaTwo}>MARKET ROAD</Text><Text style={styles.mapAreaThree}>ADUM</Text><View style={styles.routeStart}><View style={styles.startCircle}><Ionicons name="cube-outline" size={15} color="#fff" /></View><View style={styles.startDot} /></View><View style={styles.routeEnd}><View style={styles.endCircle}><Ionicons name={vehicle === "pickup" ? "checkmark" : "location"} size={15} color="#fff" /></View><View style={styles.endDot} /></View><View style={styles.routeOne} /><View style={styles.routeTwo} /><View style={styles.routeThree} /><View style={styles.mapStartLabel}><Text style={styles.pointTitle}>K-Tech Mobile</Text><Text style={styles.pointCopy}>Sender</Text></View><View style={styles.mapEndLabel}><Text style={styles.pointTitle}>You</Text><Text style={styles.pointCopy}>{destination}</Text></View><Animated.View style={[styles.movingVehicle, { left: progress.interpolate({ inputRange: [0, 1], outputRange: ["25%", "66%"] }) }]}><Ionicons name={info.icon} size={17} color={colors.blue} /></Animated.View></View>
-      <View style={styles.sheet}><View style={styles.sheetHandle} /><View style={styles.orderHeader}><View><View style={styles.idRow}><Text style={styles.orderId}>#FX-204873</Text><View style={styles.transit}><Text style={styles.transitText}>{vehicle === "pickup" ? "READY" : "TRANSIT"}</Text></View></View><Text style={styles.orderTitle}>{vehicle === "pickup" ? "Ready for collection" : "Your order is on the way"}</Text></View><View style={styles.eta}><Text style={styles.etaLabel}>{vehicle === "pickup" ? "WINDOW" : "ARRIVES IN"}</Text><Text style={styles.etaValue}>{info.eta}</Text></View></View><View style={styles.progressTrack}><Animated.View style={[styles.progressFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ["18%", "72%"] }) }]} /></View><View style={styles.people}><View style={styles.person}><View style={styles.personIcon}><Ionicons name="paper-plane" size={15} color="#fff" /></View><View><Text style={styles.personLabel}>SENDER</Text><Text style={styles.personName}>K-Tech Mobile</Text><Text style={styles.personLocation}>Accra, Ghana</Text></View></View><View style={styles.personDivider} /><View style={styles.person}><View style={[styles.personIcon, styles.receiverIcon]}><Ionicons name="location" size={15} color="#fff" /></View><View><Text style={styles.personLabel}>RECEIVER</Text><Text style={styles.personName}>You</Text><Text style={styles.personLocation}>{destination}</Text></View></View></View><View style={styles.driver}><View style={styles.driverAvatar}><Ionicons name={vehicle === "pickup" ? "storefront" : "person"} size={18} color={colors.blue} /></View><View style={styles.driverCopy}><Text style={styles.driverLabel}>{vehicle === "pickup" ? "PICKUP CONTACT" : "YOUR RIDER"}</Text><Text style={styles.driverName}>{vehicle === "pickup" ? "K-Tech Mobile" : "Richard D."}</Text><Text style={styles.driverMeta}>{vehicle === "pickup" ? "Seller contact" : info.label + " · Fixora"}</Text></View><Pressable onPress={() => showNotice(vehicle === "pickup" ? "Seller contact is ready." : "Calling your rider...")} style={styles.driverAction}><Ionicons name="call" size={17} color={colors.ink} /></Pressable><Pressable onPress={() => showNotice("Message composer is ready.")} style={[styles.driverAction, styles.chatAction]}><Ionicons name="chatbubble-ellipses" size={16} color="#fff" /></Pressable></View><View style={styles.actionRow}><Pressable onPress={() => router.push("/scan" as never)} style={styles.lightButton}><Ionicons name="scan-outline" size={16} color={colors.ink} /><Text style={styles.lightButtonText}>Scan another</Text></Pressable><Pressable onPress={() => showNotice("A tracking link is ready to share.")} style={styles.blueButton}><Ionicons name="share-social-outline" size={16} color="#fff" /><Text style={styles.blueButtonText}>Share tracking</Text></Pressable></View><View style={styles.orderLine}><Text style={styles.orderLineKey}>{orderName}</Text><Text style={styles.orderLineValue}>{orderPrice}</Text></View></View>
-      {notice ? <View style={styles.toast}><Ionicons name="checkmark-circle" size={17} color="#A9C9FF" /><Text style={styles.toastText}>{notice}</Text></View> : null}
-    </View>
-  </SafeAreaView>;
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  return requestId ? (
+    <RepairRequestTracking requestId={requestId} />
+  ) : (
+    <Redirect href="/delivery" />
+  );
 }
-
 function RepairRequestTracking({ requestId }: { requestId: string }) {
   const router = useRouter();
   const [request, setRequest] = useState<any>(null);
@@ -43,43 +27,134 @@ function RepairRequestTracking({ requestId }: { requestId: string }) {
     let active = true;
     let unsubscribe = () => {};
     try {
-      unsubscribe = subscribeRepairRequest(requestId, row => {
-        if (active) { setRequest(row); setError(""); }
+      unsubscribe = subscribeRepairRequest(requestId, (row) => {
+        if (active) {
+          setRequest(row);
+          setError("");
+        }
       });
     } catch {}
-    getRepairRequest(requestId).then(row => {
-      if (!active) return;
-      if (!row) setError("This repair request is unavailable for your account.");
-      else { setRequest(row); setError(""); }
-    }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : "Could not load this repair request.");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; unsubscribe(); };
+    getRepairRequest(requestId)
+      .then((row) => {
+        if (!active) return;
+        if (!row)
+          setError("This repair request is unavailable for your account.");
+        else {
+          setRequest(row);
+          setError("");
+        }
+      })
+      .catch((reason) => {
+        if (active)
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not load this repair request.",
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [requestId]);
-  const status = request?.status ? String(request.status).replace(/[_-]/g, " ") : "";
-  return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.ink }}>
-    <View style={{ flex: 1, padding: 22 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <IconButton name="chevron-back" onPress={() => router.back()} />
-        <Text style={{ color: "#fff", fontSize: 19, fontWeight: "900" }}>Repair request</Text>
+  const status = request?.status
+    ? String(request.status).replace(/[_-]/g, " ")
+    : "";
+  return (
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={{ flex: 1, backgroundColor: colors.ink }}
+    >
+      <View style={{ flex: 1, padding: 22 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <IconButton name="chevron-back" onPress={() => router.back()} />
+          <Text style={{ color: "#fff", fontSize: 19, fontWeight: "900" }}>
+            Repair request
+          </Text>
+        </View>
+        <View
+          style={{
+            marginTop: 26,
+            padding: 20,
+            borderRadius: 22,
+            backgroundColor: "#252525",
+          }}
+        >
+          {loading ? <ActivityIndicator color={colors.blue} /> : null}
+          {error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{ color: "#FF9B9B", fontSize: 14 }}
+            >
+              {error}
+            </Text>
+          ) : null}
+          {request ? (
+            <>
+              <Text
+                style={{
+                  color: "#A9C9FF",
+                  fontSize: 10,
+                  fontWeight: "900",
+                  letterSpacing: 1,
+                }}
+              >
+                CURRENT STATUS
+              </Text>
+              <Text
+                style={{
+                  color: "#fff",
+                  fontSize: 23,
+                  fontWeight: "900",
+                  marginTop: 8,
+                  textTransform: "capitalize",
+                }}
+              >
+                {status || "Status unavailable"}
+              </Text>
+              <Text style={{ color: "#aaa", fontSize: 12, marginTop: 10 }}>
+                Request {String(request.id)}
+              </Text>
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: "#444",
+                  marginVertical: 16,
+                }}
+              />
+              {request.device_category || request.device_model ? (
+                <Text style={{ color: "#fff", fontSize: 13, marginTop: 5 }}>
+                  {[
+                    request.device_brand,
+                    request.device_model,
+                    request.device_category,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              ) : null}
+              {request.issue ? (
+                <Text style={{ color: "#ccc", fontSize: 13, marginTop: 8 }}>
+                  {String(request.issue)}
+                </Text>
+              ) : null}
+              {request.issue_details ? (
+                <Text style={{ color: "#aaa", fontSize: 12, marginTop: 5 }}>
+                  {String(request.issue_details)}
+                </Text>
+              ) : null}
+              {request.updated_at || request.created_at ? (
+                <Text style={{ color: "#888", fontSize: 10, marginTop: 16 }}>
+                  Last saved: {String(request.updated_at || request.created_at)}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
+        </View>
       </View>
-      <View style={{ marginTop: 26, padding: 20, borderRadius: 22, backgroundColor: "#252525" }}>
-        {loading ? <ActivityIndicator color={colors.blue} /> : null}
-        {error ? <Text accessibilityRole="alert" style={{ color: "#FF9B9B", fontSize: 14 }}>{error}</Text> : null}
-        {request ? <>
-          <Text style={{ color: "#A9C9FF", fontSize: 10, fontWeight: "900", letterSpacing: 1 }}>CURRENT STATUS</Text>
-          <Text style={{ color: "#fff", fontSize: 23, fontWeight: "900", marginTop: 8, textTransform: "capitalize" }}>{status || "Status unavailable"}</Text>
-          <Text style={{ color: "#aaa", fontSize: 12, marginTop: 10 }}>Request {String(request.id)}</Text>
-          <View style={{ height: 1, backgroundColor: "#444", marginVertical: 16 }} />
-          {request.device_category || request.device_model ? <Text style={{ color: "#fff", fontSize: 13, marginTop: 5 }}>{[request.device_brand, request.device_model, request.device_category].filter(Boolean).join(" · ")}</Text> : null}
-          {request.issue ? <Text style={{ color: "#ccc", fontSize: 13, marginTop: 8 }}>{String(request.issue)}</Text> : null}
-          {request.issue_details ? <Text style={{ color: "#aaa", fontSize: 12, marginTop: 5 }}>{String(request.issue_details)}</Text> : null}
-          {request.updated_at || request.created_at ? <Text style={{ color: "#888", fontSize: 10, marginTop: 16 }}>Last saved: {String(request.updated_at || request.created_at)}</Text> : null}
-        </> : null}
-      </View>
-    </View>
-  </SafeAreaView>;
+    </SafeAreaView>
+  );
 }
-
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.ink }, page: { flex: 1, backgroundColor: colors.ink }, mapTop: { height: 74, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, topTitle: { alignItems: "center" }, topKicker: { color: "#A9C9FF", fontSize: 8, fontWeight: "900", letterSpacing: 1 }, topText: { color: "#fff", fontSize: 17, fontWeight: "900", marginTop: 3 }, topAction: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#2B2B2B", alignItems: "center", justifyContent: "center" }, mapCard: { height: 360, marginHorizontal: 18, borderRadius: 28, backgroundColor: "#E8EBE9", position: "relative", overflow: "hidden" }, close: { position: "absolute", zIndex: 5, top: 13, left: "50%", marginLeft: -18, width: 36, height: 36, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }, roadA: { position: "absolute", width: 460, height: 18, top: 75, left: -80, backgroundColor: "#FAFBF9", transform: [{ rotate: "22deg" }] }, roadB: { position: "absolute", width: 420, height: 15, top: 187, left: -70, backgroundColor: "#FAFBF9", transform: [{ rotate: "-31deg" }] }, roadC: { position: "absolute", width: 360, height: 17, top: 105, left: 60, backgroundColor: "#F7F8F6", transform: [{ rotate: "73deg" }] }, roadD: { position: "absolute", width: 370, height: 12, top: 280, left: -40, backgroundColor: "#F7F8F6", transform: [{ rotate: "12deg" }] }, mapAreaOne: { position: "absolute", top: 93, right: 25, color: "#A4AAA7", fontSize: 10, fontWeight: "800", letterSpacing: 2 }, mapAreaTwo: { position: "absolute", bottom: 67, left: 27, color: "#A4AAA7", fontSize: 8, fontWeight: "800", letterSpacing: 1 }, mapAreaThree: { position: "absolute", top: 174, left: 28, color: "#B0B5B2", fontSize: 9, fontWeight: "800", letterSpacing: 1 }, routeStart: { position: "absolute", left: 31, top: 128 }, routeEnd: { position: "absolute", right: 34, bottom: 64 }, startCircle: { width: 31, height: 31, borderRadius: 16, backgroundColor: colors.ink, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" }, endCircle: { width: 31, height: 31, borderRadius: 16, backgroundColor: colors.blue, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" }, startDot: { position: "absolute", left: 14, top: 30, width: 3, height: 3, borderRadius: 2, backgroundColor: colors.ink }, endDot: { position: "absolute", left: 14, top: 30, width: 3, height: 3, borderRadius: 2, backgroundColor: colors.blue }, routeOne: { position: "absolute", width: 84, height: 2, backgroundColor: colors.blue, borderStyle: "dashed", borderWidth: 1, borderColor: colors.blue, left: 53, top: 157, transform: [{ rotate: "-25deg" }] }, routeTwo: { position: "absolute", width: 125, height: 2, backgroundColor: colors.blue, borderStyle: "dashed", borderWidth: 1, borderColor: colors.blue, left: 106, top: 124, transform: [{ rotate: "29deg" }] }, routeThree: { position: "absolute", width: 94, height: 2, backgroundColor: colors.blue, borderStyle: "dashed", borderWidth: 1, borderColor: colors.blue, right: 57, bottom: 123, transform: [{ rotate: "-41deg" }] }, movingVehicle: { position: "absolute", top: 173, width: 31, height: 31, borderRadius: 16, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", marginLeft: -15 }, mapStartLabel: { position: "absolute", left: 70, top: 126, backgroundColor: "rgba(255,255,255,.9)", paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9 }, mapEndLabel: { position: "absolute", right: 70, bottom: 55, backgroundColor: "rgba(255,255,255,.9)", paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9, maxWidth: 120 }, pointTitle: { color: colors.ink, fontSize: 9, fontWeight: "900" }, pointCopy: { color: colors.muted, fontSize: 8, marginTop: 2 }, sheet: { flex: 1, marginTop: -1, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: colors.ink, padding: 18, paddingTop: 10 }, sheetHandle: { width: 39, height: 4, borderRadius: 2, backgroundColor: "#515151", alignSelf: "center", marginBottom: 13 }, orderHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }, idRow: { flexDirection: "row", alignItems: "center", gap: 7 }, orderId: { color: "#fff", fontSize: 11, fontWeight: "900" }, transit: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(45,127,249,.25)" }, transitText: { color: "#A9C9FF", fontSize: 7, fontWeight: "900" }, orderTitle: { color: "#fff", fontSize: 18, fontWeight: "900", marginTop: 7 }, eta: { alignItems: "flex-end" }, etaLabel: { color: "#777", fontSize: 8, fontWeight: "900", letterSpacing: .7 }, etaValue: { color: "#A9C9FF", fontSize: 12, fontWeight: "900", marginTop: 5 }, progressTrack: { height: 5, borderRadius: 3, backgroundColor: "#343434", marginTop: 14 }, progressFill: { height: 5, borderRadius: 3, backgroundColor: colors.blue }, people: { flexDirection: "row", paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: "#303030" }, person: { flex: 1, flexDirection: "row", alignItems: "center" }, personDivider: { width: 1, backgroundColor: "#333", marginHorizontal: 9 }, personIcon: { width: 31, height: 31, borderRadius: 16, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", marginRight: 7 }, receiverIcon: { backgroundColor: "#4D4D4D" }, personLabel: { color: "#858585", fontSize: 7, fontWeight: "900", letterSpacing: .8 }, personName: { color: "#fff", fontSize: 10, fontWeight: "800", marginTop: 3 }, personLocation: { color: "#A0A0A0", fontSize: 8, marginTop: 2 }, driver: { minHeight: 62, paddingVertical: 10, flexDirection: "row", alignItems: "center" }, driverAvatar: { width: 39, height: 39, borderRadius: 20, backgroundColor: "#DDEAFF", alignItems: "center", justifyContent: "center" }, driverCopy: { flex: 1, marginLeft: 9 }, driverLabel: { color: "#858585", fontSize: 7, fontWeight: "900", letterSpacing: .8 }, driverName: { color: "#fff", fontSize: 12, fontWeight: "900", marginTop: 3 }, driverMeta: { color: "#A0A0A0", fontSize: 9, marginTop: 2 }, driverAction: { width: 37, height: 37, borderRadius: 19, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", marginLeft: 7 }, chatAction: { backgroundColor: colors.blue }, actionRow: { flexDirection: "row", gap: 8 }, lightButton: { flex: 1, height: 42, borderRadius: 15, backgroundColor: "#fff", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }, lightButtonText: { color: colors.ink, fontSize: 10, fontWeight: "900" }, blueButton: { flex: 1.25, height: 42, borderRadius: 15, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }, blueButtonText: { color: "#fff", fontSize: 10, fontWeight: "900" }, orderLine: { flexDirection: "row", justifyContent: "space-between", paddingTop: 12 }, orderLineKey: { color: "#A0A0A0", fontSize: 10 }, orderLineValue: { color: "#fff", fontSize: 10, fontWeight: "900" }, toast: { position: "absolute", left: 18, right: 18, bottom: 18, minHeight: 45, paddingHorizontal: 13, borderRadius: 14, backgroundColor: "#2B2B2B", flexDirection: "row", alignItems: "center", gap: 8 }, toastText: { color: "#fff", fontSize: 10, fontWeight: "700", flex: 1 }
-});

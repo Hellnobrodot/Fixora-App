@@ -1,3 +1,4 @@
+import {MediaPager,type Selection} from "./MediaPager";
 import { visibleVideo } from "./playback";
 import { isVideoMedia } from "./MediaPreview";
 import { useIsFocused } from "@react-navigation/native";
@@ -138,7 +139,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     text: post.body || "", image: post.media_urls?.[0] || "", images: Array.isArray(post.media_urls) ? post.media_urls.filter(Boolean) : [], createdAt: post.created_at || "",
     likes: Number(post.like_count || 0), comments: Number(post.comment_count || 0), reposts: Number(post.repost_count || 0),
     likedByMe: Boolean(post.liked_by_me), repostedByMe: Boolean(post.reposted_by_me), savedByMe: Boolean(post.saved_by_me),
-  })) : posts;
+  })) : isSelf ? posts : [];
 
   const videoIds = new Set<string>(visiblePosts
     .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
@@ -201,11 +202,15 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
 function ProfileTab({ item, active, onPress }: { item: typeof tabs[number]; active: boolean; onPress: () => void }) { const progress = useRef(new Animated.Value(active ? 1 : 0)).current; useEffect(() => { Animated.timing(progress, { toValue: active ? 1 : 0, duration: 220, useNativeDriver: true }).start(); }, [active, progress]); return <Pressable onPress={onPress} style={[s.tab, active && s.tabActive, active && s.tabExpanded]}><Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={17} color={active ? colors.ink : colors.muted} /><Animated.Text style={[s.tabText, { opacity: progress, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }]}>{item.label}</Animated.Text></Pressable>; }
 function InfoRow({ icon, text, linked }: { icon: keyof typeof Ionicons.glyphMap; text: string; linked?: boolean }) { if (!text?.trim()) return null; return <View style={s.infoRow}><Ionicons name={icon} size={16} color={colors.muted} /><Text style={[s.infoText, linked && s.linkText]}>{text}</Text></View>; }
 function Posts({ posts, profile, currentUserId, canCompose, composing, draft, setDraft, activePostId, onSectionLayout, onPostLayout, onCompose, onCancel, onPublish }: { posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; composing: boolean; draft: string; setDraft: (value: string) => void; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; onCancel: () => void; onPublish: () => void }) {
+  const [viewer,setViewer]=useState<Selection|null>(null);
+  const focused=useIsFocused();
+  useEffect(()=>{if(!focused)setViewer(null)},[focused]);
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
     {canCompose && composing && <View style={s.composer}><TextInput autoFocus value={draft} onChangeText={setDraft} multiline style={s.postInput} placeholder="Share a repair, product, or lesson..." placeholderTextColor={colors.muted} /><View style={s.editorActions}><Pressable onPress={onCancel}><Text style={s.cancel}>Cancel</Text></Pressable><Pressable onPress={onPublish} style={s.publish}><Text style={s.publishText}>Publish</Text></Pressable></View></View>}
     {posts.length === 0 && <View style={s.empty}><Ionicons name="images-outline" size={31} color={colors.blue} /><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
-    {posts.map((post, index) => <PostCard key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {viewer && focused && <MediaPager posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
+    {posts.map((post, index) => <PostCard onMediaOpen={mediaIndex=>setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) {

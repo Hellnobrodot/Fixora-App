@@ -70,6 +70,13 @@ export async function getTutorial(slugOrId: string) {
   return data;
 }
 
+export async function followingIds() {
+  const id = await currentUserId();
+  const { data, error } = await supabase.from("follows").select("following_id").eq("follower_id", id);
+  if (error) throw error;
+  return new Set<string>(data.map(row => String(row.following_id)));
+}
+
 export async function listCommunityFeed() {
   requireSupabaseConfig();
   const { data, error } = await supabase.from("posts_feed").select("*")
@@ -259,7 +266,7 @@ export async function createPost(body: string, mediaUrls: string[] = []) {
 export async function setPostLike(postId: string, liked: boolean) {
   const user_id = await currentUserId();
   if (liked) {
-    const { error } = await supabase.from("post_likes").upsert({ post_id: postId, user_id });
+    const { error } = await supabase.from("post_likes").upsert({ post_id: postId, user_id }, { onConflict: "post_id,user_id", ignoreDuplicates: true });
     if (error) throw error;
   } else {
     const { error } = await supabase.from("post_likes").delete()

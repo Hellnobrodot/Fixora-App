@@ -1,39 +1,477 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import {
+  Alert,
+  Keyboard,
+  Linking,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  StyleSheet,
+} from "react-native";
+import { useRouter, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors, radius } from "../constants/theme";
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
+import A, {
+  FadeInDown,
+  ZoomIn,
+  LinearTransition,
+} from "react-native-reanimated";
+import { supabase } from "../supabase";
+import { GhanaMap } from "../components/GhanaMap";
+import { type Point, inBounds } from "../components/geography";
 import { IconButton } from "../components/IconButton";
+import { colors } from "../constants/theme";
+import { useAuth } from "../data/AuthContext";
 
-const vehicleImage = "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=700&q=85";
-const packageImage = "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=700&q=85";
-
-export default function DeliveryHome() {
-  const router = useRouter();
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><View style={styles.brand}><View style={styles.brandMark}><Text style={styles.brandLetter}>F</Text></View><Text style={styles.brandName}>FIXORA <Text style={styles.brandSmall}>DELIVERY</Text></Text></View><Pressable onPress={() => router.push("/notifications" as never)} style={styles.notification}><Ionicons name="notifications-outline" size={19} color={colors.ink} /><View style={styles.notificationDot} /></Pressable></View>
-
-      <View style={styles.hero}>
-        <View style={styles.heroCopy}><Text style={styles.greeting}>Good morning.</Text><Text style={styles.heroTitle}>Where to?</Text><Text style={styles.heroSub}>Fast, safe delivery for everything you fix.</Text></View><Image source={{ uri: vehicleImage }} style={styles.heroImage} /><View style={styles.heroFade} />
-        <View style={styles.searchCard}><View style={styles.locationDot}><View style={styles.locationDotInner} /></View><View style={styles.searchCopy}><Text style={styles.searchLabel}>PICKUP LOCATION</Text><Text style={styles.searchValue}>Your current location</Text><View style={styles.searchInput}><Ionicons name="search-outline" size={15} color={colors.muted} /><Text style={styles.searchPlaceholder}>Where are you going?</Text></View></View><View style={styles.searchArrow}><Ionicons name="arrow-forward" size={16} color="#fff" /></View></View>
+const services = [
+  ["Delivery", "bicycle-outline"],
+  ["Cargo", "cube-outline"],
+  ["Rides", "car-outline"],
+] as const;
+const accra = { latitude: 5.56, longitude: -0.187 };
+type Stop = Point & { label: string };
+type RequestRow = {
+  id: string;
+  status: string;
+  service: string;
+  pickup: string;
+  destination: string;
+  pickup_lat: number;
+  pickup_lon: number;
+  destination_lat: number;
+  destination_lon: number;
+};
+export default function Delivery() {
+  const router = useRouter(),
+    { session } = useAuth();
+  const [service, choose] = useState("Delivery");
+  const [index, select] = useState(0),
+    [point, move] = useState<Point>(accra);
+  const [stops, setStops] = useState<(Stop | null)[]>([null, null]);
+  const [label, setLabel] = useState(""),
+    [editing, edit] = useState(true);
+  const [rows, setRows] = useState<RequestRow[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, warn] = useState("");
+  const [confirmed, confirm] = useState("");
+  const [historyError, report] = useState(false);
+  const lock = useRef(false);
+  const uid = session?.user.id;
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      async function refresh() {
+        if (!uid) return;
+        const { data, error } = await supabase
+          .from("delivery_requests")
+          .select("*")
+          .eq("customer_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(20);
+        if (live) {
+          report(!!error);
+          if (data) setRows(data);
+        }
+      }
+      void refresh();
+      const timer = setInterval(refresh, 30000);
+      return () => {
+        live = false;
+        clearInterval(timer);
+      };
+    }, [uid, confirmed]),
+  );
+  function focus(n: number) {
+    select(n);
+    move(stops[n] || stops[0] || accra);
+    setLabel(stops[n]?.label || "");
+    edit(true);
+    warn("");
+  }
+  async function locate(gps: boolean) {
+    if (lock.current) return;
+    Keyboard.dismiss();
+    lock.current = true;
+    setBusy(true);
+    warn("");
+    try {
+      if (
+        (await Location.requestForegroundPermissionsAsync()).status !==
+        "granted"
+      )
+        throw Error(
+          "Location permission is off. Drag the map to position the pin.",
+        );
+      const p = gps
+        ? (
+            await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            })
+          ).coords
+        : (await Location.geocodeAsync(label.trim() + ", Ghana")).find(
+            inBounds,
+          );
+      if (!p || !inBounds(p))
+        throw Error("No matching location in Ghana. Move the pin manually.");
+      move(p);
+      if (gps) setLabel("");
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Move the pin manually.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function save() {
+    const name = label.trim();
+    if (name.length < 3)
+      return warn(
+        "Add a street, landmark or GhanaPost GPS address for this pin.",
+      );
+    if (
+      stops[1 - index]?.latitude === point.latitude &&
+      stops[1 - index]?.longitude === point.longitude
+    )
+      return warn("Move the pin to a different location.");
+    const next = stops.slice();
+    next[index] = { ...point, label: name };
+    setStops(next);
+    warn("");
+    Keyboard.dismiss();
+    if (next.every(Boolean)) edit(false);
+    else {
+      select(1 - index);
+      setLabel("");
+    }
+  }
+  async function submit() {
+    const [a, b] = stops;
+    if (!uid || !a || !b || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    warn("");
+    try {
+      const { data, error } = await supabase
+        .from("delivery_requests")
+        .insert({
+          service,
+          pickup: a.label,
+          destination: b.label,
+          pickup_lat: a.latitude,
+          pickup_lon: a.longitude,
+          destination_lat: b.latitude,
+          destination_lon: b.longitude,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      setRows((old) => [data, ...old.filter((r) => r.id !== data.id)]);
+      confirm(data.id);
+    } catch {
+      warn(
+        "Could not confirm this request. Check recent requests before retrying.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  async function cancel(id: string) {
+    const { data, error } = await supabase
+      .from("delivery_requests")
+      .update({ status: "cancelled" })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select()
+      .single();
+    if (error)
+      return Alert.alert(
+        "Could not cancel",
+        "Refresh and check the current status.",
+      );
+    setRows((old) => old.map((r) => (r.id === id ? data : r)));
+  }
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+      <View style={[s.row, { paddingHorizontal: 18, paddingVertical: 8 }]}>
+        <IconButton name="chevron-back" onPress={() => router.back()} />
+        <Text style={[s.bold, { flex: 1, textAlign: "center" }]}>
+          Fixora Delivery
+        </Text>
+        <IconButton
+          name="notifications-outline"
+          onPress={() => router.push("/notifications")}
+        />
       </View>
-
-      <View style={styles.quickRow}><Pressable style={styles.quickChip}><Ionicons name="home-outline" size={15} color={colors.ink} /><Text style={styles.quickText}>Home</Text></Pressable><Pressable style={styles.quickChip}><Ionicons name="briefcase-outline" size={15} color={colors.ink} /><Text style={styles.quickText}>Work</Text></Pressable><Pressable style={styles.quickChip}><Ionicons name="star-outline" size={15} color={colors.ink} /><Text style={styles.quickText}>Favorites</Text></Pressable><Pressable onPress={() => router.push("/scan" as never)} style={[styles.quickChip, styles.quickScan]}><Ionicons name="scan-outline" size={17} color="#fff" /></Pressable></View>
-
-      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Our services</Text><Text style={styles.viewAll}>VIEW ALL</Text></View>
-      <View style={styles.serviceRow}><Pressable testID="rides-service" onPress={() => router.push("/checkout" as never)} style={styles.serviceCard}><View style={styles.serviceImageWrap}><Image source={{ uri: vehicleImage }} style={styles.serviceImage } /><View style={styles.serviceBadge}><Ionicons name="car-sport" size={14} color="#fff" /></View></View><Text style={styles.serviceName}>Rides</Text><Text style={styles.serviceSub}>From 4 min</Text><View style={styles.serviceArrow}><Ionicons name="arrow-forward" size={13} color={colors.blue} /></View></Pressable><Pressable testID="delivery-service" onPress={() => router.push("/checkout" as never)} style={styles.serviceCard}><View style={styles.serviceImageWrap}><Image source={{ uri: packageImage }} style={styles.serviceImage } /><View style={[styles.serviceBadge, styles.serviceBadgeBlue]}><Ionicons name="bicycle" size={14} color="#fff" /></View></View><Text style={styles.serviceName}>Delivery</Text><Text style={styles.serviceSub}>Fast & safe</Text><View style={styles.serviceArrow}><Ionicons name="arrow-forward" size={13} color={colors.blue} /></View></Pressable><Pressable testID="cargo-service" onPress={() => router.push("/checkout" as never)} style={styles.serviceCard}><View style={styles.serviceImageWrap}><Image source={{ uri: "https://images.unsplash.com/photo-1601584115197-04ecc0da31d8?auto=format&fit=crop&w=700&q=85" }} style={styles.serviceImage } /><View style={[styles.serviceBadge, styles.serviceBadgeDark]}><Ionicons name="cube-outline" size={14} color="#fff" /></View></View><Text style={styles.serviceName}>Cargo</Text><Text style={styles.serviceSub}>Move anything</Text><View style={styles.serviceArrow}><Ionicons name="arrow-forward" size={13} color={colors.blue} /></View></Pressable></View>
-
-      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Active delivery</Text><Text style={styles.viewAll}>VIEW ALL</Text></View>
-      <Pressable testID="track-order-card" onPress={() => router.push("/tracking" as never)} style={styles.activeCard}><View style={styles.packageThumb}><Image source={{ uri: packageImage }} style={styles.packageImage} /></View><View style={styles.activeCopy}><View style={styles.activeTop}><Text style={styles.orderId}>#FX-204873</Text><View style={styles.transitPill}><Text style={styles.transitText}>IN TRANSIT</Text></View></View><Text style={styles.activeName}>iPhone 15 Pro</Text><Text style={styles.activeRoute}>K-Tech Mobile  ·  Central</Text><View style={styles.miniRoute}><View style={styles.miniDotDone} /><View style={styles.miniLineDone} /><View style={styles.miniDotActive} /><View style={styles.miniLine} /><View style={styles.miniDot} /><Text style={styles.miniRouteText}>On the way</Text></View></View><View style={styles.activeArrow}><Ionicons name="arrow-forward" size={17} color="#fff" /></View></Pressable>
-
-      <View style={styles.promoRow}><View style={styles.promoCard}><Text style={styles.promoKicker}>FIXORA DELIVERY</Text><Text style={styles.promoTitle}>Deliver more.<Text style={styles.promoBlue}> Worry less.</Text></Text><Text style={styles.promoSub}>Fast. Safe. Reliable.</Text><Pressable onPress={() => router.push("/checkout" as never)} style={styles.promoButton}><Text style={styles.promoButtonText}>Send now</Text><Ionicons name="arrow-forward" size={13} color="#fff" /></Pressable></View><View style={[styles.promoCard, styles.promoCardDark]}><Text style={styles.promoKicker}>REPAIR CARGO</Text><Text style={styles.promoTitle}>Move it with <Text style={styles.promoBlue}>care.</Text></Text><Text style={styles.promoSub}>Across your city.</Text><Pressable onPress={() => router.push("/checkout" as never)} style={styles.promoButton}><Text style={styles.promoButtonText}>Send now</Text><Ionicons name="arrow-forward" size={13} color="#fff" /></Pressable></View></View>
-
-      <View style={styles.actionStrip}><Pressable onPress={() => router.push("/scan" as never)} style={styles.actionCell}><View style={styles.actionIcon}><Ionicons name="scan-outline" size={18} color={colors.blue} /></View><View><Text style={styles.actionTitle}>Scan a box</Text><Text style={styles.actionSub}>Track instantly</Text></View></Pressable><Pressable onPress={() => router.push("/tracking" as never)} style={styles.actionCell}><View style={styles.actionIcon}><Ionicons name="navigate-outline" size={18} color={colors.blue} /></View><View><Text style={styles.actionTitle}>Track order</Text><Text style={styles.actionSub}>See live updates</Text></View></Pressable></View>
-    </ScrollView>
-  </SafeAreaView>;
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 60 }}
+      >
+        {confirmed ? (
+          <A.View entering={FadeInDown.duration(260)} style={s.panel}>
+            <A.View entering={ZoomIn.springify()}>
+              <Ionicons
+                name="checkmark-circle"
+                color={colors.green}
+                size={48}
+              />
+            </A.View>
+            <Text style={s.title}>Request saved</Text>
+            <Text style={s.sub}>
+              Check your request status below. No payment was taken.
+            </Text>
+            <Pressable
+              onPress={() => {
+                confirm("");
+                setStops([null, null]);
+                select(0);
+                edit(true);
+                setLabel("");
+                move(accra);
+              }}
+            >
+              <Text style={s.link}>New request</Text>
+            </Pressable>
+          </A.View>
+        ) : (
+          <>
+            <Text style={s.title}>Where to?</Text>
+            <View style={s.row}>
+              {services.map(([name, icon]) => (
+                <Pressable
+                  disabled={busy}
+                  key={name}
+                  onPress={() => choose(name)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: name === service }}
+                  style={[s.service, name === service && s.selected]}
+                >
+                  <Ionicons
+                    name={icon}
+                    size={24}
+                    color={service === name ? colors.blue : colors.ink}
+                  />
+                  <Text style={s.bold}>{name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <A.View layout={LinearTransition.duration(200)} style={s.panel}>
+              {["Pickup", "Destination"].map((title, n) => (
+                <Pressable
+                  key={title}
+                  disabled={busy}
+                  onPress={() => focus(n)}
+                  style={s.row}
+                >
+                  <Ionicons
+                    name={n ? "location" : "radio-button-on"}
+                    size={21}
+                    color={n ? colors.ink : colors.blue}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.sub}>{title}</Text>
+                    <Text numberOfLines={2} style={s.bold}>
+                      {stops[n]?.label || "Set on map"}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={
+                      editing && index === n
+                        ? "chevron-down"
+                        : "chevron-forward"
+                    }
+                    size={18}
+                  />
+                </Pressable>
+              ))}
+            </A.View>
+            {editing ? (
+              <A.View
+                key={index}
+                entering={FadeInDown.duration(180)}
+                style={{ gap: 12 }}
+              >
+                <View style={[s.row, s.field]}>
+                  <TextInput
+                    style={{ flex: 1, color: colors.ink }}
+                    value={label}
+                    editable={!busy}
+                    onChangeText={setLabel}
+                    placeholderTextColor={colors.muted}
+                    maxLength={160}
+                    placeholder={
+                      index ? "Destination in Ghana" : "Pickup in Ghana"
+                    }
+                    returnKeyType="search"
+                    onSubmitEditing={() => locate(false)}
+                  />
+                  <Pressable
+                    accessibilityLabel="Find address"
+                    disabled={busy || !label.trim()}
+                    hitSlop={10}
+                    onPress={() => locate(false)}
+                  >
+                    <Ionicons name="search" size={22} color={colors.blue} />
+                  </Pressable>
+                </View>
+                <GhanaMap point={point} onChange={move} />
+                <View style={s.row}>
+                  <Text style={[s.sub, { flex: 1 }]}>Drag to position pin</Text>
+                  <Pressable disabled={busy} onPress={() => locate(true)}>
+                    <Text style={s.link}>Use my location</Text>
+                  </Pressable>
+                </View>
+                <Text style={s.sub}>
+                  {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)} ·
+                  Check the pin before saving.
+                </Text>
+              </A.View>
+            ) : (
+              <Text style={s.sub}>
+                Test request · A rider and fee have not been assigned. No
+                payment will be taken.
+              </Text>
+            )}
+            {!!error && (
+              <Text accessibilityRole="alert" style={{ color: "#af341b" }}>
+                {error}
+              </Text>
+            )}
+            <Pressable
+              disabled={busy || !uid}
+              style={({ pressed }) => [
+                s.cta,
+                { opacity: pressed || busy ? 0.7 : 1 },
+              ]}
+              onPress={editing ? save : submit}
+            >
+              <Text style={[s.bold, { color: "white" }]}>
+                {busy
+                  ? "Please wait…"
+                  : editing
+                    ? index
+                      ? "Set destination"
+                      : "Set pickup"
+                    : "Confirm request"}
+              </Text>
+              <Ionicons name="arrow-forward" size={21} color="white" />
+            </Pressable>
+          </>
+        )}
+        <Text style={[s.bold, { fontSize: 20 }]}>Recent requests</Text>
+        {historyError ? (
+          <Text>Could not refresh requests.</Text>
+        ) : (
+          !rows.length && <Text style={s.sub}>No requests yet.</Text>
+        )}
+        {rows.map((r) => (
+          <A.View
+            layout={LinearTransition.duration(220)}
+            key={r.id}
+            style={s.panel}
+          >
+            <View style={s.row}>
+              <Text style={[s.bold, { flex: 1 }]}>
+                {r.service} · {r.id.slice(0, 8)}
+              </Text>
+              <Text style={[s.link, { textTransform: "capitalize" }]}>
+                {r.status.replace("_", " ")}
+              </Text>
+            </View>
+            <Text style={s.sub}>
+              {r.pickup} → {r.destination}
+            </Text>
+            <View style={[s.row, { justifyContent: "space-between" }]}>
+              <Pressable
+                onPress={() =>
+                  Linking.openURL(
+                    "https://www.google.com/maps/dir/?api=1&origin=" +
+                      r.pickup_lat +
+                      "," +
+                      r.pickup_lon +
+                      "&destination=" +
+                      r.destination_lat +
+                      "," +
+                      r.destination_lon,
+                  ).catch(() => Alert.alert("Cannot open Maps"))
+                }
+              >
+                <Text style={s.link}>View route ↗</Text>
+              </Pressable>
+              {r.status === "pending" && (
+                <Pressable
+                  onPress={() =>
+                    Alert.alert("Cancel this request?", r.destination, [
+                      { text: "Keep" },
+                      {
+                        text: "Cancel request",
+                        style: "destructive",
+                        onPress: () => cancel(r.id),
+                      },
+                    ])
+                  }
+                >
+                  <Text style={s.bold}>Cancel</Text>
+                </Pressable>
+              )}
+            </View>
+          </A.View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.card }, scrollContent: { padding: 18, paddingBottom: 38 }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, brand: { flexDirection: "row", alignItems: "center", gap: 7 }, brandMark: { width: 29, height: 29, borderRadius: 10, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, brandLetter: { color: "#fff", fontSize: 18, fontWeight: "900" }, brandName: { color: colors.ink, fontSize: 12, fontWeight: "900", letterSpacing: .7 }, brandSmall: { color: colors.blue, fontSize: 8, letterSpacing: .9 }, notification: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", position: "relative" }, notificationDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blue, position: "absolute", right: 10, top: 10 }, hero: { minHeight: 280, marginTop: 18, borderRadius: 27, backgroundColor: colors.ink, padding: 18, overflow: "hidden", position: "relative" }, heroCopy: { zIndex: 2 }, greeting: { color: "#CBDCFF", fontSize: 12, fontWeight: "600" }, heroTitle: { color: "#fff", fontSize: 30, fontWeight: "900", marginTop: 4, letterSpacing: -.8 }, heroSub: { color: "#B5B5B5", fontSize: 11, marginTop: 4 }, heroImage: { position: "absolute", width: 230, height: 145, right: -25, top: 2, opacity: .7, transform: [{ rotate: "-4deg" }] }, heroFade: { position: "absolute", top: 0, right: 0, width: 170, height: 165, backgroundColor: "rgba(23,23,23,.32)" }, searchCard: { position: "absolute", left: 14, right: 14, bottom: 14, minHeight: 103, borderRadius: 19, backgroundColor: "#fff", padding: 12, flexDirection: "row", alignItems: "flex-start" }, locationDot: { width: 23, height: 23, borderRadius: 12, backgroundColor: "#E3EEFF", alignItems: "center", justifyContent: "center", marginTop: 1 }, locationDotInner: { width: 9, height: 9, borderRadius: 5, borderWidth: 2, borderColor: colors.blue }, searchCopy: { flex: 1, marginLeft: 8 }, searchLabel: { color: colors.blue, fontSize: 8, fontWeight: "800", letterSpacing: .7 }, searchValue: { color: colors.ink, fontSize: 12, fontWeight: "800", marginTop: 2 }, searchInput: { height: 34, borderRadius: 11, backgroundColor: colors.soft, marginTop: 8, flexDirection: "row", alignItems: "center", paddingHorizontal: 9, gap: 6 }, searchPlaceholder: { color: colors.muted, fontSize: 10 }, searchArrow: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", alignSelf: "flex-end", marginBottom: 2 }, quickRow: { flexDirection: "row", gap: 7, marginTop: 12 }, quickChip: { height: 38, borderRadius: 19, paddingHorizontal: 12, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 5 }, quickText: { color: colors.ink, fontSize: 10, fontWeight: "700" }, quickScan: { width: 38, paddingHorizontal: 0, justifyContent: "center", backgroundColor: colors.blue }, sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 22, marginBottom: 10 }, sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: "900" }, viewAll: { color: colors.blue, fontSize: 9, fontWeight: "800", letterSpacing: .6 }, serviceRow: { flexDirection: "row", gap: 8 }, serviceCard: { flex: 1, minHeight: 147, borderRadius: 17, backgroundColor: colors.soft, padding: 7, position: "relative" }, serviceImageWrap: { height: 76, borderRadius: 13, overflow: "hidden", backgroundColor: "#DCE8FA", position: "relative" }, serviceImage: { width: "100%", height: "100%" }, serviceBadge: { position: "absolute", left: 6, bottom: 6, width: 25, height: 25, borderRadius: 9, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }, serviceBadgeBlue: { backgroundColor: colors.blue }, serviceBadgeDark: { backgroundColor: colors.ink }, serviceName: { color: colors.ink, fontSize: 12, fontWeight: "900", marginTop: 8 }, serviceSub: { color: colors.muted, fontSize: 9, marginTop: 3 }, serviceArrow: { position: "absolute", right: 8, bottom: 9, width: 22, height: 22, borderRadius: 11, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }, activeCard: { minHeight: 98, borderRadius: 19, backgroundColor: colors.ink, padding: 10, flexDirection: "row", alignItems: "center" }, packageThumb: { width: 68, height: 76, borderRadius: 14, overflow: "hidden", backgroundColor: "#303030" }, packageImage: { width: "100%", height: "100%" }, activeCopy: { flex: 1, marginLeft: 10 }, activeTop: { flexDirection: "row", alignItems: "center", gap: 6 }, orderId: { color: "#fff", fontSize: 10, fontWeight: "800" }, transitPill: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(45,127,249,.25)" }, transitText: { color: "#9DC4FF", fontSize: 7, fontWeight: "800" }, activeName: { color: "#fff", fontSize: 13, fontWeight: "800", marginTop: 5 }, activeRoute: { color: "#AFAFAF", fontSize: 9, marginTop: 3 }, miniRoute: { height: 22, flexDirection: "row", alignItems: "center", marginTop: 6 }, miniDotDone: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.blue }, miniDotActive: { width: 11, height: 11, borderRadius: 6, borderWidth: 3, borderColor: colors.blue, backgroundColor: colors.ink }, miniDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#686868" }, miniLineDone: { width: 29, height: 2, backgroundColor: colors.blue }, miniLine: { width: 28, height: 2, backgroundColor: "#555" }, miniRouteText: { color: "#9DC4FF", fontSize: 8, fontWeight: "800", marginLeft: 7 }, activeArrow: { width: 31, height: 31, borderRadius: 16, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, promoRow: { flexDirection: "row", gap: 8, marginTop: 14 }, promoCard: { flex: 1, minHeight: 146, borderRadius: 18, backgroundColor: colors.blue, padding: 13, overflow: "hidden" }, promoCardDark: { backgroundColor: colors.ink }, promoKicker: { color: "rgba(255,255,255,.72)", fontSize: 8, fontWeight: "900", letterSpacing: .8 }, promoTitle: { color: "#fff", fontSize: 16, lineHeight: 19, fontWeight: "900", marginTop: 12 }, promoBlue: { color: "#C5DBFF" }, promoSub: { color: "rgba(255,255,255,.74)", fontSize: 9, marginTop: 4 }, promoButton: { position: "absolute", left: 13, bottom: 12, height: 27, paddingHorizontal: 9, borderRadius: 14, backgroundColor: "rgba(0,0,0,.45)", flexDirection: "row", alignItems: "center", gap: 4 }, promoButtonText: { color: "#fff", fontSize: 9, fontWeight: "800" }, actionStrip: { marginTop: 14, borderRadius: 17, borderWidth: 1, borderColor: colors.line, padding: 9, flexDirection: "row" }, actionCell: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 }, actionIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: "#E7F0FF", alignItems: "center", justifyContent: "center" }, actionTitle: { color: colors.ink, fontSize: 11, fontWeight: "800" }, actionSub: { color: colors.muted, fontSize: 9, marginTop: 3 }
+const s = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  title: {
+    fontFamily: "JakartaBold",
+    fontSize: 30,
+    letterSpacing: -1,
+    color: colors.ink,
+  },
+  sub: {
+    fontFamily: "Jakarta",
+    color: "#576475",
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  bold: { fontFamily: "JakartaBold", fontSize: 15, color: colors.ink },
+  panel: {
+    padding: 16,
+    gap: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  service: {
+    flex: 1,
+    alignItems: "center",
+    borderRadius: 18,
+    paddingVertical: 15,
+    gap: 6,
+    backgroundColor: colors.soft,
+    borderWidth: 1,
+    borderColor: colors.soft,
+  },
+  selected: { backgroundColor: "#edf5ff", borderColor: colors.blue },
+  field: {
+    backgroundColor: colors.soft,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    minHeight: 52,
+  },
+  link: { fontFamily: "JakartaBold", color: colors.blue, fontSize: 14 },
+  cta: {
+    backgroundColor: colors.blue,
+    borderRadius: 18,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 12,
+  },
 });

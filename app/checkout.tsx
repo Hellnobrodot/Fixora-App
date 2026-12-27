@@ -1,3 +1,4 @@
+import {usePreference} from "../data/paymentPreference";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -26,6 +27,7 @@ const ghanaLocations = [
 
 export default function Checkout() {
   const router = useRouter();
+  const {value:preference}=usePreference();
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -187,6 +189,7 @@ export default function Checkout() {
         </>}
       </View>
 
+      <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{preference||"Choose"} ›</Text></Pressable>
       <View style={styles.paymentNote}>
         <Ionicons name="information-circle-outline" size={19} color={colors.blue} />
         <Text style={styles.paymentCopy}>This places a pending order in your account. Payment and delivery fees are not collected here yet.</Text>

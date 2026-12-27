@@ -1,6 +1,87 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radius } from "../../constants/theme";
-import { DetailSection, ProfileDetailShell } from "../../components/ProfileDetailShell";
-export default function Payments() { return <ProfileDetailShell title="Payment methods" eyebrow="CHECKOUT, SIMPLIFIED" subtitle="Manage the methods you use for repairs, products, and tutorials."><DetailSection title="Your methods"><View style={s.card}><View style={s.cardIcon}><Ionicons name="card" size={22} color="#fff" /></View><View style={s.cardCopy}><Text style={s.cardTitle}>Visa ending in 4242</Text><Text style={s.cardMeta}>Default · Expires 08/28</Text></View><Ionicons name="checkmark-circle" size={21} color={colors.green} /></View><Pressable onPress={() => Alert.alert("Add a payment method", "Payment setup will be available when checkout is connected.")} style={s.add}><Ionicons name="add-circle-outline" size={21} color={colors.blue} /><Text style={s.addText}>Add a payment method</Text></Pressable></DetailSection><View style={s.safe}><Ionicons name="shield-checkmark-outline" size={24} color={colors.green} /><View style={{ flex: 1 }}><Text style={s.safeTitle}>Your payment details stay protected</Text><Text style={s.safeCopy}>We only use your method when you approve a repair or purchase.</Text></View></View></ProfileDetailShell>; }
-const s = StyleSheet.create({ card: { padding: 15, borderRadius: radius.lg, backgroundColor: colors.ink, flexDirection: "row", alignItems: "center", gap: 12 }, cardIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, cardCopy: { flex: 1 }, cardTitle: { color: "#fff", fontSize: 14, fontWeight: "800" }, cardMeta: { color: "rgba(255,255,255,.65)", fontSize: 11, marginTop: 4 }, add: { minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 14, marginTop: 10 }, addText: { color: colors.blue, fontSize: 13, fontWeight: "800" }, safe: { marginTop: 28, padding: 14, borderRadius: radius.lg, backgroundColor: "#EEF9F4", flexDirection: "row", alignItems: "center", gap: 11 }, safeTitle: { color: colors.ink, fontSize: 13, fontWeight: "800" }, safeCopy: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 3 } });
+import { Alert, Pressable, Text, View, StyleSheet } from "react-native";
+import { colors } from "../../constants/theme";
+import { ProfileDetailShell } from "../../components/ProfileDetailShell";
+import { methods, usePreference } from "../../data/paymentPreference";
+import A, { FadeInDown } from "react-native-reanimated";
+export default function Payments() {
+  const { value, save } = usePreference();
+  const select = (v: string) =>
+    save(v).catch(() => Alert.alert("Unable to save preference"));
+  return (
+    <ProfileDetailShell
+      title="Payment methods"
+      eyebrow="Checkout"
+      subtitle="Choose a preferred method for checkout on this device."
+    >
+      <View style={s.panel}>
+        {methods.map((name, i) => (
+          <A.View entering={FadeInDown.duration(200).delay(i * 45)} key={name}>
+            <Pressable
+              onPress={() => select(name)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: value === name }}
+              style={[s.row, value === name && s.active]}
+            >
+              <View style={s.icon}>
+                <Ionicons
+                  name={i === 3 ? "card-outline" : "phone-portrait-outline"}
+                  size={22}
+                  color={colors.blue}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.name}>{name}</Text>
+                <Text style={s.sub}>
+                  {i === 3 ? "Visa or Mastercard" : "Mobile money"}
+                </Text>
+              </View>
+              <Ionicons
+                name={value === name ? "checkmark-circle" : "ellipse-outline"}
+                size={24}
+                color={value === name ? colors.blue : colors.line}
+              />
+            </Pressable>
+          </A.View>
+        ))}
+      </View>
+      {!!value && (
+        <Pressable onPress={() => select("")} style={{ paddingVertical: 18 }}>
+          <Text style={[s.name, { color: colors.blue }]}>Clear preference</Text>
+        </Pressable>
+      )}
+      <Text style={s.sub}>
+        Payments are disabled during testing. No card details, PINs or mobile
+        money numbers are stored.
+      </Text>
+    </ProfileDetailShell>
+  );
+}
+const s = StyleSheet.create({
+  panel: { gap: 10, marginVertical: 16 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 15,
+    gap: 14,
+    borderRadius: 18,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  active: { borderColor: colors.blue, backgroundColor: "#f2f7ff" },
+  icon: {
+    height: 44,
+    width: 44,
+    borderRadius: 15,
+    backgroundColor: "#e4efff",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  name: { fontSize: 16, fontFamily: "JakartaBold", color: colors.ink },
+  sub: {
+    fontSize: 13,
+    lineHeight: 21,
+    fontFamily: "Jakarta",
+    color: "#586576",
+  },
+});

@@ -1,4 +1,5 @@
-import { visibleVideo, nextMediaIndex } from "./playback";
+import {MediaPager} from "./MediaPager";
+import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,14 +11,14 @@ import * as ImagePicker from "expo-image-picker";
 import { colors, radius } from "../constants/theme";
 import { IconButton } from "./IconButton";
 import { SectionTitle } from "./SectionTitle";
-import { PostCard, type PostCardViewerMedia } from "./PostCard";
+import { PostCard } from "./PostCard";
 import { isVideoMedia, MediaPreview } from "./MediaPreview";
 import { RepairAssistant } from "./RepairAssistant";
 import { useAuth } from "../data/AuthContext";
 import { getProfile as getStoredProfile, subscribeProfile } from "../data/profileStore";
 import {
   createPost, createStory, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
-  listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
+  followingIds, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
   listMyVendorApplications, listProducts, listRepairers, listStories, markConversationRead, recordPostView, recordStoryView,
   sendConversationMessage, setStoryLike, subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
@@ -204,9 +205,7 @@ function RepairPage({ onScroll }: PageProps) {
   const slideWidth = Math.max(width - 36, 280);
   const issues = ["Broken screen", "Battery", "Charging port", "Camera", "Speaker", "Water damage", "Software", "Motherboard"];
   const icons = ["phone-portrait-outline", "battery-half-outline", "flash-outline", "camera-outline", "volume-medium-outline", "water-outline", "code-slash-outline", "hardware-chip-outline"];
-  const issueImages = ["https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1609592424773-4a4e5f4d31f1?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1559825481-12a05cc00344?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=700&q=85", "https://images.unsplash.com/photo-1518779578993-ec3579fee39f?auto=format&fit=crop&w=700&q=85"];
-  const issueEmojis = ["📱", "🔋", "⚡", "📸", "🔊", "💧", "🧩", "🛠️"];
-  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/select-device" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>iPhone 13 Pro</Text><Text style={repairStyles.deviceSub}>Tap to change device</Text></View><Ionicons name="chevron-forward" size={19} color={colors.muted} /></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><Image source={{ uri: issueImages[index] }} style={repairStyles.issueImage} resizeMode="cover" /><Text style={repairStyles.issueEmoji}>{issueEmojis[index]}</Text><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={20} /></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable style={repairStyles.cta}><Text style={repairStyles.ctaText}>Continue</Text><Ionicons name="arrow-forward" size={18} color="#fff" /></Pressable></ScrollView>;
+  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/select-device" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View><Ionicons name="chevron-forward" size={19} color={colors.muted} /></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={23} color={colors.blue}/></View><Ionicons name="arrow-forward" color={colors.muted} style={{position:"absolute",right:14,top:16}} size={17}/><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options")} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text><Ionicons name="arrow-forward" size={18} color="#fff" /></Pressable></ScrollView>;
 }
 
 type CommunityStory = {
@@ -429,7 +428,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     setRouteFocused(true);
     return () => setRouteFocused(false);
   }, []));
-  const [appIsActive, setAppIsActive] = useState(AppState.currentState === "active");
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
   const communityIsActive = isActive && routeFocused && appIsActive;
   const [story, setStory] = useState<CommunityStory | null>(null);
   const currentStoryIdRef = useRef<string | null>(null);
@@ -442,6 +441,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     groups.set(key, group);
     return groups;
   }, new Map<string, CommunityStory[]>()).values());
+  const [followingOnly, setFollowingOnly] = useState(false);
+  const [following, setFollowing] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!communityIsActive || !followingOnly) return;
+    let live = true;
+    setFollowing(null);
+    followingIds().then(ids=>{if(live)setFollowing(ids)}).catch(()=>{
+      if(live){setFollowingOnly(false);Alert.alert("Cannot load followed accounts");}
+    });
+    return () => {live=false};
+  }, [communityIsActive,followingOnly,session?.user.id]);
   const [feedRows, setFeedRows] = useState<any[]>([]);
   const [activeFeedPostId, setActiveFeedPostId] = useState<string | null>(null);
   const [mediaViewer, setMediaViewer] = useState<MediaViewerSelection | null>(null);
@@ -501,7 +511,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const handleCommunityScroll = (event: any) => {
     onScroll(event);
     const nextY = Math.max(0, event.nativeEvent.contentOffset.y);
-    feedScrollY.current = nextY;
+    feedScrollY.current = nextY; feedViewportHeight.current=event.nativeEvent.layoutMeasurement.height;
     checkVisiblePostViews();
     const delta = nextY - lastFeedScrollY.current;
     if (nextY > 8 && Math.abs(delta) < 3) return;
@@ -785,7 +795,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     createdAt: post.created_at,
     text: post.body || "",
     image: post.media_urls?.[0] || "",
-    images: Array.isArray(post.media_urls) ? post.media_urls.filter(Boolean) : post.image_url ? [post.image_url] : [],
+    images: Array.isArray(post.media_urls) && post.media_urls.length ? [...new Set<string>(post.media_urls.filter(Boolean))] : post.image_url ? [post.image_url] : [],
     likes: String(post.like_count ?? 0),
     comments: String(post.comment_count ?? 0),
     reposts: String(post.repost_count ?? 0),
@@ -796,7 +806,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     initialComments: [] as string[],
   }));
   const query = searchText.trim().toLowerCase();
-  const visiblePosts = posts.filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
+  const visiblePosts = posts.filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
   const videoIds = new Set<string>(visiblePosts
     .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
     .map(post => post.id));
@@ -807,24 +817,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       if (!ids.has(id)) postLayouts.current.delete(id);
     }
     if (!mediaViewer) checkVisiblePostViews();
-  }, [layoutIds, mediaViewer]);
-  const photoViewerItems = visiblePosts.flatMap(post => post.images
-    .map((uri, mediaIndex) => ({ postId: post.id, mediaIndex, uri, isVideo: false }))
-    .filter(item => Boolean(item.uri) && !isVideoMedia(item.uri)));
-  const videoViewerItems = visiblePosts.flatMap(post => post.images
-    .map((uri, mediaIndex) => ({ postId: post.id, mediaIndex, uri, isVideo: true }))
-    .filter(item => Boolean(item.uri) && isVideoMedia(item.uri)));
-  const viewerItems = mediaViewer?.isVideo ? videoViewerItems : photoViewerItems;
-  const moveMediaViewer = (direction: -1 | 1) => {
-    if (!mediaViewer) return;
-    const index = viewerItems.findIndex(item => item.postId === mediaViewer.postId && item.mediaIndex === mediaViewer.mediaIndex);
-    const nextIndex = nextMediaIndex(index, direction, viewerItems.length, mediaViewer.isVideo);
-    if (nextIndex < 0) return;
-    const next = viewerItems[nextIndex];
-    recordPostViewOnce(next.postId);
-    setActiveFeedPostId(next.postId);
-    setMediaViewer(next);
-  };
+  }, [layoutIds, mediaViewer,communityIsActive]);
   const openPostMedia = (postId: string, mediaIndex: number, uri: string) => {
     if (!uri) return;
     recordPostViewOnce(postId);
@@ -893,25 +886,24 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
       <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
       {searchOpen && <Motion.View entering={FadeInDown.duration(200)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
-      <View style={feedStyles.tabs}><Text style={[feedStyles.tab, feedStyles.active]}>For You</Text><Text style={feedStyles.tab}>Following</Text></View>
+      <View style={feedStyles.tabs}>{["For You","Following"].map((label,i)=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>setFollowingOnly(Boolean(i))} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable disabled={uploadingStory} onPress={chooseStoryCreation} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name={uploadingStory ? "hourglass-outline" : "image-outline"} size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>{uploadingStory ? "Uploading…" : "Create story"}</Text></Pressable>
         {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => openStory(group[0])} />)}
       </ScrollView>
+      {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
-        const viewerMedia: PostCardViewerMedia | null = mediaViewer?.postId === post.id
-          ? { ...mediaViewer, singleVideo: videoViewerItems.length === 1, onClose: () => setMediaViewer(null), onNavigate: moveMediaViewer }
-          : null;
         return <PostCard key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
           mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyTextOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)}
-          viewerMedia={viewerMedia} />;
+           />;
       })}
       {visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
+    {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={recordPostViewOnce}/>}
     {story && <View style={feedStyles.storyViewer}>
       {story.media_type === "text" ? <View style={[feedStyles.storyViewerImage, feedStyles.textStoryBackground]}><Text style={feedStyles.textStoryCopy}>{story.caption}</Text></View> : <MediaPreview key={story.id} uri={story.image} mediaType={story.media_type} style={feedStyles.storyViewerImage} muted={false} loop={false} playing={communityIsActive} onPlaybackEnd={() => advanceStoryOnce(story.id)} />}
       <View style={feedStyles.storyViewerShade} />
@@ -1078,7 +1070,7 @@ const homeTileStyles = StyleSheet.create({
   bookTitle: { maxWidth: 90, color: "#fff", fontSize: 12, lineHeight: 15, fontWeight: "800" },
   bookArrow: { position: "absolute", right: 10, bottom: 10 },
 });
-const repairStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, carousel: { marginTop: 20 }, slide: { height: 178, borderRadius: 22, overflow: "hidden", marginRight: 12 }, slideImage: { width: "100%", height: "100%" }, slideShade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.34)" }, slideCopy: { position: "absolute", left: 16, right: 16, bottom: 15 }, slideTitle: { color: "#fff", fontSize: 19, fontWeight: "800" }, slideText: { color: "rgba(255,255,255,.86)", fontSize: 12, lineHeight: 17, marginTop: 4 }, slideDots: { flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10 }, slideDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.line }, slideDotActive: { width: 17, backgroundColor: colors.ink }, head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { fontSize: 18, fontWeight: "800" }, step: { fontSize: 12, color: colors.accent, fontWeight: "800", marginTop: 28 }, h1: { fontSize: 29, fontWeight: "800", letterSpacing: -0.8, marginTop: 6 }, sub: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 7 }, device: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 12 }, deviceTitle: { fontWeight: "800", fontSize: 15 }, deviceSub: { fontSize: 12, color: colors.muted, marginTop: 3 }, grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 }, issue: { width: "48%", minHeight: 151, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: "hidden", backgroundColor: colors.card }, issueImage: { width: "100%", height: 82 }, issueEmoji: { position: "absolute", top: 56, right: 10, fontSize: 23 }, issueBody: { padding: 10, flex: 1, justifyContent: "space-between" }, issueIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, issueText: { fontSize: 13, fontWeight: "700" }, cta: { height: 54, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, marginTop: 22 }, ctaText: { color: "#fff", fontSize: 15, fontWeight: "800" } });
+const repairStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, carousel: { marginTop: 20 }, slide: { height: 178, borderRadius: 22, overflow: "hidden", marginRight: 12 }, slideImage: { width: "100%", height: "100%" }, slideShade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.34)" }, slideCopy: { position: "absolute", left: 16, right: 16, bottom: 15 }, slideTitle: { color: "#fff", fontSize: 19, fontWeight: "800" }, slideText: { color: "rgba(255,255,255,.86)", fontSize: 12, lineHeight: 17, marginTop: 4 }, slideDots: { flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10 }, slideDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.line }, slideDotActive: { width: 17, backgroundColor: colors.ink }, head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { fontSize: 18, fontWeight: "800" }, step: { fontSize: 12, color: colors.accent, fontWeight: "800", marginTop: 28 }, h1: { fontSize: 29, fontWeight: "800", letterSpacing: -0.8, marginTop: 6 }, sub: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 7 }, device: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 12 }, deviceTitle: { fontWeight: "800", fontSize: 15 }, deviceSub: { fontSize: 12, color: colors.muted, marginTop: 3 }, grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 }, issue: { width: "48%", minHeight: 116, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: "hidden", backgroundColor: colors.card }, issueImage: { width: "100%", height: 82 }, issueEmoji: { position: "absolute", top: 56, right: 10, fontSize: 23 }, issueBody: { padding: 14, flex: 1, justifyContent: "space-between" }, issueIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: "#EDF5FF", alignItems: "center", justifyContent: "center" }, issueText: { fontSize: 14, fontFamily:"JakartaBold" }, cta: { height: 54, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, marginTop: 22 }, ctaText: { color: "#fff", fontSize: 15, fontWeight: "800" } });
 const communityStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingBottom: 118 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 8 }, title: { fontSize: 25, fontWeight: "800", letterSpacing: -0.6 }, icons: { flexDirection: "row", gap: 8 }, tabs: { flexDirection: "row", gap: 28, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 18 }, tab: { paddingBottom: 12, fontSize: 14, fontWeight: "700", color: colors.muted }, active: { color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink }, compose: { height: 64, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, placeholder: { flex: 1, color: colors.muted, fontSize: 14 } });
 const profileStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 38 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, title: { fontSize: 26, fontWeight: "800" }, profile: { alignItems: "center", paddingTop: 24, paddingBottom: 8 }, avatarPressable: { width: 96, height: 96, borderRadius: 48, overflow: "hidden", backgroundColor: colors.soft }, avatar: { width: 96, height: 96, borderRadius: 48 }, avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, viewProfile: { minHeight: 46, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 18 }, viewProfileText: { color: colors.ink, fontSize: 15, fontWeight: "700" }, error: { color: "#D74747", fontSize: 11, marginBottom: 10, textAlign: "center" }, repairerLink: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }, repairerLinkText: { color: colors.ink, fontSize: 14, fontWeight: "700" }, join: { padding: 15, borderRadius: 18, backgroundColor: colors.accentSoft, flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 }, joinIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, joinTitle: { fontSize: 14, fontWeight: "800" }, joinSub: { fontSize: 12, color: colors.muted, marginTop: 3 }, item: { height: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line }, itemIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, itemText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.ink }, vendorQuickActions: { flexDirection: "row", gap: 8, marginTop: 4, marginBottom: 12 }, vendorQuickAction: { flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", gap: 7 }, vendorQuickActionIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, vendorQuickActionText: { color: colors.ink, fontSize: 11, fontWeight: "700" } });
 const moreStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, title: { color: colors.ink, fontSize: 26, fontWeight: "800" }, copy: { color: colors.muted, fontSize: 13, marginTop: 10 } });
