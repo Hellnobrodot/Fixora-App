@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { ActivityIndicator, SafeAreaView, ScrollView, Text, View, StyleSheet, Image, Pressable, type ImageStyle } from "react-native";
 import { useEffect, useState } from "react";
 import { colors, radius } from "../constants/theme";

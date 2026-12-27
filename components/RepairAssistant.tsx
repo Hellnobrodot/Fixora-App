@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "../constants/theme";
@@ -129,7 +129,7 @@ export function RepairAssistant({ onOpenRepairer }: { onOpenRepairer: (id: strin
           return <Pressable key={id || index} disabled={!id} onPress={() => onOpenRepairer(id)} style={styles.repairerRow}>
             <View style={styles.repairerIcon}><Ionicons name="construct-outline" size={16} color={colors.blue} /></View>
             <View style={styles.repairerCopy}><Text numberOfLines={1} style={styles.repairerName}>{name}</Text><Text style={styles.repairerArea}>{area}</Text></View>
-            <Ionicons name="chevron-forward" size={17} color={colors.muted} />
+
           </Pressable>;
         })}
       </View>}
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   messageContent: { paddingHorizontal: 14, paddingTop: 15, paddingBottom: 18 },
   messageRow: { flexDirection: "row", alignItems: "flex-end", gap: 7, marginBottom: 12 },
   userRow: { justifyContent: "flex-end" },
-  assistantAvatar: { width: 27, height: 27, borderRadius: 14, backgroundColor: "#E7F0FF", alignItems: "center", justifyContent: "center" },
+  assistantAvatar: { width: 27, height: 27, borderRadius: 14, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   bubble: { maxWidth: "84%", borderRadius: 18, paddingHorizontal: 13, paddingVertical: 10 },
   assistantBubble: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 5 },
   userBubble: { backgroundColor: colors.blue, borderBottomRightRadius: 5 },
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   repairerResults: { marginLeft: 34, marginTop: 3, marginBottom: 12, padding: 11, borderRadius: radius.lg, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.line },
   resultsTitle: { color: colors.ink, fontSize: 11, fontWeight: "900", marginBottom: 5 },
   repairerRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.line },
-  repairerIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: "#EAF2FF", alignItems: "center", justifyContent: "center" },
+  repairerIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   repairerCopy: { flex: 1 },
   repairerName: { color: colors.ink, fontSize: 11, fontWeight: "800" },
   repairerArea: { color: colors.muted, fontSize: 9, marginTop: 2 },

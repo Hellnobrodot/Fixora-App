@@ -1,13 +1,7 @@
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  LockKeyhole,
-  UserRound,
-} from "lucide-react-native";
+
 import { cleanCode, validEmail } from "../data/authValidation";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState, useRef } from "react";
@@ -89,7 +83,7 @@ export default function SignIn() {
             fieldMode === "typing" && { borderColor: colors.blue },
           ]}
         >
-          <UserRound color={colors.blue} size={20} />
+          <Ionicons name="person" color={colors.blue} size={20} />
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
@@ -118,7 +112,7 @@ export default function SignIn() {
             fieldMode === "secret" && { borderColor: colors.blue },
           ]}
         >
-          <LockKeyhole color={colors.blue} size={20} />
+          <Ionicons name="lock-closed" color={colors.blue} size={20} />
           <PasswordField
             ref={passwordRef}
             autoComplete="password"
@@ -188,7 +182,7 @@ export default function SignIn() {
               {session ? "Welcome back" : "Sign in"}
             </Text>
           )}
-          {!busy && <ArrowRight color="white" size={19} />}
+
         </Pressable>
         <View style={s.signupRow}>
           <Text style={s.signupPrompt}>New to Fixora?</Text>
@@ -243,7 +237,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#F7F9FD",
+    backgroundColor: colors.soft,
     paddingHorizontal: 16,
     minHeight: 58,
     borderRadius: 15,

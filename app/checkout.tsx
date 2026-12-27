@@ -1,5 +1,5 @@
 import {usePreference} from "../data/paymentPreference";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -189,7 +189,7 @@ export default function Checkout() {
         </>}
       </View>
 
-      <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{preference||"Choose"} ›</Text></Pressable>
+      <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{preference||"Choose"}</Text></Pressable>
       <View style={styles.paymentNote}>
         <Ionicons name="information-circle-outline" size={19} color={colors.blue} />
         <Text style={styles.paymentCopy}>This places a pending order in your account. Payment and delivery fees are not collected here yet.</Text>
@@ -202,7 +202,7 @@ export default function Checkout() {
         style={({ pressed }) => [styles.placeOrderButton, pressed && styles.pressed, (cartLoading || !cart.length || submitting) && styles.disabled]}
       >
         {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>Place order</Text>}
-        {!submitting && <Ionicons name="arrow-forward" size={18} color="#fff" />}
+
       </Pressable>
       <Pressable onPress={() => router.push("/cart" as never)} style={styles.editCart}>
         <Text style={styles.editCartText}>Edit basket</Text>
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   emptyCart: { alignItems: "center", paddingVertical: 20 },
   emptyText: { color: colors.muted, fontSize: 12 },
   shopLink: { color: colors.blue, fontWeight: "800", fontSize: 12, marginTop: 8 },
-  paymentNote: { marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: "#EEF4FF", flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  paymentNote: { marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: colors.soft, flexDirection: "row", alignItems: "flex-start", gap: 8 },
   paymentCopy: { flex: 1, color: colors.ink, fontSize: 11, lineHeight: 16 },
   error: { color: colors.accent, fontSize: 12, marginTop: 12, textAlign: "center" },
   placeOrderButton: { minHeight: 52, marginTop: 16, borderRadius: 16, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },

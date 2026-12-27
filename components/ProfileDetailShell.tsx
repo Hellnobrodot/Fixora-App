@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ReactNode, useEffect, useRef } from "react";

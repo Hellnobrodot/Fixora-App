@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { ActivityIndicator, ScrollView, Text, View, StyleSheet, Image, Pressable, TextInput, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -185,10 +185,10 @@ const styles = StyleSheet.create({
   auctionTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   auctionEyebrow: { color: colors.muted, fontSize: 9, fontWeight: "900", letterSpacing: 1.1 },
   auctionPrice: { color: colors.ink, fontSize: 23, fontWeight: "900", marginTop: 4 },
-  bidCount: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 13, backgroundColor: "#eef5ff", paddingHorizontal: 10, paddingVertical: 8 },
+  bidCount: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 13, backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 8 },
   bidCountText: { color: colors.blue, fontSize: 11, fontWeight: "800" },
   auctionFooter: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.line, marginTop: 12, paddingTop: 11 },
-  countdownIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: "#eef5ff", alignItems: "center", justifyContent: "center" },
+  countdownIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   countdownLabel: { color: colors.muted, fontSize: 9 },
   countdownValue: { color: colors.ink, fontSize: 12, fontWeight: "900", marginTop: 2 },
   startingBid: { color: colors.muted, fontSize: 9, textAlign: "right", maxWidth: 100 },

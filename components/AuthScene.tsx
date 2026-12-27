@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react-native";
+
 import { useState, useEffect, ReactNode } from "react";
 import {
   Image,
@@ -11,7 +11,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import Motion, {
   FadeInDown,
   FadeInUp,
@@ -50,7 +50,7 @@ export function AuthScene({
   const size = keyboard ? 82 : Math.min(height * 0.198, 174);
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#F0F6FF" }}
+      style={{ flex: 1, backgroundColor: colors.soft }}
       edges={["top"]}
     >
       <KeyboardAvoidingView
@@ -81,7 +81,7 @@ export function AuthScene({
               backgroundColor: colors.card,
             }}
           >
-            <ArrowLeft color={colors.ink} size={21} />
+            <Ionicons name="chevron-back" color={colors.ink} size={21} />
           </Pressable>
           <Text
             style={{
@@ -132,7 +132,7 @@ export function AuthScene({
                         borderRadius: 3,
                         height: 4,
                         backgroundColor:
-                          n <= progress ? colors.blue : "#EAF1FF",
+                          n <= progress ? colors.blue : colors.line,
                       }}
                     />
                   ))}
@@ -164,9 +164,9 @@ export function Help({ children }: { children: string }) {
           Didn’t get a code?
         </Text>
         {open ? (
-          <ChevronUp size={18} color={colors.ink} />
+          <Ionicons name="caret-up" size={18} color={colors.ink} />
         ) : (
-          <ChevronDown size={18} color={colors.ink} />
+          <Ionicons name="caret-down" size={18} color={colors.ink} />
         )}
       </Pressable>
       {open && (

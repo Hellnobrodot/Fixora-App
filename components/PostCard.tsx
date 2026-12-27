@@ -1,5 +1,6 @@
 import Motion, { FadeInUp } from "react-native-reanimated";
-import { Feather, FontAwesome6, Ionicons } from "@expo/vector-icons";
+import { FontAwesome6 } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import {
   Alert,
   Animated,
@@ -662,7 +663,7 @@ export function PostCard({
           accessibilityRole="text"
           accessibilityLabel={`${viewCount} views`}
         >
-          <Feather name="bar-chart-2" size={20} color={inactiveColor} />
+          <Ionicons name="bar-chart" size={20} color={inactiveColor} />
           <Text style={countStyle}>{viewCount}</Text>
         </View>
         <Pressable
@@ -1314,7 +1315,7 @@ const styles = StyleSheet.create({
   },
   count: { color: colors.muted, fontSize: 13 },
   viewerCount: { color: "#fff", fontSize: 12 },
-  commentAction: { backgroundColor: "#eef5ff" },
+  commentAction: { backgroundColor: colors.soft },
   commentText: { color: colors.blue, fontSize: 13, fontWeight: "700" },
   repostButton: { backgroundColor: "transparent" },
   activeText: { color: colors.accent, fontWeight: "700", fontSize: 13 },

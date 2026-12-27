@@ -1,13 +1,7 @@
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  LockKeyhole,
-  UserRound,
-} from "lucide-react-native";
+
 import { cleanCode, validEmail } from "../data/authValidation";
 import Animated, { FadeInDown } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
@@ -399,9 +393,9 @@ export default function SignUp() {
             >
               <Text style={s.resendText}>Location (optional)</Text>
               {expanded ? (
-                <ChevronUp color={colors.blue} size={18} />
+                <Ionicons name="caret-up" color={colors.blue} size={18} />
               ) : (
-                <ChevronDown color={colors.blue} size={18} />
+                <Ionicons name="caret-down" color={colors.blue} size={18} />
               )}
             </Pressable>
             {expanded && (
@@ -463,7 +457,7 @@ export default function SignUp() {
                   : "Create account"}
             </Text>
           )}
-          {!busy && <ArrowRight color="white" size={19} />}
+
         </Pressable>
         <View style={s.signinRow}>
           <Text style={s.signinPrompt}>Already have an account?</Text>
@@ -527,9 +521,9 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 14,
     color: colors.ink,
-    backgroundColor: "#F7F9FD",
+    backgroundColor: colors.soft,
   },
-  passwordWrap: { backgroundColor: "#F7F9FD", borderWidth: 0 },
+  passwordWrap: { backgroundColor: colors.soft, borderWidth: 0 },
   passwordInput: { fontFamily: "Jakarta", fontSize: 14 },
   hint: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
   error: { color: "#D74747", fontSize: 13, lineHeight: 19, marginTop: 14 },

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   metricValue: { color: colors.ink, fontSize: 20, fontWeight: "900", marginTop: 3 },
   metricUnavailable: { color: colors.muted, fontSize: 12, marginTop: 8 },
   metricNote: { color: colors.muted, fontSize: 9, marginTop: 4, lineHeight: 12 },
-  reviewCard: { flexDirection: "row", alignItems: "center", gap: 11, padding: 13, borderRadius: 16, backgroundColor: "#fff8e9", marginTop: 12 },
+  reviewCard: { flexDirection: "row", alignItems: "center", gap: 11, padding: 13, borderRadius: 16, backgroundColor: colors.soft, marginTop: 12 },
   reviewIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: "#d69616", alignItems: "center", justifyContent: "center" },
   cardTitle: { color: colors.ink, fontSize: 13, fontWeight: "800" },
   cardCopy: { color: colors.muted, fontSize: 11, marginTop: 3 },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   servicePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 14, backgroundColor: "#edf8f1" },
   serviceText: { color: colors.ink, fontSize: 11, fontWeight: "700" },
   jobRow: { minHeight: 66, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  jobIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: "#eef5ff", alignItems: "center", justifyContent: "center" },
+  jobIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   jobStatus: { color: colors.blue, fontSize: 10, fontWeight: "800", textTransform: "capitalize", maxWidth: 78 },
   empty: { color: colors.muted, fontSize: 12, lineHeight: 18, paddingVertical: 12 },
   error: { color: colors.accent, fontSize: 12, marginTop: 18 },

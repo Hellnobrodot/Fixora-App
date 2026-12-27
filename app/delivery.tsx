@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import * as Location from "expo-location";
 import A, {
   FadeInDown,
@@ -278,14 +278,7 @@ export default function Delivery() {
                       {stops[n]?.label || "Set on map"}
                     </Text>
                   </View>
-                  <Ionicons
-                    name={
-                      editing && index === n
-                        ? "chevron-down"
-                        : "chevron-forward"
-                    }
-                    size={18}
-                  />
+                  {editing&&index===n&&<Ionicons name="location" color={colors.blue} size={18}/>}
                 </Pressable>
               ))}
             </A.View>
@@ -358,7 +351,7 @@ export default function Delivery() {
                       : "Set pickup"
                     : "Confirm request"}
               </Text>
-              <Ionicons name="arrow-forward" size={21} color="white" />
+
             </Pressable>
           </>
         )}
@@ -457,7 +450,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.soft,
   },
-  selected: { backgroundColor: "#edf5ff", borderColor: colors.blue },
+  selected: { backgroundColor: colors.soft, borderColor: colors.blue },
   field: {
     backgroundColor: colors.soft,
     paddingHorizontal: 14,

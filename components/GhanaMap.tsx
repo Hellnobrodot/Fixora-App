@@ -9,7 +9,7 @@ import {
   StyleSheet,
 } from "react-native";
 import Svg, { Path, Text as Label } from "react-native-svg";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import { GestureDetector, Gesture } from "react-native-gesture-handler";
 import A, {
   useAnimatedStyle,

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { ActivityIndicator, SafeAreaView, ScrollView, Text, View, StyleSheet, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   spacer:{width:42},
   item:{flexDirection:"row",alignItems:"center",paddingVertical:spacing.md,borderBottomWidth:1,borderBottomColor:colors.line},
   pressed:{opacity:.72},
-  unread:{backgroundColor:"rgba(45,127,249,.05)"},
+  unread:{backgroundColor:colors.soft},
   empty:{alignItems:"center",marginTop:70,padding:20},
   emptyTitle:{fontSize:17,fontWeight:"800",color:colors.ink},
   emptyCopy:{fontSize:12,color:colors.muted,marginTop:6,textAlign:"center"},

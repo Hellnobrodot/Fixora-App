@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Alert, Pressable, Text, View, StyleSheet } from "react-native";
 import { colors } from "../../constants/theme";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
@@ -68,12 +68,12 @@ const s = StyleSheet.create({
     borderColor: colors.line,
     borderWidth: 1,
   },
-  active: { borderColor: colors.blue, backgroundColor: "#f2f7ff" },
+  active: { borderColor: colors.blue, backgroundColor: colors.soft },
   icon: {
     height: 44,
     width: 44,
     borderRadius: 15,
-    backgroundColor: "#e4efff",
+    backgroundColor: colors.soft,
     justifyContent: "center",
     alignItems: "center",
   },

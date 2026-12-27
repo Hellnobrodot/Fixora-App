@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView, ScrollView, Text, View, StyleSheet, Image, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
@@ -18,7 +18,7 @@ export default function TutorialAccess() {
   return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
     <View style={s.head}><IconButton name="chevron-back" onPress={() => router.back()} /><View style={s.secure}><Ionicons name="lock-closed" size={13} color={colors.green} /><Text style={s.secureText}>SECURE ACCESS</Text></View><View style={s.headSpacer} /></View>
     <View style={s.hero}><Image source={{ uri: tutorial.image }} style={s.heroImage} /><View style={s.heroShade} /><View style={s.lock}><Ionicons name="lock-closed" size={23} color="#fff" /></View></View>
-    <View style={s.card}><View style={s.kickerRow}><Ionicons name="star" size={13} color={colors.accent} /><Text style={s.kicker}>PREMIUM TUTORIAL</Text></View><Text style={s.title}>{tutorial.title}</Text><Text style={s.meta}>{tutorial.meta} · Verified repairer</Text><View style={s.divider} /><View style={s.priceRow}><View><Text style={s.priceLabel}>One-time access</Text><Text style={s.priceSub}>Watch whenever you’re ready</Text></View><Text style={s.price}>{tutorial.price}</Text></View><Pressable style={({ pressed }) => [s.cta, pressed && s.pressed]}><Text style={s.ctaText}>Pay to unlock video</Text><Ionicons name="arrow-forward" size={17} color="#fff" /></Pressable><Text style={s.note}><Ionicons name="shield-checkmark-outline" size={14} color={colors.green} /> Secure checkout · Full tutorial access</Text></View>
+    <View style={s.card}><View style={s.kickerRow}><Ionicons name="star" size={13} color={colors.accent} /><Text style={s.kicker}>PREMIUM TUTORIAL</Text></View><Text style={s.title}>{tutorial.title}</Text><Text style={s.meta}>{tutorial.meta} · Verified repairer</Text><View style={s.divider} /><View style={s.priceRow}><View><Text style={s.priceLabel}>One-time access</Text><Text style={s.priceSub}>Watch whenever you’re ready</Text></View><Text style={s.price}>{tutorial.price}</Text></View><Pressable style={({ pressed }) => [s.cta, pressed && s.pressed]}><Text style={s.ctaText}>Pay to unlock video</Text></Pressable><Text style={s.note}><Ionicons name="shield-checkmark-outline" size={14} color={colors.green} /> Secure checkout · Full tutorial access</Text></View>
   </ScrollView></SafeAreaView>;
 }
 

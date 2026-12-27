@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -117,7 +117,7 @@ export default function VendorShop() {
     <Text style={styles.orderStatus}>{String(order.status || "new").replace(/_/g, " ")}</Text>
   </View>);
   const addProductButton = <Pressable onPress={addProduct} style={({ pressed }) => [styles.addProductHero, pressed && styles.pressed]}>
-    <View style={styles.addProductIcon}><Ionicons name="add" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={styles.addProductTitle}>Add product</Text><Text style={styles.addProductCopy}>{shop?.id ? "Create a fixed-price or auction listing" : "Save your shop profile to start listing"}</Text></View><Ionicons name="arrow-forward" size={19} color="#fff" />
+    <View style={styles.addProductIcon}><Ionicons name="add" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={styles.addProductTitle}>Add product</Text><Text style={styles.addProductCopy}>{shop?.id ? "Create a fixed-price or auction listing" : "Save your shop profile to start listing"}</Text></View>
   </Pressable>;
 
   return <SafeAreaView style={styles.safe}>
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   activitySection: { borderRadius: 17, borderWidth: 1, borderColor: colors.line, padding: 13, marginBottom: 15, backgroundColor: "#fff" },
   activityHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   orderRow: { minHeight: 55, flexDirection: "row", alignItems: "center", gap: 9, borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 7 },
-  orderIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: "#eef5ff", alignItems: "center", justifyContent: "center" },
+  orderIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   orderStatus: { maxWidth: 85, color: colors.blue, fontSize: 10, fontWeight: "800", textTransform: "capitalize" },
   banner: { height: 145, borderRadius: 18, overflow: "hidden", backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   bannerPlaceholder: { alignItems: "center", justifyContent: "center", gap: 6 },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   listingTextLive: { color: colors.green },
   empty: { color: colors.muted, fontSize: 13, paddingVertical: 16 },
   inboxNote: { color: colors.muted, fontSize: 11, textAlign: "center", marginTop: 24 },
-  notice: { alignItems: "center", padding: 22, marginTop: 52, borderRadius: 18, backgroundColor: "#f4f8ff" },
+  notice: { alignItems: "center", padding: 22, marginTop: 52, borderRadius: 18, backgroundColor: colors.soft },
   error: { color: "#c93636", fontSize: 12, marginTop: 12 },
   small: { color: colors.muted, fontSize: 11 },
 });

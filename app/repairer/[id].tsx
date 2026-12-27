@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView, ScrollView, Text, View, StyleSheet, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
@@ -18,7 +18,7 @@ export default function RepairerDetails(){
     <View style={styles.avatar}><Ionicons name="construct-outline" size={34} color={colors.ink}/></View>
     <Text style={styles.name}>{repairer.name}</Text><Text style={styles.meta}>★ {repairer.rating} · {repairer.distance} · Verified</Text>
     <View style={styles.card}><Text style={styles.label}>About this repairer</Text><Text style={styles.body}>{repairer.about}</Text><Text style={styles.label}>Estimated from</Text><Text style={styles.price}>{repairer.price}</Text></View>
-    <Pressable style={styles.cta} onPress={()=>router.push("/repair/confirmation" as any)}><Text style={styles.ctaText}>Choose repairer</Text><Ionicons name="arrow-forward" size={18} color="#fff"/></Pressable>
+    <Pressable style={styles.cta} onPress={()=>router.push("/repair/confirmation" as any)}><Text style={styles.ctaText}>Choose repairer</Text></Pressable>
   </ScrollView></SafeAreaView>
 }
 

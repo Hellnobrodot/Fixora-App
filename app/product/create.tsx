@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "../../components/IconButton";
 import { colors } from "../../constants/theme";
 import { createVendorProduct, getPublicMediaUrl, listMyProducts, updateMyProduct, uploadMediaFromUri } from "../../data/fixoraRepository";
-import { getProductCatalogBrands, getProductCatalogModels, productCatalogCategories } from "../repair/models";
+import { getProductCatalogBrands, getProductCatalogModels, productCatalogCategories } from "../../constants/productCatalog";
 
 export default function CreateProduct() {
   const router = useRouter();

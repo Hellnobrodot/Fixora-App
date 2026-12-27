@@ -1,10 +1,4 @@
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  LockKeyhole,
-  UserRound,
-} from "lucide-react-native";
+
 import { cleanCode, validEmail } from "../data/authValidation";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";

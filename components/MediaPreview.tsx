@@ -1,6 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { AppState, Image, StyleProp, View, ViewStyle } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 
 export function isVideoMedia(uri: string, mediaType?: string | null) {
   const normalizedType = mediaType?.toLowerCase();

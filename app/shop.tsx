@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { ActivityIndicator, Animated, ScrollView, Text, View, StyleSheet, Image, Pressable, useWindowDimensions } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, Path } from "react-native-svg";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -152,7 +152,7 @@ export default function Shop() {
           return <Animated.View key={item.id} style={[s.banner, { width: bannerWidth }, motion]}>
             <HeroShape tone={item.tone} id={"hero-" + item.id} width={bannerWidth} />
             <View style={s.bannerCopy}><Text style={s.bannerKicker}>{item.kicker}</Text><Text style={s.bannerTitle}>{item.title}</Text><Text style={s.bannerSubtitle}>{item.copy}</Text></View>
-            <View style={s.bannerButtonWrap}><View style={s.bannerButton}><Text style={s.bannerButtonText}>Shop now</Text><Ionicons name="arrow-forward" size={16} color="#fff" /></View></View>
+            <View style={s.bannerButtonWrap}><View style={s.bannerButton}><Text style={s.bannerButtonText}>Shop now</Text></View></View>
           </Animated.View>;
         })}
       </Animated.ScrollView>

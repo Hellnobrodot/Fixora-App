@@ -1,86 +1,356 @@
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { colors, radius } from "../../constants/theme";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";
+import { getProductCatalogModels } from "../../constants/productCatalog";
+import {
+  brands,
+  type Category,
+  optionsFor,
+  repairDetails,
+  symptoms,
+} from "../../constants/repairChoices";
 
-const brandsByCategory: Record<string, string[]> = { Phone: ["Apple", "Samsung", "Google", "Tecno", "Other"], Laptop: ["HP", "Lenovo", "Dell", "ASUS", "Other"], MacBook: ["Apple"], Tablet: ["Apple", "Samsung", "Other"] };
-const issueChoices: Record<string, string[]> = {
-  Battery: ["Drains quickly", "Won't charge", "Swollen battery", "Random shutdowns"],
-  "Broken screen": ["Cracked glass", "Black display", "Touch not working", "Lines on screen"],
-  "Charging port": ["Loose connection", "Not charging", "Only charges at an angle", "Port damaged"],
-  Camera: ["Blurry photos", "Camera won't open", "Flash not working", "Cracked lens"],
-  Speaker: ["No sound", "Low volume", "Distorted audio", "Microphone issue"],
-  "Water damage": ["Phone got wet", "Liquid warning", "Won't turn on", "Corrosion"],
-  Software: ["Boot loop", "Frozen screen", "Forgot passcode", "Apps crashing"],
-  Motherboard: ["No power", "Short circuit", "Overheating", "Intermittent fault"],
-};
-
+function Choices({
+  items,
+  value,
+  select,
+}: {
+  items: string[];
+  value: string;
+  select: (v: string) => void;
+}) {
+  return (
+    <View style={s.choices}>
+      {items.map((item) => (
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: value === item }}
+          key={item}
+          onPress={() => select(item)}
+          style={({ pressed }) => [
+            s.chip,
+            value === item && s.on,
+            pressed && { opacity: 0.72 },
+          ]}
+        >
+          <Text style={[s.chipText, value === item && s.white]}>{item}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 export default function RepairOptions() {
   const router = useRouter();
-  const { issue, brand: queryBrand, model: queryModel, category } = useLocalSearchParams<{ issue?: string; brand?: string; model?: string; category?: string }>();
-  const issueName = String(issue || "General repair");
-  const brandOptions = brandsByCategory[String(category || "Phone")] || brandsByCategory.Phone;
-  const [brand, setBrand] = React.useState(String(queryBrand || "Apple"));
-  const [selectedChoice, setSelectedChoice] = React.useState("");
-  const [model, setModel] = React.useState(String(queryModel || ""));
-  const [notes, setNotes] = React.useState("");
-  const choices = issueChoices[issueName] || ["Needs diagnosis", "Not working", "Intermittent issue", "Physical damage"];
-  return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-    <View style={s.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={s.headerTitle}>Repair details</Text><View style={s.spacer} /></View>
-    <Text style={s.step}>2 OF 3</Text><Text style={s.title}>Tell us about it</Text><Text style={s.subtitle}>A few details help us find the right repairer and give you a clearer estimate.</Text>
-    <View style={s.issuePill}><View style={s.issueIcon}><Ionicons name="construct-outline" size={17} color={colors.blue} /></View><View style={s.issueCopy}><Text style={s.issueLabel}>SELECTED ISSUE</Text><Text style={s.issueName}>{issueName}</Text></View><Ionicons name="checkmark-circle" size={21} color={colors.blue} /></View>
-    <Text style={s.section}>Phone brand</Text><View style={s.chips}>{brandOptions.map(item => <Pressable key={item} onPress={() => setBrand(item)} style={[s.chip, brand === item && s.chipActive]}><Text style={[s.chipText, brand === item && s.chipTextActive]}>{item}</Text></Pressable>)}</View>
-    <Text style={s.section}>Model name</Text><TextInput value={model} onChangeText={setModel} placeholder="e.g. iPhone 14 Pro" placeholderTextColor={colors.muted} style={s.input} />
-    <Text style={s.section}>What best describes the problem?</Text><View style={s.choiceGrid}>{choices.map(choice => <Pressable key={choice} onPress={() => setSelectedChoice(choice)} style={[s.choice, selectedChoice === choice && s.choiceActive]}><View style={[s.radio, selectedChoice === choice && s.radioActive]}>{selectedChoice === choice && <View style={s.radioDot} />}</View><Text style={[s.choiceText, selectedChoice === choice && s.choiceTextActive]}>{choice}</Text></Pressable>)}</View>
-    <Text style={s.section}>Extra details <Text style={s.optional}>OPTIONAL</Text></Text><TextInput value={notes} onChangeText={setNotes} placeholder="Tell the repairer anything useful..." placeholderTextColor={colors.muted} style={[s.input, s.notes]} multiline textAlignVertical="top" />
-    <Pressable onPress={() => router.push({
-      pathname: "/repair/device",
-      params: {
-        issue: issueName,
-        category: String(category || "Phone"),
-        brand,
-        model: model || "Not specified",
-        issueDetails: [selectedChoice, notes.trim()].filter(Boolean).join(" — "),
-      },
-    } as never)} style={({ pressed }) => [s.cta, pressed && s.pressed]}><Text style={s.ctaText}>Continue to device</Text><Ionicons name="arrow-forward" size={18} color="#fff" /></Pressable>
-  </ScrollView></SafeAreaView>;
+  const q = useLocalSearchParams<{
+    category?: string;
+    brand?: string;
+    model?: string;
+    issue?: string;
+    search?: string;
+  }>();
+  const [category, setCategory] = useState<Category>(
+    (Object.prototype.hasOwnProperty.call(brands, q.category || "")
+      ? q.category
+      : "Phone") as Category,
+  );
+  const [brand, setBrand] = useState(
+    q.brand || (category === "MacBook" ? "Apple" : ""),
+  );
+  const [other, setOther] = useState("");
+  const [model, setModel] = useState(q.model || q.search || "");
+  const [issue, setIssue] = useState(
+    Object.prototype.hasOwnProperty.call(symptoms, q.issue || "")
+      ? q.issue!
+      : "",
+  );
+  const [choice, setChoice] = useState("");
+  const [notes, setNotes] = useState("");
+  const [expanded, expand] = useState(false);
+  const [showModels, show] = useState(!q.model);
+  const available =
+    category === "Phone" &&
+    !["Apple", "Samsung", "Tecno", "Google"].includes(brand)
+      ? []
+      : getProductCatalogModels(
+          category === "Phone"
+            ? "phones"
+            : category === "Tablet"
+              ? "tablets"
+              : "computers",
+          brand,
+        );
+  const matches = available.filter(
+    (m) =>
+      !m.name.startsWith("Other") &&
+      m.name.toLowerCase().includes(model.trim().toLowerCase()),
+  );
+  const params = repairDetails(
+    category,
+    brand === "Other" ? other : brand,
+    model,
+    issue,
+    choice,
+    notes,
+  );
+  const reset = () => {
+    setModel("");
+    show(true);
+    expand(false);
+    setOther("");
+  };
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={s.header}>
+          <IconButton name="chevron-back" onPress={() => router.back()} />
+          <Text style={s.title}>
+            {q.issue ? "Repair details" : "Choose your device"}
+          </Text>
+          <View style={{ width: 42 }} />
+        </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.body}
+        >
+          <Text style={s.label}>Device</Text>
+          <Choices
+            items={Object.keys(brands)}
+            value={category}
+            select={(v) => {
+              if (v === category) return;
+              setCategory(v as Category);
+              setBrand(v === "MacBook" ? "Apple" : "");
+              reset();
+              setChoice("");
+            }}
+          />
+          <Text style={s.label}>Brand</Text>
+          <Choices
+            items={brands[category]}
+            value={brand}
+            select={(v) => {
+              if (v !== brand) {
+                setBrand(v);
+                reset();
+              }
+            }}
+          />
+          {brand === "Other" && (
+            <TextInput
+              placeholder="Enter brand"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+              maxLength={50}
+              value={other}
+              onChangeText={setOther}
+            />
+          )}
+          {!!brand && (
+            <>
+              <Text style={s.label}>Model</Text>
+              <TextInput
+                placeholder="Search or enter the exact model"
+                placeholderTextColor={colors.muted}
+                autoCorrect={false}
+                style={s.input}
+                maxLength={80}
+                value={model}
+                onFocus={() => show(true)}
+                onChangeText={(v) => {
+                  setModel(v);
+                  show(true);
+                  expand(false);
+                }}
+              />
+              {showModels && !!matches.length && (
+                <>
+                  <Choices
+                    items={[
+                      ...new Set(
+                        matches
+                          .slice(0, expanded ? matches.length : 5)
+                          .map((m) => m.name),
+                      ),
+                    ]}
+                    value={model}
+                    select={(v) => {
+                      setModel(v);
+                      show(false);
+                    }}
+                  />
+                  {matches.length > 5 && (
+                    <Pressable onPress={() => expand(!expanded)}>
+                      <Text style={s.link}>
+                        {expanded ? "Show fewer" : "All models"}
+                      </Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <Text style={s.label}>Issue</Text>
+          {issue ? (
+            <Pressable
+              style={s.summary}
+              onPress={() => {
+                setIssue("");
+                setChoice("");
+                setNotes("");
+              }}
+            >
+              <Text style={s.title}>{issue}</Text>
+              <Text style={s.link}>Change</Text>
+            </Pressable>
+          ) : (
+            <Choices
+              items={Object.keys(symptoms)}
+              value={issue}
+              select={setIssue}
+            />
+          )}
+          {!!issue && (
+            <>
+              <Text style={s.label}>What best describes the problem?</Text>
+              <Choices
+                items={optionsFor(issue, category)}
+                value={choice}
+                select={setChoice}
+              />
+              {(choice === "Swollen battery" ||
+                issue === "Water damage" ||
+                choice === "Screen lifting") && (
+                <Text style={s.warning}>
+                  Power off the device if safe. Avoid charging it or pressing on
+                  the screen.
+                </Text>
+              )}
+              <Text style={s.label}>
+                Extra details{choice === "Other" ? "" : " (optional)"}
+              </Text>
+              <TextInput
+                maxLength={500}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder="Tell the repairer anything useful…"
+                placeholderTextColor={colors.muted}
+                multiline
+                style={[s.input, { minHeight: 76, textAlignVertical: "top" }]}
+              />
+            </>
+          )}
+        </ScrollView>
+        <View style={s.footer}>
+          {!params && (
+            <Text style={s.hint}>
+              {!brand || (brand === "Other" && !other.trim())
+                ? "Choose a brand"
+                : !model.trim()
+                  ? "Enter the device model"
+                  : !issue
+                    ? "Choose an issue"
+                    : !choice
+                      ? "Choose the symptom"
+                      : "Describe the problem"}
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!params}
+            onPress={() =>
+              params && router.push({ pathname: "/repair/repairers", params })
+            }
+            style={[s.cta, !params && { backgroundColor: colors.soft }]}
+          >
+            <Text style={[s.title, params ? s.white : { color: colors.muted }]}>
+              Find repairers
+            </Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
-
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.card },
-  content: { padding: 18, paddingBottom: 38 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { fontSize: 19, fontWeight: "800", color: colors.ink },
-  spacer: { width: 42 },
-  step: { fontSize: 11, color: colors.accent, fontWeight: "800", letterSpacing: 0.8, marginTop: 28 },
-  title: { fontSize: 29, lineHeight: 34, fontWeight: "800", color: colors.ink, letterSpacing: -0.8, marginTop: 6 },
-  subtitle: { fontSize: 14, color: colors.muted, lineHeight: 21, marginTop: 7 },
-  issuePill: { marginTop: 20, padding: 12, borderRadius: 18, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 10 },
-  issueIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
-  issueCopy: { flex: 1 },
-  issueLabel: { fontSize: 9, color: colors.muted, fontWeight: "800", letterSpacing: 0.9 },
-  issueName: { fontSize: 15, color: colors.ink, fontWeight: "800", marginTop: 3 },
-  section: { fontSize: 15, color: colors.ink, fontWeight: "800", marginTop: 22, marginBottom: 10 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 17, backgroundColor: colors.soft },
-  chipActive: { backgroundColor: colors.blue },
-  chipText: { fontSize: 12, color: colors.muted, fontWeight: "700" },
-  chipTextActive: { color: "#fff" },
-  input: { height: 50, borderRadius: 15, backgroundColor: colors.soft, paddingHorizontal: 14, color: colors.ink, fontSize: 13 },
-  choiceGrid: { gap: 9 },
-  choice: { minHeight: 48, borderRadius: 15, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 13, flexDirection: "row", alignItems: "center", gap: 10 },
-  choiceActive: { borderColor: colors.blue, backgroundColor: "rgba(45,107,218,.08)" },
-  radio: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  radioActive: { borderColor: colors.blue },
-  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.blue },
-  choiceText: { fontSize: 13, color: colors.ink, fontWeight: "700" },
-  choiceTextActive: { color: colors.blue },
-  optional: { fontSize: 9, color: colors.muted, letterSpacing: 0.7 },
-  notes: { height: 88, paddingTop: 13 },
-  cta: { height: 54, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, marginTop: 24 },
-  ctaText: { color: "#fff", fontSize: 15, fontWeight: "800" },
-  pressed: { opacity: 0.8 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    justifyContent: "space-between",
+    height: 54,
+  },
+  title: { fontFamily: "JakartaBold", fontSize: 16, color: colors.ink },
+  body: { paddingHorizontal: 18, paddingBottom: 28, gap: 12 },
+  label: {
+    fontFamily: "JakartaBold",
+    fontSize: 15,
+    color: colors.ink,
+    marginTop: 12,
+  },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    backgroundColor: colors.soft,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    justifyContent: "center",
+  },
+  chipText: { fontFamily: "JakartaSemi", fontSize: 13, color: colors.ink },
+  on: { backgroundColor: colors.blue },
+  white: { color: "white" },
+  link: { fontFamily: "JakartaBold", fontSize: 13, color: colors.blue },
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 15,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+  },
+  input: {
+    fontSize: 15,
+    color: colors.ink,
+    padding: 13,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  warning: { color: "#B42318", fontSize: 14, lineHeight: 20 },
+  hint: {
+    textAlign: "center",
+    color: colors.muted,
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  footer: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
+  cta: {
+    height: 52,
+    backgroundColor: colors.blue,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

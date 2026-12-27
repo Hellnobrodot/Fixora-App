@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "./FilledIcon";
 import { Pressable, StyleSheet } from "react-native";
 import { colors } from "../constants/theme";
 

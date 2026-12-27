@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { ActivityIndicator, Image, SafeAreaView, ScrollView, Text, View, StyleSheet, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../constants/theme";
@@ -35,7 +35,7 @@ export default function MatchedRepairers() {
       return <Pressable key={id} onPress={() => router.push({ pathname: "/profile/[id]", params: { id } } as never)} style={styles.card}>
         {image ? <Image source={{ uri: image }} style={styles.icon} /> : <View style={[styles.icon, styles.iconFallback]}><Ionicons name="construct-outline" size={22} color={colors.blue} /></View>}
         <View style={styles.copy}><Text style={styles.name}>{name}</Text><Text style={styles.meta}>{area}</Text><Text style={styles.price}>{rating > 0 ? `★ ${rating.toFixed(1)}` : "Approved repairer"}</Text></View>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+
       </Pressable>;
     })}
   </ScrollView></SafeAreaView>;

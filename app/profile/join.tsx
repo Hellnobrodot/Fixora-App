@@ -1,5 +1,5 @@
 import Motion, { FadeInDown } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import {
   Alert,
@@ -294,7 +294,7 @@ export default function Join() {
                 style={s.cta}
               >
                 <Text style={s.ctaText}>Set up your shop</Text>
-                <Ionicons name="arrow-forward" size={18} color="#fff" />
+
               </Pressable>
             )}
           <Pressable
@@ -386,7 +386,7 @@ export default function Join() {
           </View>
           <Pressable onPress={() => setStep(1)} style={s.cta}>
             <Text style={s.ctaText}>Continue as a {roleLabel}</Text>
-            <Ionicons name="arrow-forward" size={18} color="#fff" />
+
           </Pressable>
         </>
       ) : (
@@ -483,7 +483,7 @@ export default function Join() {
             <Text style={s.ctaText}>
               {submitting ? "Submitting…" : "Submit for review"}
             </Text>
-            <Ionicons name="arrow-forward" size={18} color="#fff" />
+
           </Pressable>
           <Pressable onPress={() => setStep(0)} style={s.backLink}>
             <Ionicons name="arrow-back" size={16} color={colors.muted} />
@@ -621,7 +621,7 @@ const s = StyleSheet.create({
   },
   roleCardActive: {
     borderColor: colors.blue,
-    backgroundColor: "rgba(45,127,249,.07)",
+    backgroundColor: colors.soft,
   },
   roleIcon: {
     width: 49,
@@ -650,7 +650,7 @@ const s = StyleSheet.create({
     gap: 8,
     padding: 13,
     borderRadius: 15,
-    backgroundColor: "#EDF5FF",
+    backgroundColor: colors.soft,
     marginTop: 17,
   },
   noteText: { flex: 1, color: colors.muted, fontSize: 11, lineHeight: 17 },
@@ -724,14 +724,14 @@ const s = StyleSheet.create({
     marginBottom: 9,
   },
   captureDone: {
-    borderColor: "rgba(45,127,249,.35)",
-    backgroundColor: "rgba(45,127,249,.06)",
+    borderColor: colors.blue,
+    backgroundColor: colors.soft,
   },
   captureIcon: {
     width: 39,
     height: 39,
     borderRadius: 13,
-    backgroundColor: "#EDF5FF",
+    backgroundColor: colors.soft,
     alignItems: "center",
     justifyContent: "center",
   },

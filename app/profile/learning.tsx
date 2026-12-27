@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -80,7 +80,7 @@ export default function Learning() {
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!loading && !error && !items.length && <View style={s.empty}>
       <DetailEmpty emoji="📚" title="No learning progress yet" copy="Tutorials you start and their saved progress will appear here." />
-      <Pressable onPress={() => router.push("/learn" as never)} style={s.explore}><Text style={s.exploreText}>Explore tutorials</Text><Ionicons name="arrow-forward" size={16} color="#fff" /></Pressable>
+      <Pressable onPress={() => router.push("/learn" as never)} style={s.explore}><Text style={s.exploreText}>Explore tutorials</Text></Pressable>
     </View>}
     {!!items.length && <DetailSection title="Continue learning" action={`${items.length} started`}>
       {items.map(item => <View key={item.id} style={s.course}>

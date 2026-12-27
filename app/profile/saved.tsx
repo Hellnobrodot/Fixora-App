@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -52,7 +52,7 @@ export default function Saved() {
             <Text style={s.title} numberOfLines={3}>{post.body || "Image post"}</Text>
             {!!post.username && <Text style={s.by}>@{post.username}</Text>}
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+
         </Pressable>;
       })}
     </DetailSection>}
