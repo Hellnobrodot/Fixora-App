@@ -31,22 +31,22 @@ const pages = [
     "Meet the people who repair, sell and share the tech you use every day.",
   ],
   [
-    require("../assets/city1.webp"),
+    require("../assets/fox-repair.webp"),
     "Find a repairer",
     "Choose your device, describe the problem and follow your repair.",
   ],
   [
-    require("../assets/city2.webp"),
+    require("../assets/devices/repair.jpg"),
     "Inside the workshop",
     "See how technicians bring laptops back to life, one part at a time.",
   ],
   [
-    require("../assets/city3.webp"),
-    "Shop for tech",
-    "Explore phones, accessories and parts from the Fixora community.",
+    require("../assets/rider.webp"),
+    "Secure delivery",
+    "Fixora handles your delivery from pickup to your door.",
   ],
 ] as const;
-// 16-frame loops rendered with rlottie from design/lottie. No native rebuild.
+// 24-frame loops rendered with rlottie from design/lottie. No native rebuild.
 function SceneLoop({
   source,
   side,
@@ -60,14 +60,14 @@ function SceneLoop({
   const reduced = useReducedMotion();
   useEffect(() => {
     if (!active || reduced) return;
-    const timer = setInterval(() => set((n) => (n + 1) % 16), 125);
+    const timer = setInterval(() => set((n) => (n + 1) % 24), 1000 / 24);
     return () => clearInterval(timer);
   }, [active, reduced]);
   return (
     <View
       style={{
         width: side,
-        height: side,
+        height: (side * 400) / 580,
         overflow: "hidden",
         alignSelf: "center",
       }}
@@ -79,9 +79,9 @@ function SceneLoop({
         style={{
           position: "absolute",
           width: 4 * side,
-          height: 4 * side,
+          height: (6 * side * 400) / 580,
           left: -(frame % 4) * side,
-          top: -Math.floor(frame / 4) * side,
+          top: (-Math.floor(frame / 4) * side * 400) / 580,
         }}
       />
     </View>
@@ -137,7 +137,7 @@ function Scene({
       transform: [{ translateX: reduced ? 0 : -w * d }],
     };
   });
-  const side = Math.floor(Math.min(w, hero - top));
+  const side = Math.floor(Math.min(w, ((hero - top) * 580) / 400));
   const frame = useAnimatedStyle(() => ({
     borderWidth: Math.min(10, p.value * 42),
     borderRadius: Math.min(44, p.value * 170),
@@ -171,18 +171,7 @@ function Scene({
               {"Welcome to\nFixora"}
             </Text>
             <Text style={[s.copy, { textAlign: "center" }]}>{copy}</Text>
-            <Text
-              style={{
-                textAlign: "center",
-                fontFamily: "JakartaBold",
-                color: colors.ink,
-                fontSize: 12,
-                marginTop: 5,
-                marginBottom: 9,
-              }}
-            >
-              Swipe to learn more →
-            </Text>
+            <View style={{ height: 30 }} />
           </A.View>
           <View
             style={{
@@ -210,11 +199,21 @@ function Scene({
                 height: hero,
                 top: 0,
                 paddingTop: top,
+                justifyContent: "center",
               },
               style,
             ]}
           >
-            <SceneLoop source={art} side={side} active={active} />
+            {i === 3 ? (
+              <SceneLoop source={art} side={side} active={active} />
+            ) : (
+              <Image
+                source={art}
+                resizeMode={i === 1 ? "contain" : "cover"}
+                fadeDuration={0}
+                style={{ width: "100%", height: "100%" }}
+              />
+            )}
           </A.View>
           <A.View
             pointerEvents="none"
@@ -298,7 +297,7 @@ export default function Welcome() {
     backgroundColor: interpolateColor(
       p.value,
       [0, 0.38, 1, 2, 3],
-      [colors.blue, "#102E71", colors.blue, "#8DCBFF", colors.blue],
+      [colors.blue, "#B7D5FC", colors.blue, colors.blue, colors.blue],
     ),
   }));
   const foot = useAnimatedStyle(() => ({

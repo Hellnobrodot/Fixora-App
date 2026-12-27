@@ -29,3 +29,6 @@ test('pasted email codes preserve leading zeroes and drop separators',async()=>{
  assert.equal(validEmail('wrong@'),false);
  assert.equal(validEmail('  USER+TEST@example.org '),true);
 });
+test('mail service errors are distinct from invalid credentials',()=>{
+ assert.match(authMessage({status:500,message:'Error sending password changed notification email'},'invalid'),/send the email/);
+});
