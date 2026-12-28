@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import { Scene } from "../components/Scene";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { Pressable, ScrollView } from "../components/TouchFeedback";
@@ -25,8 +26,8 @@ import {
 export default function Notifications() {
   const router = useRouter();
   const { session } = useAuth();
-  const [items, setItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items,setItems,cached,owner]=useCachedRows<any>("Items");
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => {
     let mounted = true;
@@ -35,7 +36,7 @@ export default function Notifications() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    setLoading(!cached);
     const channel = supabase
       .channel("inbox-" + session.user.id)
       .on(

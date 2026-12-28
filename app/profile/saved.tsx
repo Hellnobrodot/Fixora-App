@@ -1,3 +1,4 @@
+import {useCachedRows} from "../../data/screenCache";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { Pressable } from "../../components/TouchFeedback";
@@ -21,8 +22,8 @@ type SavedPost = {
 export default function Saved() {
   const router = useRouter();
   const { session } = useAuth();
-  const [posts, setPosts] = useState<SavedPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [posts,setPosts,cached,owner]=useCachedRows<SavedPost>("Posts");
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
 
   useEffect(() => {
