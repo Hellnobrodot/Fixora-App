@@ -3,9 +3,10 @@ const config = require("../app.json");
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!key?.startsWith("sb_publishable_"))
   throw Error("Missing mobile publishable key");
-config.expo.android.package = "com.fixora.standalone";
+config.expo.android.package = "com.fixora.effects.preview";
+config.expo.name = "Fixora Effects";
 config.expo.android.versionCode = 5;
-config.expo.scheme = "fixora-standalone";
+config.expo.scheme = "fixora-effects";
 config.expo.runtimeVersion = "fixora-android-5";
 config.expo.updates = {
   enabled: true,
