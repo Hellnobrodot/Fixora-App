@@ -1,3 +1,4 @@
+import {identitySource} from "../../components/identity"
 import {Places} from "../../components/Places"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useRouter } from "expo-router";
@@ -224,7 +225,7 @@ export default function EditProfile() {
                     }}
                   >
                     <Image
-                      source={{ uri }}
+                      source={identitySource(uri)}
                       style={{
                         width: "100%",
                         aspectRatio: kind === "cover" ? 2.5 : 1,
@@ -272,7 +273,7 @@ export default function EditProfile() {
           <View style={s.cover}>
             {draft.coverImageUrl ? (
               <Image
-                source={{ uri: draft.coverImageUrl }}
+                source={identitySource(draft.coverImageUrl)}
                 style={s.coverImage}
               />
             ) : null}
@@ -291,7 +292,7 @@ export default function EditProfile() {
             >
               {draft.avatarUrl ? (
                 <Image
-                  source={{ uri: draft.avatarUrl }}
+                  source={identitySource(draft.avatarUrl)}
                   style={s.avatarImage}
                 />
               ) : (

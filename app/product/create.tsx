@@ -17,6 +17,7 @@ export default function CreateProduct() {
   const [category, setCategory] = useState<string>(productCatalogCategories[0].value);
   const [brand, setBrand] = useState("Apple");
   const [model, setModel] = useState("");
+  const [original,setOriginal]=useState<{end:string;days:number;price:number;bids:number}|null>(null);
   const [stock,setStock]=useState("1");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
@@ -42,6 +43,7 @@ export default function CreateProduct() {
       setModel(matchingBrand ? String(product.name).slice(matchingBrand.length).trim() : String(product.name || ""));
       setStock(String(product.stock_quantity??0));setAuctionDays(product.auction_duration_days||3);setPrice(String(product.price ?? ""));
       setDescription(String(product.description || ""));
+      if(product.auction_enabled)setOriginal({end:product.auction_ends_at,days:product.auction_duration_days,price:Number(product.price),bids:product.bid_count||0});
       setIsAuction(Boolean(product.auction_enabled || product.listing_type === "auction"));
       const photos = Array.isArray(product.image_urls) ? product.image_urls : product.image_url ? [product.image_url] : [];
       setAssets(photos.slice(0, 4).map((uri: string) => ({ uri } as ImagePicker.ImagePickerAsset)));
@@ -63,6 +65,7 @@ export default function CreateProduct() {
   };
 
   const publish = async () => {
+    if(original?.bids&&(!isAuction||auctionDays!==original.days||Number(price)!==original.price)){setError("The auction terms cannot change after the first bid.");return;}
     if (!category || !brand || !model || !description.trim() || !Number.isFinite(Number(price)) || Number(price) <= 0) { setError("Choose a category, brand, and model, then add a valid price and description."); return; }
     if(!/^\d{1,7}$/.test(stock)){setError("Enter a whole number of units.");return;}
     if (assets.length < 4) { setError("Choose at least four product photos."); return; }
@@ -79,7 +82,7 @@ export default function CreateProduct() {
         stock_quantity:isAuction?1:Number(stock),auction_enabled: isAuction,
         ...(isAuction ? {
           auction_duration_days: auctionDays,
-          auction_ends_at: new Date(Date.now() + auctionDays * 24 * 60 * 60 * 1000).toISOString(),
+          auction_ends_at: original?.end&&original.days===auctionDays?original.end:new Date(Date.now() + auctionDays * 24 * 60 * 60 * 1000).toISOString(),
         } : {}),
       };
       const product = editId ? await updateMyProduct(editId, input) : await createVendorProduct(input);

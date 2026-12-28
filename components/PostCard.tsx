@@ -1,3 +1,4 @@
+import {identitySource} from "./identity"
 import { busy, persist } from "./writes";
 import { Insights } from "./Insights";
 import { PostOptions } from "./PostOptions";
@@ -712,7 +713,7 @@ export function PostCard({
     >
       {comment?.author?.avatar_url ? (
         <Image
-          source={{ uri: comment.author.avatar_url }}
+          source={identitySource(comment.author.avatar_url)}
           style={styles.commentAvatar}
         />
       ) : (
@@ -819,7 +820,7 @@ export function PostCard({
               style={[styles.head, { flex: 1 }]}
             >
               {authorImage ? (
-                <Image source={{ uri: authorImage }} style={styles.avatar} />
+                <Image source={identitySource(authorImage)} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarFallback]}>
                   <Ionicons name="person" size={18} color={colors.muted} />
@@ -982,7 +983,7 @@ export function PostCard({
                 {latest.author?.avatar_url ? (
                   <Image
                     style={{ height: 34, width: 34, borderRadius: 17 }}
-                    source={{ uri: latest.author.avatar_url }}
+                    source={identitySource(latest.author.avatar_url)}
                   />
                 ) : (
                   <Ionicons
@@ -1024,7 +1025,7 @@ export function PostCard({
               <View style={styles.mediaViewerIdentity}>
                 {authorImage ? (
                   <Image
-                    source={{ uri: authorImage }}
+                    source={identitySource(authorImage)}
                     style={styles.mediaViewerAvatar}
                   />
                 ) : (

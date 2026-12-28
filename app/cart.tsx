@@ -1,8 +1,8 @@
 import { Scene } from "../components/Scene";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -25,6 +25,9 @@ type CartEntry = {
   id: string;
   quantity: number;
   product?: {
+    id: string;
+    is_active: boolean;
+    auction_enabled?: boolean;
     name?: string;
     price?: number | string;
     currency?: string;
@@ -43,31 +46,42 @@ export default function Cart() {
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const hasItem = cart.length > 0;
+  const currency = cart[0]?.product?.currency || "GHS";
+  const units = cart.reduce((n, i) => n + i.quantity, 0);
+  const unavailable = (item: CartEntry) =>
+    !item.product?.is_active ||
+    item.product.auction_enabled ||
+    (item.product.stock_quantity != null &&
+      item.product.stock_quantity < item.quantity);
+  const blocked =
+    cart.some(unavailable) ||
+    cart.some((i) => (i.product?.currency || "GHS") !== currency);
 
   const itemEntrance = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    listMyCart()
-      .then((rows) => {
-        if (active) setCart(rows as CartEntry[]);
-      })
-      .catch((reason) => {
-        if (active)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Could not load your basket.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [refresh]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setError("");
+      listMyCart()
+        .then((rows) => {
+          if (active) setCart(rows as CartEntry[]);
+        })
+        .catch((reason) => {
+          if (active)
+            setError(
+              reason instanceof Error
+                ? reason.message
+                : "Could not load your basket.",
+            );
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [refresh]),
+  );
   useEffect(() => {
     if (hasItem)
       Animated.spring(itemEntrance, {
@@ -111,14 +125,14 @@ export default function Cart() {
       setBusyId("");
     }
   };
-  const formatPrice = (price: number, currency = "GHS") => {
+  const formatPrice = (price: number, unit = currency) => {
     try {
       return new Intl.NumberFormat("en-GH", {
         style: "currency",
-        currency,
+        currency: unit,
       }).format(price);
     } catch {
-      return `${currency} ${price.toLocaleString()}`;
+      return `${unit} ${price.toLocaleString()}`;
     }
   };
   return (
@@ -126,7 +140,7 @@ export default function Cart() {
       <View style={s.content}>
         <View style={s.header}>
           <IconButton name="chevron-back" onPress={() => router.back()} />
-          <Text style={s.title}>Your basket</Text>
+          <Text style={s.title}>Your cart</Text>
           <View style={{ width: 42 }} />
         </View>
         {error ? <Text style={s.errorText}>{error}</Text> : null}
@@ -157,7 +171,7 @@ export default function Cart() {
             <Text
               style={{ fontSize: 17, fontWeight: "700", marginVertical: 16 }}
             >
-              Shopping bag · {cart.reduce((n, i) => n + i.quantity, 0)} items
+              {units} {units === 1 ? "item" : "items"} in your cart
             </Text>
             {cart.map((item) => {
               const product = item.product;
@@ -167,17 +181,25 @@ export default function Cart() {
                 product?.image_urls?.[0];
               return (
                 <View key={item.id} style={s.item}>
-                  {image ? (
-                    <Image source={{ uri: image }} style={s.itemImage} />
-                  ) : (
-                    <View style={[s.itemImage, s.basketBack]}>
-                      <Ionicons
-                        name="cube-outline"
-                        size={28}
-                        color={colors.blue}
-                      />
-                    </View>
-                  )}
+                  <Pressable
+                    accessibilityLabel="View product"
+                    disabled={!product?.id}
+                    onPress={() =>
+                      router.push(("/product/" + product?.id) as never)
+                    }
+                  >
+                    {image ? (
+                      <Image source={{ uri: image }} style={s.itemImage} />
+                    ) : (
+                      <View style={[s.itemImage, s.basketBack]}>
+                        <Ionicons
+                          name="cube-outline"
+                          size={28}
+                          color={colors.blue}
+                        />
+                      </View>
+                    )}
+                  </Pressable>
                   <View style={s.itemCopy}>
                     <Text style={s.itemName}>
                       {product?.name || "Unavailable product"}
@@ -188,14 +210,25 @@ export default function Cart() {
                         product?.currency || "GHS",
                       )}
                     </Text>
-                    <Text style={s.itemMeta}>
-                      {product?.stock_quantity === 0
-                        ? "Out of stock"
-                        : "Verified seller"}
+                    <Text
+                      style={[
+                        s.itemMeta,
+                        unavailable(item) && { color: "#b01833" },
+                      ]}
+                    >
+                      {unavailable(item)
+                        ? "Unavailable in this quantity"
+                        : item.quantity > 1
+                          ? "Line total · " +
+                            formatPrice(
+                              Number(product?.price || 0) * item.quantity,
+                            )
+                          : "In stock"}
                     </Text>
                     <View style={s.quantity}>
                       <Pressable
-                        disabled={busyId === item.id}
+                        accessibilityLabel="Decrease quantity"
+                        disabled={!!busyId}
                         onPress={() => changeQuantity(item, -1)}
                         style={s.quantityButton}
                       >
@@ -203,7 +236,12 @@ export default function Cart() {
                       </Pressable>
                       <Text style={s.quantityText}>{item.quantity}</Text>
                       <Pressable
-                        disabled={busyId === item.id}
+                        accessibilityLabel="Increase quantity"
+                        disabled={
+                          !!busyId ||
+                          unavailable(item) ||
+                          item.quantity === product?.stock_quantity
+                        }
                         onPress={() => changeQuantity(item, 1)}
                         style={s.quantityButton}
                       >
@@ -213,6 +251,8 @@ export default function Cart() {
                   </View>
                   <Pressable
                     accessibilityLabel="Remove item"
+                    hitSlop={10}
+                    disabled={!!busyId}
                     onPress={() => changeQuantity(item, -item.quantity)}
                   >
                     <Ionicons
@@ -229,14 +269,21 @@ export default function Cart() {
                 <Text style={s.summaryLabel}>Subtotal</Text>
                 <Text style={s.summaryValue}>{formatPrice(total)}</Text>
               </View>
-              <Text style={s.summaryHint}>Review delivery at checkout</Text>
+              <Text style={s.summaryHint}>
+                {blocked
+                  ? "Check quantities and currency"
+                  : "Delivery details at checkout"}
+              </Text>
             </View>
             <Pressable
-              disabled={Boolean(busyId)}
+              disabled={Boolean(busyId) || blocked}
               onPress={() => router.push("/checkout" as never)}
-              style={({ pressed }) => [s.cta, pressed && s.pressed]}
+              style={({ pressed }) => [
+                s.cta,
+                (blocked || pressed) && s.pressed,
+              ]}
             >
-              <Text style={s.ctaText}>Checkout · {formatPrice(total)}</Text>
+              <Text style={s.ctaText}>Continue to checkout</Text>
             </Pressable>
             <Pressable
               onPress={() => router.push("/shop" as never)}
@@ -304,11 +351,11 @@ const s = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.soft,
   },
-  itemCopy: { flex: 1, paddingTop: 3 },
+  itemCopy: { minWidth: 0, flex: 1, paddingTop: 3 },
   itemName: {
     color: colors.ink,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 16,
+    lineHeight: 21,
     fontWeight: "800",
   },
   itemPrice: {
@@ -317,7 +364,7 @@ const s = StyleSheet.create({
     fontWeight: "800",
     marginTop: 7,
   },
-  itemMeta: { color: colors.green, fontSize: 10, lineHeight: 15, marginTop: 8 },
+  itemMeta: { color: colors.green, fontSize: 13, lineHeight: 18, marginTop: 8 },
   quantity: {
     flexDirection: "row",
     alignItems: "center",
@@ -325,8 +372,8 @@ const s = StyleSheet.create({
     marginTop: 12,
   },
   quantityButton: {
-    width: 28,
-    height: 28,
+    width: 36,
+    height: 36,
     borderRadius: 10,
     backgroundColor: colors.soft,
     alignItems: "center",
@@ -341,17 +388,17 @@ const s = StyleSheet.create({
   },
   summary: {
     marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
+    backgroundColor: colors.soft,
+    borderRadius: 22,
+    padding: 18,
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
   summaryLabel: {
     color: colors.muted,
-    fontSize: 10,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     letterSpacing: 1,
   },
   summaryValue: {
@@ -360,7 +407,14 @@ const s = StyleSheet.create({
     fontWeight: "800",
     marginTop: 4,
   },
-  summaryHint: { color: colors.muted, fontSize: 11, paddingBottom: 3 },
+  summaryHint: {
+    color: colors.muted,
+    fontSize: 14,
+    flexShrink: 1,
+    textAlign: "right",
+    paddingLeft: 14,
+    paddingBottom: 3,
+  },
   cta: {
     height: 54,
     borderRadius: 18,
@@ -371,7 +425,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginTop: 23,
   },
-  ctaText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  ctaText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   keep: { alignItems: "center", marginTop: 15 },
   keepText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   empty: {

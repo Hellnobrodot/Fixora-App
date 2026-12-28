@@ -159,9 +159,10 @@ function Frame({
       reveal();
       return;
     }
+    if(paused)return;
     const timeout = setTimeout(() => move(1), 15000);
     return () => clearTimeout(timeout);
-  }, [active, loaded]);
+  }, [active, loaded, paused]);
   const advance = useRef(move);
   advance.current = move;
   const finish = useCallback(() => {

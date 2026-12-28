@@ -151,7 +151,7 @@ export default function ProductDetails() {
         <View style={styles.sellerRow}>
           {product.seller_profile?.avatar_url ? <Image source={{ uri: product.seller_profile.avatar_url }} style={styles.sellerAvatar} /> : <View style={[styles.sellerAvatar, styles.sellerAvatarFallback]}><Text style={styles.sellerInitial}>{String(seller).charAt(0)}</Text></View>}
           <View style={styles.sellerCopy}><Text style={styles.sellerLabel}>SELLER</Text><Text style={styles.sellerName}>{String(seller)}</Text></View>
-          {product.seller_profile?.id ? <View style={{ flexDirection: "row", gap: 7 }}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>View profile</Text></Pressable><Pressable onPress={() => router.push({ pathname: "/chat", params: { messageTo: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>Message</Text></Pressable></View> : null}
+          {product.seller_profile?.id && session?.user.id!==product.seller_profile.id ? <View style={{ flexDirection: "row",width:"100%", gap: 8,marginTop:14 }}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>View profile</Text></Pressable><Pressable onPress={() => !session?router.push("/sign-in" as never):router.push({ pathname: "/chat", params: { messageTo: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>Message</Text></Pressable></View> : null}
         </View>
         <Text style={styles.heading}>About this item</Text>
         <Text style={styles.body}>{description}</Text>
@@ -195,15 +195,15 @@ const styles = StyleSheet.create({
   countdownLabel: { color: colors.muted, fontSize: 9 },
   countdownValue: { color: colors.ink, fontSize: 12, fontWeight: "900", marginTop: 2 },
   startingBid: { color: colors.muted, fontSize: 9, textAlign: "right", maxWidth: 100 },
-  sellerRow: { flexDirection: "row", alignItems: "center", marginTop: 22, paddingVertical: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  sellerRow: {flexWrap:"wrap", flexDirection: "row", alignItems: "center", marginTop: 22, paddingVertical: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   sellerAvatar: { width: 40, height: 40, borderRadius: 20 },
   sellerAvatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   sellerInitial: { fontSize: 16, fontWeight: "800", color: colors.blue },
   sellerCopy: { flex: 1, marginLeft: 10 },
-  sellerLabel: { fontSize: 9, fontWeight: "800", color: colors.muted, letterSpacing: 1 },
+  sellerLabel: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 1 },
   sellerName: { fontSize: 14, fontWeight: "800", color: colors.ink, marginTop: 3 },
-  followButton: { borderWidth: 1, borderColor: colors.blue, borderRadius: 15, paddingHorizontal: 14, paddingVertical: 7 },
-  followText: { color: colors.blue, fontSize: 11, fontWeight: "800" },
+  followButton: {flex:1,alignItems:"center",justifyContent:"center",minHeight:44, borderWidth: 1, borderColor: colors.blue, borderRadius: 15, paddingHorizontal: 14, paddingVertical: 7 },
+  followText: { color: colors.blue, fontSize: 15, fontWeight: "800" },
   heading: { fontSize: 18, fontWeight: "800", color: colors.ink, marginTop: 24 },
   body: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 8 },
   specGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 11 },
