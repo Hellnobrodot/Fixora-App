@@ -1,17 +1,34 @@
-import {AcceptBid} from "../../components/PurchaseSupport"
-import {usePreference} from "../../data/paymentPreference"
-import {KeyboardDock} from "../../components/Composer"
-import {useAuth} from "../../data/AuthContext";
+import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import { Composer } from "../../components/Composer";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { AcceptBid } from "../../components/PurchaseSupport";
+import { usePreference } from "../../data/paymentPreference";
+import { KeyboardDock } from "../../components/Composer";
+import { useAuth } from "../../data/AuthContext";
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import { ActivityIndicator, Text, View, StyleSheet, Image, TextInput, useWindowDimensions } from "react-native";
+import {
+  ActivityIndicator,
+  Text,
+  View,
+  StyleSheet,
+  Image,
+  TextInput,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";
 import { CarouselIndicator } from "../../components/CarouselIndicator";
-import { productCache,addCartItem, getProduct, listProductBids, placeProductBid, subscribeProductBids } from "../../data/fixoraRepository";
+import {
+  productCache,
+  addCartItem,
+  getProduct,
+  placeProductBid,
+  subscribeProductBids,
+} from "../../data/fixoraRepository";
 
 type Product = {
   id: string;
@@ -23,11 +40,19 @@ type Product = {
   image_urls?: string[];
   seller_name?: string;
   seller?: string;
-  seller_profile?: { id: string; full_name?: string; username?: string; avatar_url?: string; is_verified?: boolean };
+  seller_profile?: {
+    id: string;
+    full_name?: string;
+    username?: string;
+    avatar_url?: string;
+    is_verified?: boolean;
+  };
   shop_profile?: { shop_name?: string; logo_url?: string };
   category?: string;
   description?: string;
-  current_bid?:number;bid_count?:number;auction_enabled?: boolean;
+  current_bid?: number;
+  bid_count?: number;
+  auction_enabled?: boolean;
   listing_type?: string;
   auction_ends_at?: string;
   auction_end_at?: string;
@@ -40,12 +65,15 @@ type Product = {
 export default function ProductDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const [product, setProduct] = useState<Product | null>(()=>productCache.find(p=>p.id===id)||null);
+  const [product, setProduct] = useState<Product | null>(
+    () => productCache.find((p) => p.id === id) || null,
+  );
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState(false);
-  const {session}=useAuth();const {value:preference}=usePreference();
-  const [bids, setBids] = useState<any[]>([]);
+  const { session } = useAuth();
+  const { value: preference } = usePreference();
+  const [bidSheet, showBid] = useState(false);
   const [bidInput, setBidInput] = useState("");
   const [placingBid, setPlacingBid] = useState(false);
   const [countdownNow, setCountdownNow] = useState(Date.now());
@@ -55,49 +83,118 @@ export default function ProductDetails() {
 
   useEffect(() => {
     let active = true;
-    if (!id) { setLoading(false); return () => { active = false; }; }
+    if (!id) {
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
     setLoading(true);
-    setProduct(productCache.find(p=>p.id===id)||null);
+    setProduct(productCache.find((p) => p.id === id) || null);
     setActionError("");
     setActiveImageIndex(0);
     getProduct(String(id))
-      .then(row => { if (active) setProduct(row as Product | null); })
-      .catch(reason => { if (active) setActionError(reason instanceof Error ? reason.message : "Could not load this product."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .then((row) => {
+        if (active) setProduct(row as Product | null);
+      })
+      .catch((reason) => {
+        if (active)
+          setActionError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not load this product.",
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  const isAuction = Boolean(product?.auction_enabled || product?.listing_type === "auction");
-  const auctionEndsAt = product?.auction_ends_at || product?.auction_end_at || product?.ends_at || "";
+  const isAuction = Boolean(
+    product?.auction_enabled || product?.listing_type === "auction",
+  );
+  const auctionEndsAt =
+    product?.auction_ends_at ||
+    product?.auction_end_at ||
+    product?.ends_at ||
+    "";
   useEffect(() => {
-    if (!isAuction || !id) { setBids([]); return; }
+    if (!isAuction || !id) {
+      return;
+    }
     let active = true;
-    const refresh = () => getProduct(String(id)).then(row=>{if(active&&row)setProduct(row)})
-      .catch(reason => { if (active) setActionError(reason instanceof Error ? reason.message : "Could not load auction bids."); });
-    void refresh();
-    const unsubscribe = subscribeProductBids(String(id), () => { void refresh(); });
+    const refresh = () =>
+      getProduct(String(id))
+        .then((row) => {
+          if (active) setProduct(row);
+        })
+        .catch((reason) => {
+          if (active)
+            setActionError(
+              reason instanceof Error
+                ? reason.message
+                : "Could not load auction bids.",
+            );
+        });
+    const unsubscribe = subscribeProductBids(String(id), () => {
+      void refresh();
+    });
     const timer = setInterval(() => setCountdownNow(Date.now()), 1000);
-    const poll=setInterval(refresh,15000);return () => {clearInterval(poll); active = false; unsubscribe(); clearInterval(timer); };
+    const poll = setInterval(refresh, 15000);
+    return () => {
+      clearInterval(poll);
+      active = false;
+      unsubscribe();
+      clearInterval(timer);
+    };
   }, [id, isAuction]);
 
-  const imageUrls = [...new Set([...(product?.image_urls || []), product?.image_url || product?.image || ""].filter(Boolean))];
+  const imageUrls = [
+    ...new Set(
+      [
+        ...(product?.image_urls || []),
+        product?.image_url || product?.image || "",
+      ].filter(Boolean),
+    ),
+  ];
   const image = imageUrls[0] || "";
   const category = String(product?.category || "Marketplace");
-  const seller = product?.shop_profile?.shop_name || product?.seller_name || product?.seller_profile?.full_name || product?.seller_profile?.username || product?.seller || "Seller details unavailable";
-  const description = product?.description || "The seller has not added a description.";
+  const seller =
+    product?.shop_profile?.shop_name ||
+    product?.seller_name ||
+    product?.seller_profile?.full_name ||
+    product?.seller_profile?.username ||
+    product?.seller ||
+    "Seller details unavailable";
+  const description =
+    product?.description || "The seller has not added a description.";
   const specs: Array<[string, string]> = Array.isArray(product?.specs)
     ? product.specs
-    : Object.entries(product?.specifications || {}).map(([key, value]) => [key, String(value)]);
+    : Object.entries(product?.specifications || {}).map(([key, value]) => [
+        key,
+        String(value),
+      ]);
   const formatPrice = (amount: number) => {
     if (!Number.isFinite(amount)) return "Price on request";
     const currency = String(product?.currency || "GHS");
-    try { return new Intl.NumberFormat("en-GH", { style: "currency", currency }).format(amount); }
-    catch { return `${currency} ${amount.toLocaleString()}`; }
+    try {
+      return new Intl.NumberFormat("en-GH", {
+        style: "currency",
+        currency,
+      }).format(amount);
+    } catch {
+      return `${currency} ${amount.toLocaleString()}`;
+    }
   };
   const startingPrice = Number(product?.price) || 0;
-  const currentBid = bids.reduce((highest, bid) => Math.max(highest, Number(bid.amount) || 0), Math.max(startingPrice,Number(product?.current_bid)||0));
-  const formattedPrice = formatPrice(startingPrice);
-  const auctionEndTime = auctionEndsAt ? new Date(auctionEndsAt).getTime() : Number.NaN;
+  const currentBid = Math.max(startingPrice, Number(product?.current_bid) || 0);
+  const formattedPrice = formatPrice(isAuction ? currentBid : startingPrice);
+  const auctionEndTime = auctionEndsAt
+    ? new Date(auctionEndsAt).getTime()
+    : Number.NaN;
   const hasAuctionEnd = Number.isFinite(auctionEndTime);
   const remainingMs = hasAuctionEnd ? auctionEndTime - countdownNow : 0;
   const auctionEnded = hasAuctionEnd && remainingMs <= 0;
@@ -110,15 +207,30 @@ export default function ProductDetails() {
     const rest = seconds % 60;
     return `${days ? `${days}d ` : ""}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
   };
-  const addToBasket = async (buy=false) => {if(adding)return;if(!session)return router.push("/sign-in" as never);
-    if (!product?.id) { setActionError("This product is not available to order yet."); return; }
-    setAdding(true); setActionError("");
-    try { await addCartItem(product.id); router.push((buy?"/checkout":"/cart") as never); }
-    catch (reason) { setActionError((reason as any)?.message || "Could not add this item."); }
-    finally { setAdding(false); }
+  const addToBasket = async (buy = false) => {
+    if (adding) return;
+    if (!session) return router.push("/sign-in" as never);
+    if (!product?.id) {
+      setActionError("This product is not available to order yet.");
+      return;
+    }
+    setAdding(true);
+    setActionError("");
+    try {
+      await addCartItem(product.id);
+      router.push((buy ? "/checkout" : "/cart") as never);
+    } catch (reason) {
+      setActionError((reason as any)?.message || "Could not add this item.");
+    } finally {
+      setAdding(false);
+    }
   };
-  const placeBid = async () => { if(!session)return router.push("/sign-in" as never);
-    if(!preference)return router.push("/profile/payments");
+  const placeBid = async () => {
+    if (!session) return router.push("/sign-in" as never);
+    if (!preference) {
+      showBid(false);
+      return router.push("/profile/payments");
+    }
     const amount = Number(bidInput);
     if (!Number.isFinite(amount) || amount <= currentBid) {
       setActionError(`Enter a bid higher than ${formatPrice(currentBid)}.`);
@@ -128,48 +240,387 @@ export default function ProductDetails() {
     setActionError("");
     try {
       await placeProductBid(String(id), amount);
+      showBid(false);
       setBidInput("");
-      setProduct(await getProduct(String(id)));
+      setProduct((prev) =>
+        prev
+          ? { ...prev, current_bid: Math.max(amount, prev.current_bid || 0) }
+          : prev,
+      );
+      void getProduct(String(id))
+        .then(setProduct)
+        .catch(() => {});
     } catch (reason) {
       setActionError((reason as any)?.message || "Could not place your bid.");
-    } finally { setPlacingBid(false); }
+    } finally {
+      setPlacingBid(false);
+    }
   };
 
-  if (loading&&!product) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} /></SafeAreaView>;
-  if (!product) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><View style={styles.content}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.heading}>Product unavailable</Text><Text style={styles.body}>{actionError || "This listing may have been removed."}</Text></View></SafeAreaView>;
-
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><KeyboardDock style={{flex:1}}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <View style={styles.imageWrap}>
-        {imageUrls.length ? <ScrollView horizontal pagingEnabled scrollEnabled={imageUrls.length > 1} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setActiveImageIndex(width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0)}>{imageUrls.map((uri, index) => <Image key={`${uri}-${index}`} source={{ uri }} style={[styles.image, { width }]} resizeMode="cover" />)}</ScrollView> : <View style={[styles.image, styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44} color={colors.muted} /></View>}
-        <CarouselIndicator count={imageUrls.length} index={activeImageIndex} style={styles.imageCarouselDots} />
-        <View style={styles.imageHeader}><IconButton name="chevron-back" onPress={() => router.back()} /><Pressable accessibilityLabel="View cart" onPress={()=>router.push("/cart" as never)} style={styles.iconButton}><Ionicons name="bag" size={20} color={colors.ink}/></Pressable></View>
-      </View>
-      <View style={styles.content}>
-        <Text style={styles.category}>{category.toUpperCase()}</Text>
-        <View style={styles.titleRow}><View style={styles.titleCopy}><Text style={styles.name}>{product.name}</Text><Text style={styles.price}>{formattedPrice}</Text></View></View>
-        <View style={styles.verified}><Ionicons name={isAuction ? "hammer-outline" : "storefront-outline"} size={16} color={colors.blue} /><Text style={styles.verifiedText}>{isAuction ? "Live auction" : product.stock_quantity === 0 ? "Out of stock" : "Listed by a Fixora vendor"}</Text></View>
-        {isAuction && <View style={styles.auctionCard}>
-          {session&&product.seller_profile?.id===session.user.id&&bids.length>0?<AcceptBid listing={product.id} amount={currentBid} label={formatPrice(currentBid)} done={()=>router.back()}/>:<Text style={{marginBottom:12}}>Bids are unpaid. Never send money directly to a seller.</Text>}
-          <View style={styles.auctionTop}><View><Text style={styles.auctionEyebrow}>CURRENT BID</Text><Text style={styles.auctionPrice}>{formatPrice(currentBid)}</Text></View><View style={styles.bidCount}><Ionicons name="people-outline" size={16} color={colors.blue} /><Text style={styles.bidCountText}>{(product.bid_count||0)} {(product.bid_count||0) === 1 ? "bid" : "bids"}</Text></View></View>
-          <View style={styles.auctionFooter}><View style={styles.countdownIcon}><Ionicons name="time-outline" size={16} color={auctionEnded ? colors.accent : colors.blue} /></View><View style={{ flex: 1 }}><Text style={styles.countdownLabel}>{auctionEnded ? "Auction ended" : hasAuctionEnd ? "Time remaining" : "Auction end unavailable"}</Text><Text style={[styles.countdownValue, auctionEnded && { color: colors.accent }]}>{hasAuctionEnd ? formatCountdown(remainingMs) : "—"}</Text></View><Text style={styles.startingBid}>Starts at {formatPrice(startingPrice)}</Text></View>
-        </View>}
-        <View style={styles.sellerRow}>
-          {product.seller_profile?.avatar_url ? <Image source={{ uri: product.seller_profile.avatar_url }} style={styles.sellerAvatar} /> : <View style={[styles.sellerAvatar, styles.sellerAvatarFallback]}><Text style={styles.sellerInitial}>{String(seller).charAt(0)}</Text></View>}
-          <View style={styles.sellerCopy}><Text style={styles.sellerLabel}>SELLER</Text><Text style={styles.sellerName}>{String(seller)}</Text></View>
-          {product.seller_profile?.id && session?.user.id!==product.seller_profile.id ? <View style={{ flexDirection: "row",width:"100%", gap: 8,marginTop:14 }}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>View profile</Text></Pressable><Pressable onPress={() => !session?router.push("/sign-in" as never):router.push({ pathname: "/chat", params: { messageTo: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>Message</Text></Pressable></View> : null}
+  if (loading && !product)
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+        <ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} />
+      </SafeAreaView>
+    );
+  if (!product)
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+        <View style={styles.content}>
+          <IconButton name="chevron-back" onPress={() => router.back()} />
+          <Text style={styles.heading}>Product unavailable</Text>
+          <Text style={styles.body}>
+            {actionError || "This listing may have been removed."}
+          </Text>
         </View>
-        <Text style={styles.heading}>About this item</Text>
-        <Text style={styles.body}>{description}</Text>
-        {specs.length ? <><Text style={styles.heading}>Specifications</Text><View style={styles.specGrid}>{specs.map(([label, value]) => <View key={label} style={styles.spec}><Text style={styles.specLabel}>{label}</Text><Text style={styles.specValue}>{value}</Text></View>)}</View></> : null}
+      </SafeAreaView>
+    );
 
-      </View>
-    </ScrollView>
-    {!!actionError&&<Text accessibilityRole="alert" style={{color:"#bc1438",padding:12,fontSize:15}}>{actionError}</Text>}
-    {product.seller_profile?.id===session?.user.id&&session?<Pressable onPress={()=>router.push(("/product/create?edit="+product.id) as never)} style={{padding:18,backgroundColor:colors.blue,margin:15,borderRadius:26}}><Text style={{textAlign:"center",color:"white",fontSize:17,fontWeight:"700"}}>Edit listing and stock</Text></Pressable>:isAuction
-      ? <View style={styles.auctionBidFooter}><TextInput value={bidInput} onChangeText={setBidInput} placeholder={`More than ${formatPrice(currentBid)}`} placeholderTextColor={colors.muted} keyboardType="decimal-pad" style={styles.bidInput} editable={!placingBid && !auctionEnded && hasAuctionEnd} accessibilityLabel="Your bid amount in Ghana cedis" /><Pressable disabled={placingBid || auctionEnded || !hasAuctionEnd} onPress={() => void placeBid()} style={[styles.placeBidButton, (placingBid || auctionEnded || !hasAuctionEnd) && styles.disabled]}><Ionicons name="hammer" size={17} color="#fff" /><Text style={styles.placeBidText}>{placingBid ? "Placing…" : auctionEnded ? "Auction ended" : "Place bid"}</Text></Pressable></View>
-      : <View style={styles.footer}><Pressable disabled={adding || product.stock_quantity === 0} testID="buy-now-button" onPress={()=>addToBasket(true)} style={styles.buyButton}><Text style={styles.buyText}>{product.stock_quantity === 0 ? "Out of stock" : adding ? "Adding…" : "Checkout"}</Text><Text style={styles.buyPrice}>{formattedPrice}</Text></Pressable><Pressable disabled={adding || product.stock_quantity === 0} testID="add-to-cart-button" onPress={()=>addToBasket()} style={styles.cartButton}><Ionicons name="bag-handle-outline" size={18} color="#fff" /><Text style={styles.cartText}>{product.stock_quantity===0?"Sold out":adding?"Adding…":"Add to cart"}</Text></Pressable></View>}
-  </KeyboardDock></SafeAreaView>;
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+      <KeyboardDock style={{ flex: 1 }}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={styles.imageWrap}>
+            {imageUrls.length ? (
+              <ScrollView
+                horizontal
+                pagingEnabled
+                scrollEnabled={imageUrls.length > 1}
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(event) =>
+                  setActiveImageIndex(
+                    width > 0
+                      ? Math.round(event.nativeEvent.contentOffset.x / width)
+                      : 0,
+                  )
+                }
+              >
+                {imageUrls.map((uri, index) => (
+                  <Image
+                    key={`${uri}-${index}`}
+                    source={{ uri }}
+                    style={[styles.image, { width }]}
+                    resizeMode="cover"
+                  />
+                ))}
+              </ScrollView>
+            ) : (
+              <View style={[styles.image, styles.imagePlaceholder]}>
+                <Ionicons name="cube-outline" size={44} color={colors.muted} />
+              </View>
+            )}
+            <CarouselIndicator
+              count={imageUrls.length}
+              index={activeImageIndex}
+              style={styles.imageCarouselDots}
+            />
+            <View style={styles.imageHeader}>
+              <IconButton name="chevron-back" onPress={() => router.back()} />
+              <Pressable
+                accessibilityLabel="View cart"
+                onPress={() => router.push("/cart" as never)}
+                style={styles.iconButton}
+              >
+                <Ionicons name="bag" size={20} color={colors.ink} />
+              </Pressable>
+            </View>
+          </View>
+          <View style={styles.content}>
+            <Text style={styles.category}>{category.toUpperCase()}</Text>
+            <View style={styles.titleRow}>
+              <View style={styles.titleCopy}>
+                <Text style={styles.name}>{product.name}</Text>
+                <Text style={styles.price}>{formattedPrice}</Text>
+              </View>
+            </View>
+            <View style={styles.verified}>
+              <Ionicons
+                name={isAuction ? "hammer-outline" : "storefront-outline"}
+                size={16}
+                color={colors.blue}
+              />
+              <Text style={styles.verifiedText}>
+                {isAuction
+                  ? "Live auction"
+                  : product.stock_quantity === 0
+                    ? "Out of stock"
+                    : "Listed by a Fixora vendor"}
+              </Text>
+            </View>
+            {isAuction && (
+              <A.View
+                entering={FadeInDown.duration(175)}
+                layout={LinearTransition.duration(160)}
+                style={styles.auctionCard}
+              >
+                {session &&
+                product.seller_profile?.id === session.user.id &&
+                Number(product.bid_count) > 0 ? (
+                  <AcceptBid
+                    listing={product.id}
+                    amount={currentBid}
+                    label={formatPrice(currentBid)}
+                    done={() => router.back()}
+                  />
+                ) : (
+                  <Text style={{ marginBottom: 12 }}>
+                    Bids are unpaid. Never send money directly to a seller.
+                  </Text>
+                )}
+                <View style={styles.auctionTop}>
+                  <View>
+                    <Text style={styles.auctionEyebrow}>CURRENT BID</Text>
+                    <Text style={styles.auctionPrice}>
+                      {formatPrice(currentBid)}
+                    </Text>
+                  </View>
+                  <View style={styles.bidCount}>
+                    <Ionicons
+                      name="people-outline"
+                      size={16}
+                      color={colors.blue}
+                    />
+                    <Text style={styles.bidCountText}>
+                      {product.bid_count || 0}{" "}
+                      {(product.bid_count || 0) === 1 ? "bid" : "bids"}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.auctionFooter}>
+                  <View style={styles.countdownIcon}>
+                    <Ionicons
+                      name="time-outline"
+                      size={16}
+                      color={auctionEnded ? colors.accent : colors.blue}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.countdownLabel}>
+                      {auctionEnded
+                        ? "Auction ended"
+                        : hasAuctionEnd
+                          ? "Time remaining"
+                          : "Auction end unavailable"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.countdownValue,
+                        auctionEnded && { color: colors.accent },
+                      ]}
+                    >
+                      {hasAuctionEnd ? formatCountdown(remainingMs) : "—"}
+                    </Text>
+                  </View>
+                  <Text style={styles.startingBid}>
+                    Starts at {formatPrice(startingPrice)}
+                  </Text>
+                </View>
+              </A.View>
+            )}
+            <View style={styles.sellerRow}>
+              {product.seller_profile?.avatar_url ? (
+                <Image
+                  source={{ uri: product.seller_profile.avatar_url }}
+                  style={styles.sellerAvatar}
+                />
+              ) : (
+                <View
+                  style={[styles.sellerAvatar, styles.sellerAvatarFallback]}
+                >
+                  <Text style={styles.sellerInitial}>
+                    {String(seller).charAt(0)}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.sellerCopy}>
+                <Text style={styles.sellerLabel}>SELLER</Text>
+                <Text style={styles.sellerName}>{String(seller)}</Text>
+              </View>
+              {product.seller_profile?.id &&
+              session?.user.id !== product.seller_profile.id ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    width: "100%",
+                    gap: 8,
+                    marginTop: 14,
+                  }}
+                >
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: "/profile/[id]",
+                        params: { id: product.seller_profile?.id },
+                      } as never)
+                    }
+                    style={styles.followButton}
+                  >
+                    <Text style={styles.followText}>View profile</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      !session
+                        ? router.push("/sign-in" as never)
+                        : router.push({
+                            pathname: "/chat",
+                            params: { messageTo: product.seller_profile?.id },
+                          } as never)
+                    }
+                    style={styles.followButton}
+                  >
+                    <Text style={styles.followText}>Message</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.heading}>About this item</Text>
+            <Text style={styles.body}>{description}</Text>
+            {specs.length ? (
+              <>
+                <Text style={styles.heading}>Specifications</Text>
+                <View style={styles.specGrid}>
+                  {specs.map(([label, value]) => (
+                    <View key={label} style={styles.spec}>
+                      <Text style={styles.specLabel}>{label}</Text>
+                      <Text style={styles.specValue}>{value}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </View>
+        </ScrollView>
+        {!!actionError && (
+          <Text
+            accessibilityRole="alert"
+            style={{ color: "#bc1438", padding: 12, fontSize: 15 }}
+          >
+            {actionError}
+          </Text>
+        )}
+        {product.seller_profile?.id === session?.user.id && session ? (
+          <Pressable
+            onPress={() =>
+              router.push(("/product/create?edit=" + product.id) as never)
+            }
+            style={{
+              padding: 18,
+              backgroundColor: colors.blue,
+              margin: 15,
+              borderRadius: 26,
+            }}
+          >
+            <Text
+              style={{
+                textAlign: "center",
+                color: "white",
+                fontSize: 17,
+                fontWeight: "700",
+              }}
+            >
+              Edit listing and stock
+            </Text>
+          </Pressable>
+        ) : isAuction ? (
+          <>
+            <Pressable
+              disabled={auctionEnded || !hasAuctionEnd}
+              onPress={() => {
+                setActionError("");
+                showBid(true);
+              }}
+              style={[
+                styles.placeBidButton,
+                { margin: 16, opacity: auctionEnded ? 0.55 : 1 },
+              ]}
+            >
+              <Text style={styles.placeBidText}>
+                {auctionEnded ? "Auction ended" : "Place a bid"}
+              </Text>
+            </Pressable>
+            {bidSheet && (
+              <Composer fit close={() => showBid(false)}>
+                <Text
+                  style={{
+                    fontWeight: "700",
+                    fontSize: 20,
+                    marginVertical: 14,
+                  }}
+                >
+                  Place a bid
+                </Text>
+                <Text style={{ fontSize: 15 }}>
+                  Current bid · {formatPrice(currentBid)}
+                </Text>
+                <BottomSheetTextInput
+                  style={[
+                    styles.bidInput,
+                    { flex: undefined, marginVertical: 15, fontSize: 17 },
+                  ]}
+                  placeholder="Enter a higher amount"
+                  keyboardType="decimal-pad"
+                  value={bidInput}
+                  onChangeText={setBidInput}
+                />
+                {!!actionError && (
+                  <Text style={styles.actionError}>{actionError}</Text>
+                )}
+                <Pressable
+                  disabled={placingBid || auctionEnded}
+                  onPress={() => void placeBid()}
+                  style={[styles.placeBidButton, { marginVertical: 15 }]}
+                >
+                  <Text style={styles.placeBidText}>
+                    {placingBid
+                      ? "Submitting…"
+                      : auctionEnded
+                        ? "Auction ended"
+                        : "Submit bid"}
+                  </Text>
+                </Pressable>
+              </Composer>
+            )}
+          </>
+        ) : (
+          <View style={styles.footer}>
+            <Pressable
+              disabled={adding || product.stock_quantity === 0}
+              testID="buy-now-button"
+              onPress={() => addToBasket(true)}
+              style={styles.buyButton}
+            >
+              <Text style={styles.buyText}>
+                {product.stock_quantity === 0
+                  ? "Out of stock"
+                  : adding
+                    ? "Adding…"
+                    : "Checkout"}
+              </Text>
+              <Text style={styles.buyPrice}>{formattedPrice}</Text>
+            </Pressable>
+            <Pressable
+              disabled={adding || product.stock_quantity === 0}
+              testID="add-to-cart-button"
+              onPress={() => addToBasket()}
+              style={styles.cartButton}
+            >
+              <Ionicons name="bag-handle-outline" size={18} color="#fff" />
+              <Text style={styles.cartText}>
+                {product.stock_quantity === 0
+                  ? "Sold out"
+                  : adding
+                    ? "Adding…"
+                    : "Add to cart"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </KeyboardDock>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -179,53 +630,255 @@ const styles = StyleSheet.create({
   image: { width: "100%", height: "100%" },
   imageCarouselDots: { position: "absolute", bottom: 14, alignSelf: "center" },
   imagePlaceholder: { alignItems: "center", justifyContent: "center" },
-  imageHeader: { position: "absolute", top: 16, left: 16, right: 16, flexDirection: "row", justifyContent: "space-between" },
-  iconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(255,255,255,.92)", alignItems: "center", justifyContent: "center" },
+  imageHeader: {
+    position: "absolute",
+    top: 16,
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(255,255,255,.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   iconButtonActive: { backgroundColor: colors.blue },
   content: { padding: 18, paddingTop: 22 },
-  category: { fontSize: 10, fontWeight: "800", color: colors.muted, letterSpacing: 1.2 },
-  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: 7 },
+  category: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 1.2,
+  },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginTop: 7,
+  },
   titleCopy: { flex: 1 },
-  name: { fontSize: 26, fontWeight: "800", color: colors.ink, letterSpacing: -0.7 },
+  name: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: colors.ink,
+    letterSpacing: -0.7,
+  },
   price: { fontSize: 19, fontWeight: "800", color: colors.ink, marginTop: 5 },
-  verified: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
+  verified: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 10,
+  },
   verifiedText: { fontSize: 12, color: colors.blue, fontWeight: "700" },
-  auctionCard: { marginTop: 17, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: "#fff", padding: 14 },
-  auctionTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  auctionEyebrow: { color: colors.muted, fontSize: 9, fontWeight: "900", letterSpacing: 1.1 },
-  auctionPrice: { color: colors.ink, fontSize: 23, fontWeight: "900", marginTop: 4 },
-  bidCount: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 13, backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 8 },
+  auctionCard: {
+    marginTop: 17,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: "#fff",
+    padding: 14,
+  },
+  auctionTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  auctionEyebrow: {
+    color: colors.muted,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  auctionPrice: {
+    color: colors.ink,
+    fontSize: 23,
+    fontWeight: "900",
+    marginTop: 4,
+  },
+  bidCount: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 13,
+    backgroundColor: colors.soft,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
   bidCountText: { color: colors.blue, fontSize: 11, fontWeight: "800" },
-  auctionFooter: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: colors.line, marginTop: 12, paddingTop: 11 },
-  countdownIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  auctionFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    marginTop: 12,
+    paddingTop: 11,
+  },
+  countdownIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: colors.soft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   countdownLabel: { color: colors.muted, fontSize: 9 },
-  countdownValue: { color: colors.ink, fontSize: 12, fontWeight: "900", marginTop: 2 },
-  startingBid: { color: colors.muted, fontSize: 9, textAlign: "right", maxWidth: 100 },
-  sellerRow: {flexWrap:"wrap", flexDirection: "row", alignItems: "center", marginTop: 22, paddingVertical: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  countdownValue: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  startingBid: {
+    color: colors.muted,
+    fontSize: 9,
+    textAlign: "right",
+    maxWidth: 100,
+  },
+  sellerRow: {
+    flexWrap: "wrap",
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 22,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
   sellerAvatar: { width: 40, height: 40, borderRadius: 20 },
-  sellerAvatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  sellerAvatarFallback: {
+    backgroundColor: colors.soft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sellerInitial: { fontSize: 16, fontWeight: "800", color: colors.blue },
   sellerCopy: { flex: 1, marginLeft: 10 },
-  sellerLabel: { fontSize: 12, fontWeight: "800", color: colors.muted, letterSpacing: 1 },
-  sellerName: { fontSize: 14, fontWeight: "800", color: colors.ink, marginTop: 3 },
-  followButton: {flex:1,alignItems:"center",justifyContent:"center",minHeight:44, borderWidth: 1, borderColor: colors.blue, borderRadius: 15, paddingHorizontal: 14, paddingVertical: 7 },
+  sellerLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 1,
+  },
+  sellerName: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.ink,
+    marginTop: 3,
+  },
+  followButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: colors.blue,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
   followText: { color: colors.blue, fontSize: 15, fontWeight: "800" },
-  heading: { fontSize: 18, fontWeight: "800", color: colors.ink, marginTop: 24 },
+  heading: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.ink,
+    marginTop: 24,
+  },
   body: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 8 },
   specGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 11 },
-  spec: { width: "48%", backgroundColor: colors.soft, borderRadius: 12, padding: 11 },
+  spec: {
+    width: "48%",
+    backgroundColor: colors.soft,
+    borderRadius: 12,
+    padding: 11,
+  },
   specLabel: { color: colors.muted, fontSize: 11 },
-  specValue: { color: colors.ink, fontSize: 13, fontWeight: "800", marginTop: 4 },
+  specValue: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 4,
+  },
   actionError: { color: colors.accent, fontSize: 12, marginTop: 16 },
-  footer: { marginHorizontal: 18, marginBottom: 10, padding: 7, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#fff", borderRadius: 34, borderWidth: 1, borderColor: colors.line, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  buyButton: { flex: 1, height: 54, borderRadius: 27, justifyContent: "center", paddingHorizontal: 14, backgroundColor: "#fff" },
+  footer: {
+    marginHorizontal: 18,
+    marginBottom: 10,
+    padding: 7,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderRadius: 34,
+    borderWidth: 1,
+    borderColor: colors.line,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  buyButton: {
+    flex: 1,
+    height: 54,
+    borderRadius: 27,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    backgroundColor: "#fff",
+  },
   buyText: { color: colors.ink, fontSize: 12, fontWeight: "800" },
   buyPrice: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  cartButton: { flex: 1.1, height: 54, borderRadius: 27, backgroundColor: colors.blue, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  cartButton: {
+    flex: 1.1,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: colors.blue,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   cartText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-  auctionBidFooter: { marginHorizontal: 18, marginBottom: 10, padding: 7, flexDirection: "row", gap: 8, alignItems: "center", backgroundColor: "#fff", borderRadius: 34, borderWidth: 1, borderColor: colors.line, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  bidInput: { flex: 1, minWidth: 0, height: 50, borderRadius: 25, paddingHorizontal: 14, backgroundColor: colors.soft, color: colors.ink, fontSize: 13 },
-  placeBidButton: { minWidth: 122, height: 50, borderRadius: 25, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+  auctionBidFooter: {
+    marginHorizontal: 18,
+    marginBottom: 10,
+    padding: 7,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    backgroundColor: "#fff",
+    borderRadius: 34,
+    borderWidth: 1,
+    borderColor: colors.line,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  bidInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    borderRadius: 25,
+    paddingHorizontal: 14,
+    backgroundColor: colors.soft,
+    color: colors.ink,
+    fontSize: 13,
+  },
+  placeBidButton: {
+    minWidth: 122,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.blue,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
   placeBidText: { color: "#fff", fontSize: 13, fontWeight: "800" },
   disabled: { opacity: 0.55 },
 });

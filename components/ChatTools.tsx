@@ -1,7 +1,8 @@
-import {useDial} from "./Calls";
-import {Pressable,ScrollView} from "./TouchFeedback";
-import {VoiceBar} from "./VoiceBar";
-import {FixoraSticker,stickerNames} from "./FixoraStickers";
+import { DeviceEventEmitter } from "react-native";
+import { useDial } from "./Calls";
+import { Pressable, ScrollView } from "./TouchFeedback";
+import { VoiceBar } from "./VoiceBar";
+import { FixoraSticker, stickerNames } from "./FixoraStickers";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -16,10 +17,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 
 import * as Picker from "expo-image-picker";
-import {
-  useAudioPlayer,
-  useAudioPlayerStatus,
-} from "expo-audio";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 
 import { download, upload } from "../data/chat";
 import { colors } from "../constants/theme";
@@ -27,14 +25,28 @@ import Store from "@react-native-async-storage/async-storage";
 import { supabase } from "../supabase";
 import type { File } from "expo-file-system";
 
-
 export function Ticks({ at }: { at: string }) {
   const state = React.useContext(Receipts);
-  const read=Date.parse(state.read)>=Date.parse(at);
-  const delivered=read||Date.parse(state.delivered)>=Date.parse(at);
-  return <View accessible accessibilityLabel={read?"Read":delivered?"Delivered":"Sent"}>
-    <Ionicons name={read?"checkmark-done":delivered?"checkmark-done-outline":"checkmark-outline"} size={16} color={read?"#fff":"rgba(255,255,255,.68)"}/>
-  </View>
+  const read = Date.parse(state.read) >= Date.parse(at);
+  const delivered = read || Date.parse(state.delivered) >= Date.parse(at);
+  return (
+    <View
+      accessible
+      accessibilityLabel={read ? "Read" : delivered ? "Delivered" : "Sent"}
+    >
+      <Ionicons
+        name={
+          read
+            ? "checkmark-done"
+            : delivered
+              ? "checkmark-done-outline"
+              : "checkmark-outline"
+        }
+        size={16}
+        color={read ? "#fff" : "rgba(255,255,255,.68)"}
+      />
+    </View>
+  );
 }
 export const Receipts = React.createContext({ read: "", delivered: "" });
 export function useReceipts(thread: string | null, user: string) {
@@ -46,8 +58,14 @@ export function useReceipts(thread: string | null, user: string) {
       if (live && m?.user_id && m.user_id !== user)
         set((prev) => ({
           id: thread,
-          read: prev.id===thread&&prev.read>m.last_read_at?prev.read:m.last_read_at || "",
-          delivered: prev.id===thread&&prev.delivered>m.delivered_at?prev.delivered:m.delivered_at || "",
+          read:
+            prev.id === thread && prev.read > m.last_read_at
+              ? prev.read
+              : m.last_read_at || "",
+          delivered:
+            prev.id === thread && prev.delivered > m.delivered_at
+              ? prev.delivered
+              : m.delivered_at || "",
         }));
     };
     const refresh = () =>
@@ -98,9 +116,23 @@ function icon(
     </Pressable>
   );
 }
-export function ChatActions({peer,profile}:{peer?:{id:string,full_name?:string,username?:string,avatar_url?:string}|null,profile:()=>void}){
- const dial=useDial();
- function invite(audio:boolean){if(!peer?.id)return Alert.alert("Contact not available");dial(peer,!audio)}
+export function ChatActions({
+  peer,
+  profile,
+}: {
+  peer?: {
+    id: string;
+    full_name?: string;
+    username?: string;
+    avatar_url?: string;
+  } | null;
+  profile: () => void;
+}) {
+  const dial = useDial();
+  function invite(audio: boolean) {
+    if (!peer?.id) return Alert.alert("Contact not available");
+    dial(peer, !audio);
+  }
   return (
     <View style={[s.row, { gap: 21, paddingRight: 12 }]}>
       {icon("videocam-outline", () => invite(false), "Video call")}
@@ -283,9 +315,12 @@ export function ChatContent({
   const [kind, value, path] = body?.split(":") || [];
   if (kind === "fxcall" && /^fx[a-f0-9-]{36}$/.test(value))
     return (
-      <Text style={s.link}>Previous {path==="Voice"?"voice":"video"} invitation</Text>
+      <Text style={s.link}>
+        Previous {path === "Voice" ? "voice" : "video"} invitation
+      </Text>
     );
-  if(kind==="fxsticker" && stickerNames[Number(value)-stickers.length])return <FixoraSticker index={Number(value)-stickers.length}/>;
+  if (kind === "fxsticker" && stickerNames[Number(value) - stickers.length])
+    return <FixoraSticker index={Number(value) - stickers.length} />;
   if (kind === "fxsticker" && stickers[Number(value)])
     return <Sticker i={Number(value)} />;
   if (kind === "fxmedia" && path)
@@ -313,6 +348,29 @@ export function ChatBar({
     slide = useRef(new Animated.Value(0)).current;
 
   const key = "stickers:" + user;
+  const [custom, setCustom] = useState<string[]>([]),
+    [quote, setQuote] = useState("");
+  useEffect(() => {
+    const customKey = "custom-stickers:" + user;
+    Store.getItem(customKey)
+      .then((v) => setCustom(JSON.parse(v || "[]")))
+      .catch(() => {});
+    const x = DeviceEventEmitter.addListener("fixora-favourites", ([k, v]) => {
+      if (k === key) fav(v);
+      if (k === customKey) setCustom(v);
+    });
+    const y = DeviceEventEmitter.addListener("fixora-quote", ([id, body]) => {
+      if (id === thread) {
+        setQuote(body.slice(0, 120));
+        show(false);
+        setTimeout(() => input.current?.focus(), 250);
+      }
+    });
+    return () => {
+      x.remove();
+      y.remove();
+    };
+  }, [user, thread]);
   useEffect(() => {
     Store.getItem(key)
       .then((v) => {
@@ -380,53 +438,85 @@ export function ChatBar({
           void Store.setItem(key, JSON.stringify(next));
         }}
       >
-        {i>=stickers.length?<FixoraSticker small index={i-stickers.length}/>:<Sticker i={i} />}
+        {i >= stickers.length ? (
+          <FixoraSticker small index={i - stickers.length} />
+        ) : (
+          <Sticker i={i} />
+        )}
         {manage && <Text>{favorites.includes(i) ? "★" : "☆"}</Text>}
       </Pressable>
     );
   }
   return (
     <View>
-      <VoiceBar busy={busy||working} typing={!!text.trim()} onStart={()=>{Keyboard.dismiss();show(false)}}
-        onSend={async uri=>{if(!await send(await upload(thread,uri,"voice")))throw Error("Recording not sent")}}
-        onSubmit={()=>run(async()=>{const body=text.trim();if(body&&await send(body))set(old=>old===text?"":old)})}>
-        <View style={[s.row,s.pill]}>
-              <Pressable
-                accessibilityLabel="Emoji and stickers"
-                onPress={() => {
-                  if (panel) {
-                    show(false);
-                    input.current?.focus();
-                  } else {
-                    Keyboard.dismiss();
-                    show(true);
-                  }
-                }}
-              >
-                {panel ? (
-                  <Ionicons name="keypad-outline" size={22} />
-                ) : (
-                  <Motion symbol="👋" size={21} />
-                )}
-              </Pressable>
-              <TextInput
-                ref={input}
-                onFocus={() => show(false)}
-                value={text}
-                onChangeText={set}
-                multiline
-                placeholder="Message"
-                placeholderTextColor="#696e74"
-                style={{
-                  flex: 1,
-                  fontSize: 17,
-                  maxHeight: 105,
-                  color: "#171717",
-                }}
-              />
-              {icon("attach", () => photo(), "Attach image")}
-              {!text.trim() &&
-                icon("camera-outline", () => photo(true), "Camera")}
+      {!!quote && (
+        <Pressable
+          onPress={() => setQuote("")}
+          style={{ backgroundColor: "#edf4ff", padding: 10 }}
+        >
+          <Text numberOfLines={2}>× Replying to {quote}</Text>
+        </Pressable>
+      )}
+      <VoiceBar
+        busy={busy || working}
+        typing={!!text.trim()}
+        onStart={() => {
+          Keyboard.dismiss();
+          show(false);
+        }}
+        onSend={async (uri) => {
+          if (!(await send(await upload(thread, uri, "voice"))))
+            throw Error("Recording not sent");
+        }}
+        onSubmit={() =>
+          run(async () => {
+            const body = text.trim();
+            if (
+              body &&
+              (await send(quote ? "> " + quote + "\n" + body : body))
+            ) {
+              setQuote("");
+              set((old) => (old === text ? "" : old));
+            }
+          })
+        }
+      >
+        <View style={[s.row, s.pill]}>
+          <Pressable
+            accessibilityLabel="Emoji and stickers"
+            onPress={() => {
+              if (panel) {
+                show(false);
+                input.current?.focus();
+              } else {
+                Keyboard.dismiss();
+                show(true);
+              }
+            }}
+          >
+            {panel ? (
+              <Ionicons name="keypad-outline" size={22} />
+            ) : (
+              <Motion symbol="👋" size={21} />
+            )}
+          </Pressable>
+          <TextInput
+            ref={input}
+            onFocus={() => show(false)}
+            value={text}
+            onChangeText={set}
+            multiline
+            placeholder="Message"
+            placeholderTextColor="#696e74"
+            style={{
+              flex: 1,
+              fontSize: 17,
+              maxHeight: 105,
+              color: "#171717",
+            }}
+          />
+          {icon("attach", () => photo(), "Attach image")}
+          {!text.trim() && icon("camera-outline", () => photo(true), "Camera")}
         </View>
       </VoiceBar>
       <Animated.View
@@ -509,6 +599,46 @@ export function ChatBar({
                   {manage && (
                     <Text>Tap a sticker to add or remove a favourite.</Text>
                   )}
+                  {tab === 2 && custom.length > 0 && (
+                    <View style={s.wrap}>
+                      {custom.map((body) => {
+                        const path = body.split(":")[2],
+                          source = path.split("/")[0];
+                        return (
+                          <Pressable
+                            key={body}
+                            onPress={() => {
+                              if (manage) {
+                                const next = custom.filter((v) => v !== body);
+                                setCustom(next);
+                                void Store.setItem(
+                                  "custom-stickers:" + user,
+                                  JSON.stringify(next),
+                                );
+                                return;
+                              }
+                              void run(async () => {
+                                const f = await download(source, path, false);
+                                try {
+                                  await send(
+                                    await upload(thread, f.uri, "sticker"),
+                                  );
+                                } finally {
+                                  if (f.exists) f.delete();
+                                }
+                              });
+                            }}
+                          >
+                            <Attachment
+                              type="sticker"
+                              path={path}
+                              thread={source}
+                            />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
                   {tab === 2 && favorites.length > 0 && (
                     <>
                       <Text style={s.label}>Favourites</Text>
@@ -535,8 +665,13 @@ export function ChatBar({
                         </Text>
                       </Pressable>
                     )}
-                    {[...stickerNames.map((_,i)=>i+stickers.length),...stickers.map((_,i)=>i)]
-                      .filter((i) => tab === 2 || i>=stickers.length || i % 2 === 0)
+                    {[
+                      ...stickerNames.map((_, i) => i + stickers.length),
+                      ...stickers.map((_, i) => i),
+                    ]
+                      .filter(
+                        (i) => tab === 2 || i >= stickers.length || i % 2 === 0,
+                      )
                       .map(tile)}
                   </View>
                 </>

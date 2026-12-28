@@ -1,3 +1,4 @@
+import {SellerBalance} from "../components/SellerBalance"
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -125,12 +126,7 @@ export default function VendorShop() {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>{screenTitle}</Text><View style={styles.spacer} /></View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {activeSection === "balance" ? <View style={styles.balanceCard}>
-        <View style={styles.balanceHeader}><View><Text style={styles.balanceEyebrow}>AVAILABLE BALANCE</Text><Text style={styles.balanceAmount}>—</Text></View><Ionicons name="wallet-outline" size={21} color={colors.ink} /></View>
-        <Text style={styles.balanceOwner}>{name || application?.business_name || "Seller"}</Text>
-        <Text style={styles.balanceNote}>Fixora has no payout ledger connected, so withdrawable funds cannot be calculated yet.</Text>
-        <Pressable onPress={() => Alert.alert("Withdrawals unavailable", "Connect a payout account and seller payment ledger before processing withdrawals.")} style={styles.withdrawButton}><Text style={styles.withdrawText}>Withdraw</Text></Pressable>
-      </View> : activeSection === "orders" ? <View style={styles.activitySection}>
+      {activeSection === "balance" ? <SellerBalance shop={name || application?.business_name || "Seller"}/> : activeSection === "orders" ? <View style={styles.activitySection}>
         <View style={styles.activityHeading}><Text style={styles.heading}>Order activity</Text><Text style={styles.copy}>{orderCount} orders</Text></View>
         <View style={styles.periodGrid}>{[["This week", countOrdersSince(weekStart)], ["This month", countOrdersSince(monthStart)], ["This year", countOrdersSince(yearStart)]].map(([label, value]) => <View key={String(label)} style={styles.periodCard}><Text style={styles.periodValue}>{value}</Text><Text style={styles.periodLabel}>{label}</Text></View>)}</View>
         <Text style={styles.sourceNote}>Order source is not stored in the current order data.</Text>

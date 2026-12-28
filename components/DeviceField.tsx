@@ -1,3 +1,4 @@
+import { modelPictures } from "../data/modelPictures";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 const phones: Record<string, number> = {
   "12": require("../assets/devices/12.png"),
@@ -145,7 +146,16 @@ const symptomIcon: Record<
   "Blurry video": "video-off",
   "Not sure": "help-circle",
 };
-function Logo({
+const categories: Record<string, number> = {
+  Phones: require("../assets/devices/phone-product.png"),
+  Tablets: require("../assets/devices/tablet-product.png"),
+  Computers: require("../assets/devices/laptop-product.png"),
+  Parts: require("../assets/devices/parts-product.png"),
+  Tools: require("../assets/devices/tools-product.png"),
+  Accessories: require("../assets/devices/accessories-product.png"),
+  "MacBook Air": require("../assets/devices/macbook.jpg"),
+};
+export function Logo({
   label,
   image,
   model,
@@ -154,10 +164,14 @@ function Logo({
   image?: string;
   model?: string;
 }) {
-  const [failed, set] = useState(false);
-  const local = model?.startsWith("iPhone ")
-    ? phones[model.slice(7).replace(/ /g, "")]
-    : phones[model || ""];
+  const [failed, set] = useState<string>();
+  const local =
+    (model === "iPhone 18" ? modelPictures["iPhone 18 Pro"] : null) ||
+    categories[model || ""] ||
+    modelPictures[model || ""] ||
+    (model?.startsWith("iPhone ")
+      ? phones[model.slice(7).replace(/ /g, "")]
+      : phones[model || ""]);
   if (local)
     return (
       <Image
@@ -188,14 +202,14 @@ function Logo({
           : label === "Issue"
             ? ToolCase
             : Layers;
-  if ((image && !failed) || png[label])
+  if ((image && failed !== image) || png[label])
     return (
       <Image
         fadeDuration={0}
         resizeMode="contain"
         style={{ width: 36, height: 36 }}
-        onError={() => set(true)}
-        source={image && !failed ? { uri: image } : png[label]}
+        onError={() => set(image)}
+        source={image && failed !== image ? { uri: image } : png[label]}
       />
     );
   return mark ? (
@@ -297,10 +311,17 @@ export function DeviceField({
               style={s.row}
               onPress={() => choose(v)}
             >
-              <View style={{ width: 46, alignItems: "center" }}>
+              <View style={{ width: 50, alignItems: "center" }}>
                 <Logo label={brand || v} model={v} image={images[v]} />
               </View>
-              <Text style={s.label}>{v}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.label, { flex: undefined }]}>{v}</Text>
+                {v === "iPhone 18" && (
+                  <Text style={{ fontSize: 11, color: colors.muted }}>
+                    18 Pro shown for reference
+                  </Text>
+                )}
+              </View>
               {v === value && <Check color={colors.blue} />}
             </Pressable>
           ))}

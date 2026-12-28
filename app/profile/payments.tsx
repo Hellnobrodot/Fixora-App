@@ -1,10 +1,9 @@
-import {Pressable,ScrollView} from "../../components/TouchFeedback";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
-  FlatList,
   StyleSheet,
   Text,
   TextInput,
@@ -29,7 +28,7 @@ import { useAuth } from "../../data/AuthContext";
 
 const pages = {
   home: "Payment methods",
-  country: "Payment country",
+
   add: "Add a method",
   bank: "Choose your bank",
   momo: "Choose a network",
@@ -123,7 +122,7 @@ export default function Payments() {
   const [phone, setPhone] = useState("");
   const [item, pick] = useState<PaymentMethod>();
   const [hidden, hide] = useState(false);
-  const width = Math.min(useWindowDimensions().width - 68, 355);
+  const width = Math.min(useWindowDimensions().width - 36, 360);
   const market = markets[country];
   const countryName = nations[country]?.[0];
   const welcome = !wallet.seen && page === "home";
@@ -165,8 +164,7 @@ export default function Payments() {
     }
   }
   function start() {
-    if (!country) go("country");
-    else persist(() => wallet.chooseCountry(country));
+    persist(wallet.finishIntro);
   }
   function open(kind: "bank" | "momo") {
     search("");
@@ -179,15 +177,7 @@ export default function Payments() {
   const match = (name: string) =>
     name.toLowerCase().includes(query.trim().toLowerCase());
   const options =
-    page === "country"
-      ? Object.keys(nations)
-          .filter(
-            (code) => match(nations[code][0]) || code === query.toUpperCase(),
-          )
-          .sort((a, b) => nations[a][0].localeCompare(nations[b][0]))
-      : page === "bank"
-        ? (market?.banks || []).filter(match)
-        : market?.momo || [];
+    page === "bank" ? (market?.banks || []).filter(match) : market?.momo || [];
   if (wallet.error || !wallet.ready)
     return (
       <SafeAreaView style={[s.safe, { justifyContent: "center", padding: 24 }]}>
@@ -228,7 +218,7 @@ export default function Payments() {
             <WalletArt />
             <View style={{ gap: 14 }}>
               <Text style={[s.title, { textAlign: "center" }]}>
-                Your cards and MoMo, all in one place
+                Your payment methods
               </Text>
               <Text
                 style={[s.sub, { textAlign: "center", paddingHorizontal: 16 }]}
@@ -238,12 +228,6 @@ export default function Payments() {
             </View>
             <View style={{ gap: 10 }}>
               <Button disabled={busy} title="Get started" onPress={start} />
-              <Button
-                light
-                disabled={busy}
-                title={countryName || "Choose country"}
-                onPress={() => go("country")}
-              />
             </View>
           </ScrollView>
         </SafeAreaView>
@@ -256,95 +240,51 @@ export default function Payments() {
           <Icon name="arrow-back" size={25} />
         </Pressable>
         <Text style={s.bold}>{pages[page]}</Text>
-        {page === "home" ? (
-          <Pressable onPress={() => go("country")} hitSlop={10}>
-            <Text style={s.link}>{country || "Country"} ⌄</Text>
-          </Pressable>
-        ) : (
-          <View style={{ width: 25 }} />
-        )}
+        <View style={{ width: 25 }} />
       </View>
-      {page === "country" ? (
-        <View style={{ flex: 1, paddingHorizontal: 20, gap: 12 }}>
-          <Text style={s.sub}>
-            Saved methods stay with their country. Changing this won’t change
-            your profile.
-          </Text>
-          <TextInput
-            style={s.input}
-            placeholder="Search countries"
-            placeholderTextColor={colors.muted}
-            value={query}
-            onChangeText={search}
-          />
-          <FlatList
-            data={options}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 10, paddingBottom: 20 }}
-            keyExtractor={(code) => code}
-            ListEmptyComponent={<Text style={s.sub}>No countries found.</Text>}
-            renderItem={({ item: code }) => (
-              <Row
-                title={nations[code][0]}
-                active={code === country}
-                onPress={() => persist(() => wallet.chooseCountry(code))}
-              />
-            )}
-          />
-        </View>
-      ) : (
-        <ScrollView
-          key={page}
-          automaticallyAdjustKeyboardInsets
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={s.body}
-        >
-          {page === "home" && (
-            <>
-              <Text style={s.heading}>
-                {first ? "Hello, " + first : "Your wallet"}
-              </Text>
-              <View style={s.panel}>
-                <View style={s.row}>
-                  <Text style={s.sub}>Your balance</Text>
-                  <Pressable
-                    accessibilityLabel={
-                      hidden ? "Show balance" : "Hide balance"
-                    }
-                    hitSlop={12}
-                    onPress={() => hide(!hidden)}
-                  >
-                    <Icon name={hidden ? "eye" : "eye-off"} size={21} />
-                  </Pressable>
-                </View>
-                <Text style={s.title}>
-                  {hidden ? "••••••" : (market?.currency || "") + " —"}
-                </Text>
-                <Text style={s.sub}>
-                  Balance unavailable during testing. Orders remain unpaid.
-                </Text>
-                <Button
-                  title="Add payment method"
-                  onPress={() => go(country ? "add" : "country")}
-                />
-              </View>
+      <ScrollView
+        key={page}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.body}
+      >
+        {page === "home" && (
+          <>
+            <Text style={s.heading}>
+              {first ? "Hello, " + first : "Your wallet"}
+            </Text>
+            <View style={s.panel}>
               <View style={s.row}>
-                <Text style={s.heading}>Your cards</Text>
-                <Pressable onPress={() => go("country")}>
-                  <Text numberOfLines={1} style={[s.link, { maxWidth: 130 }]}>
-                    {countryName || "Choose country"} ⌄
-                  </Text>
+                <Text style={s.sub}>Your balance</Text>
+                <Pressable
+                  accessibilityLabel={hidden ? "Show balance" : "Hide balance"}
+                  hitSlop={12}
+                  onPress={() => hide(!hidden)}
+                >
+                  <Icon name={hidden ? "eye" : "eye-off"} size={21} />
                 </Pressable>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                decelerationRate="fast"
-                snapToInterval={width + 12}
-                style={{ marginHorizontal: -20, flexGrow: 0 }}
-                contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-              >
-                {(["bank", "momo"] as const).map((kind) => {
+              <Text style={s.title}>
+                {hidden
+                  ? "••••••"
+                  : (country === "NG"
+                      ? "₦"
+                      : country === "GH" || !country
+                        ? "GH₵"
+                        : market?.currency || "") + " 0.00"}
+              </Text>
+              <Text style={s.sub}>
+                Payment preferences only. Online charges are unavailable.
+              </Text>
+              <Button title="Add payment method" onPress={() => go("add")} />
+            </View>
+            <View style={s.row}>
+              <Text style={s.heading}>Payment options</Text>
+            </View>
+            <View style={{ gap: 14, alignItems: "center" }}>
+              {(["bank", "momo"] as const)
+                .filter((k) => k === "bank" || !!market?.momo.length)
+                .map((kind) => {
                   const mobile = kind === "momo",
                     entry = saved.find((x) => x.kind === kind);
                   return (
@@ -354,12 +294,13 @@ export default function Payments() {
                         if (entry) {
                           pick(entry);
                           go("details");
-                        } else if (country) open(kind);
-                        else go("country");
+                        } else open(kind);
                       }}
                       style={{
-                        width,
-                        aspectRatio: 1.7,
+                        width: "100%",
+                        maxWidth: width,
+                        minHeight: Math.max(155, width / 1.85),
+                        gap: 12,
                         padding: 18,
                         overflow: "hidden",
                         borderRadius: 22,
@@ -373,6 +314,19 @@ export default function Payments() {
                         </Text>
                         <ProviderIcon mobile={mobile} name={entry?.provider} />
                       </View>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontFamily: "JakartaSemi",
+                          fontSize: 13,
+                          letterSpacing: 1.1,
+                          color: "#eff5ff",
+                        }}
+                      >
+                        {String(
+                          session?.user.user_metadata?.full_name || first || "",
+                        ).toUpperCase()}
+                      </Text>
                       <View style={s.row}>
                         <View style={{ flex: 1 }}>
                           <Text style={[s.sub, { color: "white" }]}>
@@ -397,224 +351,224 @@ export default function Payments() {
                     </Pressable>
                   );
                 })}
-              </ScrollView>
-              {!!saved.length && <Text style={s.heading}>Saved methods</Text>}
-              {saved.map((x, i) => (
-                <Row
-                  key={i}
-                  mobile={x.kind === "momo"}
-                  active={i === 0}
-                  title={x.provider}
-                  caption={label(x) + (i === 0 ? " · Default" : "")}
-                  onPress={() => {
-                    pick(x);
-                    go("details");
-                  }}
-                />
-              ))}
-              <Row
-                title="Transactions"
-                caption="No payments yet"
-                onPress={() => go("activity")}
-              />
-            </>
-          )}
-          {page === "activity" && (
-            <View style={s.panel}>
-              <Icon name="receipt" size={36} color={colors.blue} />
-              <Text style={s.heading}>No payments yet</Text>
-              <Text style={s.sub}>
-                Payment processing is disabled. Unpaid orders don’t appear here.
-              </Text>
             </View>
-          )}
-          {page === "add" && (
-            <>
+            {!!saved.length && <Text style={s.heading}>Saved methods</Text>}
+            {saved.map((x, i) => (
               <Row
-                title="Bank card"
-                caption="Choose your issuing bank"
-                mobile={false}
-                onPress={() => open("bank")}
+                key={i}
+                mobile={x.kind === "momo"}
+                active={i === 0}
+                title={x.provider}
+                caption={label(x) + (i === 0 ? " · Default" : "")}
+                onPress={() => {
+                  pick(x);
+                  go("details");
+                }}
               />
+            ))}
+            <Row
+              title="Transactions"
+              caption="No payments yet"
+              onPress={() => go("activity")}
+            />
+          </>
+        )}
+        {page === "activity" && (
+          <View style={s.panel}>
+            <Icon name="receipt" size={36} color={colors.blue} />
+            <Text style={s.heading}>No payments yet</Text>
+            <Text style={s.sub}>
+              Payment processing is disabled. Unpaid orders don’t appear here.
+            </Text>
+          </View>
+        )}
+        {page === "add" && (
+          <>
+            <Row
+              title="Bank card"
+              caption="Choose your issuing bank"
+              mobile={false}
+              onPress={() => open("bank")}
+            />
+            {!!market?.momo.length && (
               <Row
                 title="Mobile money"
                 caption="Choose your network"
                 mobile
                 onPress={() => open("momo")}
               />
-            </>
-          )}
-          {(page === "bank" || page === "momo") && (
-            <>
-              <Text style={s.sub}>{countryName}</Text>
-              {page === "bank" && (
-                <TextInput
-                  style={s.input}
-                  placeholder="Search banks"
-                  placeholderTextColor={colors.muted}
-                  value={query}
-                  onChangeText={search}
-                />
-              )}
-              {options.map((name) => (
-                <Row
-                  key={name}
-                  title={name}
-                  mobile={page === "momo"}
-                  onPress={() => {
-                    pick({
-                      country,
-                      kind: page === "bank" ? "bank" : "momo",
-                      provider: name,
-                    });
-                    go(page === "bank" ? "review" : "setup");
-                  }}
-                />
-              ))}
-              {!options.length && (
-                <Text style={s.sub}>
-                  {query ? "No matches." : "No listed providers here yet."}
-                </Text>
-              )}
-              {page === "bank" && (
-                <Row
-                  title="Other bank"
-                  mobile={false}
-                  onPress={() => {
-                    pick({ country, kind: "bank", provider: "Other bank" });
-                    go("review");
-                  }}
-                />
-              )}
-              {
-                <Button
-                  light
-                  title="Change country"
-                  onPress={() => {
-                    search("");
-                    go("country");
-                  }}
-                />
-              }
-            </>
-          )}
-          {page === "setup" && item && market && (
-            <>
-              <Text style={s.heading}>{item.provider}</Text>
-              <Text style={s.sub}>
-                Enter your {countryName} mobile money number in local format or
-                with +{market.dial}. Never enter a PIN or verification code.
-              </Text>
+            )}
+          </>
+        )}
+        {(page === "bank" || page === "momo") && (
+          <>
+            <Text style={s.sub}>{countryName}</Text>
+            {page === "bank" && (
               <TextInput
-                autoFocus
-                keyboardType="phone-pad"
-                textContentType="telephoneNumber"
-                placeholder="Mobile number"
-                placeholderTextColor={colors.muted}
-                maxLength={20}
                 style={s.input}
-                value={phone}
-                onChangeText={setPhone}
+                placeholder="Search banks"
+                placeholderTextColor={colors.muted}
+                value={query}
+                onChangeText={search}
               />
-              {!!phone && !suffix && (
-                <Text style={s.sub}>
-                  Use {market.digits} digits after +{market.dial}.
-                </Text>
-              )}
-              <Button
-                title="Review number"
-                disabled={!suffix}
+            )}
+            {options.map((name) => (
+              <Row
+                key={name}
+                title={name}
+                mobile={page === "momo"}
                 onPress={() => {
-                  pick({ ...item, last4: suffix });
+                  pick({
+                    country,
+                    kind: page === "bank" ? "bank" : "momo",
+                    provider: name,
+                  });
+                  go(page === "bank" ? "review" : "setup");
+                }}
+              />
+            ))}
+            {!options.length && (
+              <Text style={s.sub}>
+                {query ? "No matches." : "No listed providers here yet."}
+              </Text>
+            )}
+            {page === "bank" && (
+              <Row
+                title="Other bank"
+                mobile={false}
+                onPress={() => {
+                  pick({ country, kind: "bank", provider: "Other bank" });
                   go("review");
                 }}
               />
-            </>
-          )}
-          {(page === "review" || page === "details") && item && (
-            <>
-              <View style={s.panel}>
-                <ProviderIcon
-                  name={item.provider}
-                  mobile={item.kind === "momo"}
-                />
-                <Text style={s.heading}>{item.provider}</Text>
-                <Text style={s.bold}>{label(item)}</Text>
-                <Text style={s.sub}>{countryName}</Text>
-              </View>
+            )}
+          </>
+        )}
+        {page === "setup" && item && market && (
+          <>
+            <Text style={s.heading}>{item.provider}</Text>
+            <Text style={s.sub}>
+              Enter your {countryName} mobile money number in local format or
+              with +{market.dial}. Never enter a PIN or verification code.
+            </Text>
+            <TextInput
+              autoFocus
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              placeholder="Mobile number"
+              placeholderTextColor={colors.muted}
+              maxLength={20}
+              style={s.input}
+              value={phone}
+              onChangeText={setPhone}
+            />
+            {!!phone && !suffix && (
               <Text style={s.sub}>
-                {item.kind === "bank"
-                  ? "Only your bank preference is saved. No card details are collected."
-                  : page === "review"
-                    ? "Your number will be sent to Fixora for saving. Only the last four digits are kept on this device. No payment will be requested."
-                    : "No money will be requested during testing."}
+                Use {market.digits} digits after +{market.dial}.
               </Text>
-              {page === "review" ? (
-                <Button
-                  title="Save as default"
-                  disabled={busy}
-                  onPress={() =>
-                    persist(async () => {
-                      if (item.kind === "momo")
-                        await saveMomo(country, item.provider, phone);
-                      await wallet.update([
-                        item,
-                        ...saved.filter(
-                          (x) =>
-                            x.provider !== item.provider ||
-                            x.kind !== item.kind,
-                        ),
-                      ]);
-                    })
-                  }
-                />
-              ) : (
-                <>
-                  {isDifferent(selected) && (
-                    <Button
-                      title="Make default"
-                      onPress={() =>
-                        persist(() =>
-                          wallet.update([item, ...saved.filter(isDifferent)]),
-                        )
-                      }
-                    />
-                  )}
-                  {item.kind === "momo" && (
-                    <Button
-                      light
-                      title="Update number"
-                      onPress={() => {
-                        setPhone("");
-                        go("setup");
-                      }}
-                    />
-                  )}
+            )}
+            <Button
+              title="Review number"
+              disabled={!suffix}
+              onPress={() => {
+                pick({ ...item, last4: suffix });
+                go("review");
+              }}
+            />
+          </>
+        )}
+        {(page === "review" || page === "details") && item && (
+          <>
+            <View style={s.panel}>
+              <ProviderIcon
+                name={item.provider}
+                mobile={item.kind === "momo"}
+              />
+              <Text style={s.heading}>{item.provider}</Text>
+              <Text style={s.bold}>{label(item)}</Text>
+              <Text style={s.sub}>{countryName}</Text>
+            </View>
+            <Text style={s.sub}>
+              {item.kind === "bank"
+                ? "Only your bank preference is saved. No card details are collected."
+                : page === "review"
+                  ? "Your number will be sent to Fixora for saving. Only the last four digits are kept on this device. No payment will be requested."
+                  : "No money will be requested during testing."}
+            </Text>
+            {page === "review" ? (
+              <Button
+                title="Save as default"
+                disabled={busy}
+                onPress={() =>
+                  persist(async () => {
+                    if (item.kind === "momo")
+                      await saveMomo(country, item.provider, phone);
+                    await wallet.update([
+                      item,
+                      ...saved.filter(
+                        (x) =>
+                          x.provider !== item.provider || x.kind !== item.kind,
+                      ),
+                    ]);
+                  })
+                }
+              />
+            ) : (
+              <>
+                {isDifferent(selected) && (
                   <Button
-                    light
-                    title="Remove payment method"
+                    title="Make default"
                     onPress={() =>
-                      Alert.alert(
-                        "Remove preference?",
-                        item.kind==="momo"?"Remove the saved number and this preference?":"Remove this bank preference?",
-                        [
-                          { text: "Cancel" },
-                          {
-                            text: "Remove",
-                            style: "destructive",
-                            onPress: () =>
-                              persist(async()=>{if(item.kind==="momo")await saveMomo(item.country,item.provider,null);await wallet.update(saved.filter(isDifferent))}),
-                          },
-                        ],
+                      persist(() =>
+                        wallet.update([item, ...saved.filter(isDifferent)]),
                       )
                     }
                   />
-                </>
-              )}
-            </>
-          )}
-        </ScrollView>
-      )}
+                )}
+                {item.kind === "momo" && (
+                  <Button
+                    light
+                    title="Update number"
+                    onPress={() => {
+                      setPhone("");
+                      go("setup");
+                    }}
+                  />
+                )}
+                <Button
+                  light
+                  title="Remove payment method"
+                  onPress={() =>
+                    Alert.alert(
+                      "Remove preference?",
+                      item.kind === "momo"
+                        ? "Remove the saved number and this preference?"
+                        : "Remove this bank preference?",
+                      [
+                        { text: "Cancel" },
+                        {
+                          text: "Remove",
+                          style: "destructive",
+                          onPress: () =>
+                            persist(async () => {
+                              if (item.kind === "momo")
+                                await saveMomo(
+                                  item.country,
+                                  item.provider,
+                                  null,
+                                );
+                              await wallet.update(saved.filter(isDifferent));
+                            }),
+                        },
+                      ],
+                    )
+                  }
+                />
+              </>
+            )}
+          </>
+        )}
+      </ScrollView>
       {busy && (
         <View
           style={[
@@ -630,8 +584,8 @@ export default function Payments() {
 }
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f5f7fb" },
-  body: { padding: 20, gap: 16, flexGrow: 1, paddingBottom: 28 },
-  panel: { backgroundColor: "white", padding: 18, borderRadius: 22, gap: 12 },
+  body: { padding: 18, gap: 12, flexGrow: 1, paddingBottom: 28 },
+  panel: { backgroundColor: "white", padding: 14, borderRadius: 16, gap: 9 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -641,16 +595,16 @@ const s = StyleSheet.create({
   title: {
     fontFamily: "JakartaBold",
     color: colors.ink,
-    fontSize: 32,
+    fontSize: 24,
     letterSpacing: -1,
   },
   heading: {
     fontFamily: "JakartaBold",
     color: colors.ink,
-    fontSize: 21,
+    fontSize: 18,
     letterSpacing: -0.6,
   },
-  bold: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 16 },
+  bold: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 15 },
   sub: {
     fontFamily: "Jakarta",
     color: "#5f6879",
@@ -660,8 +614,8 @@ const s = StyleSheet.create({
   link: { fontFamily: "JakartaBold", color: "#185fcc", fontSize: 15 },
   button: {
     backgroundColor: colors.ink,
-    padding: 16,
-    borderRadius: 30,
+    padding: 13,
+    borderRadius: 16,
     alignItems: "center",
   },
   light: { backgroundColor: "white", borderColor: colors.ink, borderWidth: 1 },
@@ -678,8 +632,8 @@ const s = StyleSheet.create({
     fontFamily: "JakartaSemi",
     backgroundColor: "white",
     color: colors.ink,
-    padding: 16,
-    fontSize: 17,
+    padding: 13,
+    fontSize: 15,
     borderRadius: 16,
   },
 });

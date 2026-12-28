@@ -1,0 +1,722 @@
+[
+  [
+    "iPhone 18 Duo",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-duo-fold.jpg",
+    "iphone18duo.png"
+  ],
+  [
+    "iPhone 2G",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone.gif",
+    "iphone2g.png"
+  ],
+  [
+    "HP Pavilion series",
+    "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=700&q=85",
+    "hppavilionseries.png"
+  ],
+  [
+    "HP ProBook series",
+    "https://images.unsplash.com/photo-1484788984921-03950022c9ef?auto=format&fit=crop&w=700&q=85",
+    "hpprobookseries.png"
+  ],
+  [
+    "ThinkPad series",
+    "https://images.unsplash.com/photo-1541807084-5c52b6b3adef?auto=format&fit=crop&w=700&q=85",
+    "thinkpadseries.png"
+  ],
+  [
+    "IdeaPad series",
+    "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=700&q=85",
+    "ideapadseries.png"
+  ],
+  [
+    "Inspiron series",
+    "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=700&q=85",
+    "inspironseries.png"
+  ],
+  [
+    "XPS series",
+    "https://images.unsplash.com/photo-1593642532400-2682810df593?auto=format&fit=crop&w=700&q=85",
+    "xpsseries.png"
+  ],
+  [
+    "VivoBook series",
+    "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=700&q=85",
+    "vivobookseries.png"
+  ],
+  [
+    "ROG series",
+    "https://images.unsplash.com/photo-1593642702821-c8da6771f0c6?auto=format&fit=crop&w=700&q=85",
+    "rogseries.png"
+  ],
+  [
+    "MacBook Pro",
+    "https://images.unsplash.com/photo-1541807084-5c52b6b3adef?auto=format&fit=crop&w=700&q=85",
+    "macbookpro.png"
+  ],
+  [
+    "iPad series",
+    "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=700&q=85",
+    "ipadseries.png"
+  ],
+  [
+    "Galaxy Tab series",
+    "https://images.unsplash.com/photo-1561154464-82e9adf32764?auto=format&fit=crop&w=700&q=85",
+    "galaxytabseries.png"
+  ],
+  [
+    "iPhone 18 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone18-pro.jpg",
+    "iphone18pro.png"
+  ],
+  [
+    "iPhone 18 Pro Max",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone18-pro-max.jpg",
+    "iphone18promax.png"
+  ],
+  [
+    "iPhone 18 Pro Max (US)",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone18-pro-max.jpg",
+    "iphone18promaxus.png"
+  ],
+  [
+    "iPhone 17e",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-17e.jpg",
+    "iphone17e.png"
+  ],
+  [
+    "iPhone 13 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13-pro.jpg",
+    "iphone13pro.png"
+  ],
+  [
+    "iPhone 13 Pro Max",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-13-pro-max.jpg",
+    "iphone13promax.png"
+  ],
+  [
+    "iPhone 12 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-12-pro--.jpg",
+    "iphone12pro.png"
+  ],
+  [
+    "iPhone 12 Pro Max",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-12-pro-max-.jpg",
+    "iphone12promax.png"
+  ],
+  [
+    "iPhone 11 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-11-pro-max-.jpg",
+    "iphone11pro.png"
+  ],
+  [
+    "iPhone 11 Pro Max",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-11-pro.jpg",
+    "iphone11promax.png"
+  ],
+  [
+    "iPhone X",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-x.jpg",
+    "iphonex.png"
+  ],
+  [
+    "iPhone XR",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-xr-new.jpg",
+    "iphonexr.png"
+  ],
+  [
+    "iPhone XS",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-xs-new.jpg",
+    "iphonexs.png"
+  ],
+  [
+    "iPhone XS Max",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-xs-max-new1.jpg",
+    "iphonexsmax.png"
+  ],
+  [
+    "iPhone 8",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-8-new.jpg",
+    "iphone8.png"
+  ],
+  [
+    "iPhone 8 Plus",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-8-plus-new.jpg",
+    "iphone8plus.png"
+  ],
+  [
+    "iPhone SE (2nd generation)",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-se-2020.jpg",
+    "iphonese2ndgeneration.png"
+  ],
+  [
+    "iPhone SE (3rd generation)",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-se-2022.jpg",
+    "iphonese3rdgeneration.png"
+  ],
+  [
+    "iPhone 7",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-7r4.jpg",
+    "iphone7.png"
+  ],
+  [
+    "iPhone 7 Plus",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-7-plus-r2.jpg",
+    "iphone7plus.png"
+  ],
+  [
+    "iPhone 6",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-6-4.jpg",
+    "iphone6.png"
+  ],
+  [
+    "iPhone 6 Plus",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-6-plus2.jpg",
+    "iphone6plus.png"
+  ],
+  [
+    "iPhone 6s",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-6s1.jpg",
+    "iphone6s.png"
+  ],
+  [
+    "iPhone 6s Plus",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-6s-plus.jpg",
+    "iphone6splus.png"
+  ],
+  [
+    "iPhone SE (1st generation)",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-5se-ofic.jpg",
+    "iphonese1stgeneration.png"
+  ],
+  [
+    "iPhone 5",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-5-ofic.jpg",
+    "iphone5.png"
+  ],
+  [
+    "iPhone 5c",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-5c-new2.jpg",
+    "iphone5c.png"
+  ],
+  [
+    "iPhone 5s",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-5s-ofic.jpg",
+    "iphone5s.png"
+  ],
+  [
+    "iPhone 4",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-4-ofic-final.jpg",
+    "iphone4.png"
+  ],
+  [
+    "iPhone 4s",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-4s-new.jpg",
+    "iphone4s.png"
+  ],
+  [
+    "iPhone 3G",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone3g.jpg",
+    "iphone3g.png"
+  ],
+  [
+    "iPhone 3GS",
+    "https://fdn2.gsmarena.com/vv/bigpic/apple-iphone-3gs-ofic.jpg",
+    "iphone3gs.png"
+  ],
+  [
+    "Galaxy S26 Ultra",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s26-ultra-new.jpg",
+    "galaxys26ultra.png"
+  ],
+  [
+    "Galaxy S26+",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s26-plus.jpg",
+    "galaxys26plus.png"
+  ],
+  [
+    "Galaxy S26",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s26.jpg",
+    "galaxys26.png"
+  ],
+  [
+    "Galaxy S25 Ultra",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s25-ultra-sm-s938.jpg",
+    "galaxys25ultra.png"
+  ],
+  [
+    "Galaxy S25+",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s25-plus-sm-s936.jpg",
+    "galaxys25plus.png"
+  ],
+  [
+    "Galaxy S25",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s25-sm-s931.jpg",
+    "galaxys25.png"
+  ],
+  [
+    "Galaxy S24+",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s24-plus-5g-sm-s926.jpg",
+    "galaxys24plus.png"
+  ],
+  [
+    "Galaxy S24",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s24-5g-sm-s921.jpg",
+    "galaxys24.png"
+  ],
+  [
+    "Galaxy S23 Ultra",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s23-ultra-5g.jpg",
+    "galaxys23ultra.png"
+  ],
+  [
+    "Galaxy S23+",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s23-plus-5g.jpg",
+    "galaxys23plus.png"
+  ],
+  [
+    "Galaxy S23",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s23-5g.jpg",
+    "galaxys23.png"
+  ],
+  [
+    "Galaxy S22 Ultra",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s22-ultra-5g.jpg",
+    "galaxys22ultra.png"
+  ],
+  [
+    "Galaxy S22+",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s22-plus-5g.jpg",
+    "galaxys22plus.png"
+  ],
+  [
+    "Galaxy S22",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s22-5g.jpg",
+    "galaxys22.png"
+  ],
+  [
+    "Galaxy S21 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s21-5g-r.jpg",
+    "galaxys21series.png"
+  ],
+  [
+    "Galaxy S20 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s20-.jpg",
+    "galaxys20series.png"
+  ],
+  [
+    "Galaxy Z Fold7",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-fold7.jpg",
+    "galaxyzfold7.png"
+  ],
+  [
+    "Galaxy Z Fold6",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-fold6.jpg",
+    "galaxyzfold6.png"
+  ],
+  [
+    "Galaxy Z Fold5",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-fold5-5g.jpg",
+    "galaxyzfold5.png"
+  ],
+  [
+    "Galaxy Z Fold4",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-fold4.jpg",
+    "galaxyzfold4.png"
+  ],
+  [
+    "Galaxy Z Flip7",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-flip7.jpg",
+    "galaxyzflip7.png"
+  ],
+  [
+    "Galaxy Z Flip6",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-flip6.jpg",
+    "galaxyzflip6.png"
+  ],
+  [
+    "Galaxy Z Flip5",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-flip5-5g.jpg",
+    "galaxyzflip5.png"
+  ],
+  [
+    "Galaxy Z Flip4",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-z-flip4-5g.jpg",
+    "galaxyzflip4.png"
+  ],
+  [
+    "Galaxy A56",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a56-.jpg",
+    "galaxya56.png"
+  ],
+  [
+    "Galaxy A55",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a55.jpg",
+    "galaxya55.png"
+  ],
+  [
+    "Galaxy A54",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a54.jpg",
+    "galaxya54.png"
+  ],
+  [
+    "Galaxy A35",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a35.jpg",
+    "galaxya35.png"
+  ],
+  [
+    "Galaxy A34",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a34.jpg",
+    "galaxya34.png"
+  ],
+  [
+    "Galaxy A25",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a25.jpg",
+    "galaxya25.png"
+  ],
+  [
+    "Galaxy A15",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a15-5g-new.jpg",
+    "galaxya15.png"
+  ],
+  [
+    "Galaxy A14",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-a14-4g.jpg",
+    "galaxya14.png"
+  ],
+  [
+    "Galaxy Note20 Ultra",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-note20-ultra-.jpg",
+    "galaxynote20ultra.png"
+  ],
+  [
+    "Galaxy Note20",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-note20-5g-r.jpg",
+    "galaxynote20.png"
+  ],
+  [
+    "Galaxy Note10",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-note10-.jpg",
+    "galaxynote10.png"
+  ],
+  [
+    "Galaxy Note9",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-note9-r1.jpg",
+    "galaxynote9.png"
+  ],
+  [
+    "Galaxy Note8",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-note-8-sm-n950.jpg",
+    "galaxynote8.png"
+  ],
+  [
+    "Galaxy M55",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-m55.jpg",
+    "galaxym55.png"
+  ],
+  [
+    "Galaxy M35",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-m35-.jpg",
+    "galaxym35.png"
+  ],
+  [
+    "Galaxy M15",
+    "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-m15.jpg",
+    "galaxym15.png"
+  ],
+  [
+    "Pixel 10 Pro XL",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-10-pro-xl-.jpg",
+    "pixel10proxl.png"
+  ],
+  [
+    "Pixel 10 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-10-pro-.jpg",
+    "pixel10pro.png"
+  ],
+  [
+    "Pixel 10",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-10-.jpg",
+    "pixel10.png"
+  ],
+  [
+    "Pixel 9 Pro XL",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-9-pro-xl-.jpg",
+    "pixel9proxl.png"
+  ],
+  [
+    "Pixel 9 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-9-pro-.jpg",
+    "pixel9pro.png"
+  ],
+  [
+    "Pixel 9",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-9-.jpg",
+    "pixel9.png"
+  ],
+  [
+    "Pixel 7 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel7-new.jpg",
+    "pixel7series.png"
+  ],
+  [
+    "Pixel 6 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-6.jpg",
+    "pixel6series.png"
+  ],
+  [
+    "Pixel 5",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-5-5g.jpg",
+    "pixel5.png"
+  ],
+  [
+    "Pixel 4 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-4-r1.jpg",
+    "pixel4series.png"
+  ],
+  [
+    "Pixel 3 series",
+    "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-3-.jpg",
+    "pixel3series.png"
+  ],
+  [
+    "Camon 40 Premier",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-camon-40-premier.jpg",
+    "camon40premier.png"
+  ],
+  [
+    "Camon 40",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-camon-40-4g.jpg",
+    "camon40.png"
+  ],
+  [
+    "Camon 30 Premier",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-camon-30-premier-5g.jpg",
+    "camon30premier.png"
+  ],
+  [
+    "Camon 30",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-camon-30-5g.jpg",
+    "camon30.png"
+  ],
+  [
+    "Camon 20",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-camon20-pro.jpg",
+    "camon20.png"
+  ],
+  [
+    "Spark 40",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-spark-40-5g.jpg",
+    "spark40.png"
+  ],
+  [
+    "Spark 30",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-spark-30-5g.jpg",
+    "spark30.png"
+  ],
+  [
+    "Spark 20",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-spark-20.jpg",
+    "spark20.png"
+  ],
+  [
+    "Spark 10",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-spark10-5g.jpg",
+    "spark10.png"
+  ],
+  [
+    "Phantom V Fold2",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-phantom-v-fold2-.jpg",
+    "phantomvfold2.png"
+  ],
+  [
+    "Phantom V Flip2",
+    "https://fdn2.gsmarena.com/vv/bigpic/tecno-phantom-v-flip2-5g-.jpg",
+    "phantomvflip2.png"
+  ],
+  [
+    "Hot 50",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-hot-50-4g.jpg",
+    "hot50.png"
+  ],
+  [
+    "Hot 40",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-hot-40.jpg",
+    "hot40.png"
+  ],
+  [
+    "Note 40",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-note40-5g-.jpg",
+    "note40.png"
+  ],
+  [
+    "Note 50",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-note50.jpg",
+    "note50.png"
+  ],
+  [
+    "Zero 30",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-zero-30-4g.jpg",
+    "zero30.png"
+  ],
+  [
+    "Smart 9",
+    "https://fdn2.gsmarena.com/vv/bigpic/infinix-smart9.jpg",
+    "smart9.png"
+  ],
+  [
+    "A70",
+    "https://fdn2.gsmarena.com/vv/bigpic/itel-a70.jpg",
+    "a70.png"
+  ],
+  [
+    "A80",
+    "https://fdn2.gsmarena.com/vv/bigpic/itel-a80.jpg",
+    "a80.png"
+  ],
+  [
+    "P55",
+    "https://fdn2.gsmarena.com/vv/bigpic/itel-p55.jpg",
+    "p55.png"
+  ],
+  [
+    "S23",
+    "https://fdn2.gsmarena.com/vv/bigpic/itel-s23.jpg",
+    "s23.png"
+  ],
+  [
+    "S24",
+    "https://fdn2.gsmarena.com/vv/bigpic/itel-s24.jpg",
+    "s24.png"
+  ],
+  [
+    "Redmi Note 14",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-redmi-note-14-5g-gl.jpg",
+    "redminote14.png"
+  ],
+  [
+    "Redmi Note 13",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-redmi-note-13-4g.jpg",
+    "redminote13.png"
+  ],
+  [
+    "Redmi 13C",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-redmi-13c-5g.jpg",
+    "redmi13c.png"
+  ],
+  [
+    "Xiaomi 14",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-14-new.jpg",
+    "xiaomi14.png"
+  ],
+  [
+    "Xiaomi 15",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-15.jpg",
+    "xiaomi15.png"
+  ],
+  [
+    "POCO X6",
+    "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-poco-x6.jpg",
+    "pocox6.png"
+  ],
+  [
+    "P30 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/huawei-p30-pro.jpg",
+    "p30pro.png"
+  ],
+  [
+    "P40",
+    "https://fdn2.gsmarena.com/vv/bigpic/huawei-p40-4g.jpg",
+    "p40.png"
+  ],
+  [
+    "P50 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/huawei-p50-pro.jpg",
+    "p50pro.png"
+  ],
+  [
+    "Mate 50",
+    "https://fdn2.gsmarena.com/vv/bigpic/huawei-mate-50.jpg",
+    "mate50.png"
+  ],
+  [
+    "Mate 60 Pro",
+    "https://fdn2.gsmarena.com/vv/bigpic/huawei-mate-60-pro.jpg",
+    "mate60pro.png"
+  ],
+  [
+    "A58",
+    "https://fdn2.gsmarena.com/vv/bigpic/oppo-a58-4g.jpg",
+    "a58.png"
+  ],
+  [
+    "A78",
+    "https://fdn2.gsmarena.com/vv/bigpic/oppo-a78-4g.jpg",
+    "a78.png"
+  ],
+  [
+    "Reno 11",
+    "https://fdn2.gsmarena.com/vv/bigpic/oppo-reno11-international.jpg",
+    "reno11.png"
+  ],
+  [
+    "Reno 12",
+    "https://fdn2.gsmarena.com/vv/bigpic/oppo-reno12.jpg",
+    "reno12.png"
+  ],
+  [
+    "Find X7",
+    "https://fdn2.gsmarena.com/vv/bigpic/oppo-find-x7.jpg",
+    "findx7.png"
+  ],
+  [
+    "G22",
+    "https://fdn2.gsmarena.com/vv/bigpic/nokia-g22-2023.jpg",
+    "g22.png"
+  ],
+  [
+    "G42",
+    "https://fdn2.gsmarena.com/vv/bigpic/nokia-g42-5g.jpg",
+    "g42.png"
+  ],
+  [
+    "C32",
+    "https://fdn2.gsmarena.com/vv/bigpic/nokia-c32-2023.jpg",
+    "c32.png"
+  ],
+  [
+    "XR21",
+    "https://fdn2.gsmarena.com/vv/bigpic/nokia-xr21.jpg",
+    "xr21.png"
+  ],
+  [
+    "Nord 4",
+    "https://fdn2.gsmarena.com/vv/bigpic/oneplus-nord4.jpg",
+    "nord4.png"
+  ],
+  [
+    "Nord CE 3",
+    "https://fdn2.gsmarena.com/vv/bigpic/oneplus-nord-ce3-5g.jpg",
+    "nordce3.png"
+  ],
+  [
+    "Moto G54",
+    "https://fdn2.gsmarena.com/vv/bigpic/motorola-moto-g54.jpg",
+    "motog54.png"
+  ],
+  [
+    "Moto G84",
+    "https://fdn2.gsmarena.com/vv/bigpic/motorola-moto-g84.jpg",
+    "motog84.png"
+  ],
+  [
+    "Edge 50",
+    "https://fdn2.gsmarena.com/vv/bigpic/motorola-edge-50-5g.jpg",
+    "edge50.png"
+  ],
+  [
+    "Razr 50",
+    "https://fdn2.gsmarena.com/vv/bigpic/motorola-razr-50.jpg",
+    "razr50.png"
+  ]
+]

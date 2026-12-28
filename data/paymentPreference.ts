@@ -166,7 +166,7 @@ export function usePreference() {
     }, [key, initial]),
   );
   const wallet = state?.key === key ? state.wallet : undefined;
-  const country = wallet?.country || initial;
+  const country = initial;
   const items = wallet?.items || [];
   const saved = items.filter((i) => i.country === country);
   const selected = saved[0];
@@ -200,7 +200,6 @@ export function usePreference() {
       ]);
     },
     update,
-    chooseCountry: (code: string) =>
-      write({ country: code, seen: true, items }),
+    finishIntro: () => write({ country, seen: true, items }),
   };
 }

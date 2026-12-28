@@ -3,7 +3,7 @@ type ModelOption = ProductModelOption;
 type PhoneGroup = { family: string; models: string[]; image?: string; sourceUrl?: string; sourceLabel?: string };
 
 const brandsByCategory: Record<string, string[]> = {
-  Phone: ["Apple", "Samsung", "Google", "Tecno", "Other"],
+  Phone: ["Apple","Samsung","Google","Tecno","Infinix","itel","Xiaomi","Huawei","OPPO","Nokia","OnePlus","Motorola","Other"],
   Laptop: ["HP", "Lenovo", "Dell", "ASUS", "Other"],
   MacBook: ["Apple"],
   Tablet: ["Apple", "Samsung", "Other"],
