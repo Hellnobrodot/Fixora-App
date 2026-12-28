@@ -1,3 +1,4 @@
+import {read,save,onAccount,currentAccount,localMedia} from "./device"
 import {batchActivity} from "./batchActivity";
 import {sentSound} from "./chatSound";
 import {encodeBody,decodeBody,inbox,threads,receipt} from "./chat"
@@ -26,7 +27,15 @@ export async function testSupabaseConnection() {
 
 // Public reads use only tables/view already present in the supplied schema.
 export let productCache:any[]=[];
+onAccount(()=>{productCache=read<any[]>("products")||[]})
+export function storedStories(profileId?:string){
+ const all=read<any[]>("stories")||[]
+ const list=profileId?(read<any[]>("stories:"+profileId)||all.filter(v=>v.author_id===profileId)):all
+ return list.filter(s=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))
+}
+
 export async function listProducts(category?: string) {
+  const uid=currentAccount()
   requireSupabaseConfig();
   let query = supabase.from("products").select("*").eq("is_active", true).order("created_at", { ascending: false });
   if (category) query = query.eq("category", category);
@@ -42,7 +51,7 @@ export async function listProducts(category?: string) {
   const sellersById = new Map((sellers || []).map(seller => [seller.id, seller]));
   const shopsByOwner = new Map((shops || []).map(shop => [shop.user_id, shop]));
   const enriched=products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
-  if(!category)productCache=enriched;
+  if(!category){productCache=enriched;save("products",enriched,uid)}
   return enriched;
 }
 
@@ -237,7 +246,7 @@ export async function listProfileConnections(profileId: string, type: "followers
 
 export async function getCurrentProfile() {
   const userId = await currentUserId();
-  return getProfile(userId);
+  const row=await getProfile(userId);if(row)save("ownRow",row,userId);return row;
 }
 
 export async function saveProfile(input: {
@@ -781,9 +790,10 @@ async function fetchInbox(user_id:string) {
 
 export async function listConversationMessages(conversationId:string,before?:string){
  const user=await currentUserId();
- let query=supabase.from("messages").select("*").eq("conversation_id",conversationId).is("deleted_at",null);
+ let query=supabase.from("messages").select("*").eq("conversation_id",conversationId).or("deleted_at.is.null,message_type.eq.system");
  if(before)query=query.lt("created_at",before);
- const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(40);
+ const limit=before?40:Math.max(40,threads.get(user+conversationId)?.length||0)
+ const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(limit);
  if(error)throw error;
  const previous=new Map((threads.get(user+conversationId)||[]).map(m=>[m.id,m]))
  const rows=await Promise.all(data.reverse().map(async m=>{
@@ -791,9 +801,14 @@ export async function listConversationMessages(conversationId:string,before?:str
    if(cached&&cached.sender_id===m.sender_id&&cached.envelope===m.body&&cached.edited_at===m.edited_at&&!cached.body?.startsWith("🔒"))return cached
    return {...m,envelope:m.body,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user}
  }));
- if(before)return rows;
+ if(before){
+ const newer=threads.get(user+conversationId)||[]
+ threads.set(user+conversationId,[...rows,...newer.filter(m=>!rows.some(r=>r.id===m.id))].slice(-500))
+ return rows
+ }
  if(!threads.has(user+conversationId)&&threads.size>=12)threads.delete(threads.keys().next().value!);
- threads.set(user+conversationId,rows);
+ const prior=threads.get(user+conversationId)||[]
+ if(prior.length!==rows.length||rows.some((r,i)=>r!==prior[i]))threads.set(user+conversationId,rows)
  return rows;
 }
 
@@ -843,6 +858,18 @@ export function subscribeMyConversationMessages(onChange: () => void) {
 }
 
 export async function listStories(profileId?:string) {
+ const uid=currentAccount()
+ const rows=await freshStories(profileId)
+ if(uid===currentAccount()){
+ save(profileId?"stories:"+profileId:"stories",rows,uid)
+ for(const row of rows){
+ if(row.profile_avatar_url)localMedia(row.profile_avatar_url)
+ if(row.image&&row.media_type!=="text")localMedia(row.image)
+ }
+ }
+ return rows
+}
+async function freshStories(profileId?:string) {
   requireSupabaseConfig();
   let query=supabase.from("stories").select("*")
   if(profileId)query=query.eq("author_id",profileId)

@@ -1,4 +1,7 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
+import {read, save as saveSnapshot} from "../data/device"
+import {storedStories} from "../data/fixoraRepository"
 import {MessageMenu} from "./MessageMenu"
 import {Vibration,Keyboard} from "react-native"
 import {usePreventRemove} from "@react-navigation/native"
@@ -28,7 +31,7 @@ import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Animated, AppState, BackHandler, Easing,  KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
 import { FilledIcon as Ionicons } from "./FilledIcon";
@@ -106,7 +109,9 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
     Animated.timing(pageFade,{toValue:1,duration:160,useNativeDriver:true}).start()
   }, [pageProgress, pageWidth, trackPosition]);
 
+  const screenFocused=useIsFocused()
   useEffect(() => {
+    if(!screenFocused)return
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (communityOverlayOpen || router.canGoBack()) return false;
       if (pageIndex.current > 0) {
@@ -116,7 +121,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
       return false;
     });
     return () => subscription.remove();
-  }, [communityOverlayOpen, router, selectMenu]);
+  }, [screenFocused, communityOverlayOpen, router, selectMenu]);
 
   return <SafeAreaView edges={["top"]} style={styles.safe}>
     <View style={styles.root}>
@@ -252,12 +257,12 @@ function formatRelativeTimestamp(value: string | undefined, now: number) {
   return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
 }
 
-function StoryTile({ story, count = 1, onPress }: { story: CommunityStory; count?: number; onPress: () => void }) {
+function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; onPress: () => void }) {
   return <Pressable onPress={onPress} style={feedStyles.storyTile}>
     {story.media_type === "text" ? <View style={[feedStyles.storyImage, feedStyles.textStoryTile]}><Text style={feedStyles.storyTileText} numberOfLines={4}>{story.caption}</Text></View> : <Image source={{ uri: story.media_type === "video" ? story.profile_avatar_url || "" : story.image }} style={feedStyles.storyImage} />}
     <View style={feedStyles.storyShade} />
     <View style={feedStyles.storyRing}>{story.profile_avatar_url ? <Image source={{ uri: story.profile_avatar_url }} style={feedStyles.storyAvatar} /> : <View style={[feedStyles.storyAvatar, feedStyles.storyAvatarFallback]}><Ionicons name="person" size={18} color={colors.muted} /></View>}</View>
-    {count > 1 && <View style={feedStyles.storyCountBadge}><Text style={feedStyles.storyCountText}>{count}</Text></View>}
+
     {story.media_type === "video" && <View style={feedStyles.storyVideoBadge}><Ionicons name="play" size={11} color="#fff" /></View>}
     <Text style={feedStyles.storyName} numberOfLines={2}>{story.name}</Text>
   </Pressable>;
@@ -283,6 +288,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
     if(mode==="Photos and links")return body.startsWith("fxmedia:photo:")||/https?:\/\//i.test(body)
     return true
   }
+  const [preview,showPreview]=useState("")
   const [menu,showMenu]=useState<any>(null)
   function returnToInbox(){
     Keyboard.dismiss()
@@ -315,7 +321,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
       if(currentThread.current!==selected)return;
       expanded.current=true;
       setMessages(current=>[...rows,...current.filter(m=>!rows.some(r=>r.id===m.id))]);
-      showEarlier(rows.length===40);
+      showEarlier(rows.length>=40);
     }catch{setError("Unable to load older messages.")}finally{older(false)}
   }
   const messagesScroll = useRef<ScrollView | null>(null);
@@ -365,12 +371,12 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
       try{
         const rows=await listConversationMessages(selected!);
         if(!live||request!==version)return;
-        if(!expanded.current)showEarlier(rows.length===40);
+        if(!expanded.current)showEarlier(rows.length>=40);
         setMessages(prev=>{
           const tail=rows[rows.length-1];
           if(!tail)return [];
           const pending=prev.filter(m=>m.conversation_id===selected&&m.is_mine&&m.created_at>tail.created_at);
-          const history=expanded.current?prev.filter(m=>m.conversation_id===selected&&m.created_at<rows[0].created_at):[];
+          const history=expanded.current&&rows.length>=500?prev.filter(m=>m.conversation_id===selected&&m.created_at<rows[0].created_at):[];
           const merged=[...history,...rows,...pending];return prev.length===merged.length&&prev.every((m,i)=>m===merged[i])?prev:merged
         });
         const last=rows.filter(m=>!m.is_mine).pop();
@@ -416,7 +422,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
       const sent=await sendConversationMessage(selected,body);
       if(currentThread.current===selected){
         const cached=threads.get(user+selected)||[];
-        if(!cached.some(m=>m.id===sent.id))threads.set(user+selected,[...cached.slice(-39),{...sent,is_mine:true}]);
+        if(!cached.some(m=>m.id===sent.id))threads.set(user+selected,[...cached.slice(-499),{...sent,is_mine:true}]);
         setMessages(rows=>rows.some(m=>m.id===sent.id)?rows:[...rows,{...sent,is_mine:true}]);
       }
       return true;
@@ -447,15 +453,21 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
             const storyReply = storyReplyParts(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
-            return <Pressable delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
+            return <Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
             <ContentBoundary label="this message"><ChatContent mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>
-            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
           </Pressable>;
           })}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
-        {menu&&<MessageMenu row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
+        {!!preview&&<Modal transparent animationType="fade" onRequestClose={()=>showPreview("")}><Pressable onPress={()=>showPreview("")} style={{flex:1,alignItems:"center",justifyContent:"center",backgroundColor:"#08152970"}}><View pointerEvents="none" style={{transform:[{scale:1.65}]}}><ChatContent body={preview} thread={selected}><View/></ChatContent></View></Pressable></Modal>}
+        {menu&&<MessageMenu onChange={updated=>{
+          const apply=(rows:any[])=>updated?rows.map(r=>r.id===menu.id?updated:r):rows.filter(r=>r.id!==menu.id)
+          threads.set(user+selected,apply(threads.get(user+selected)||messages))
+          if(currentThread.current===selected)setMessages(apply)
+          void loadConversations()
+        }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
       </View> : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
@@ -510,16 +522,20 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       const {rows,more}=await feedPage(offset)
       if(epoch.current!==ticket)return
       cursor.current=more?offset+12:-1
-      setFeedRows(old=>reset?rows:[...old,...rows.filter(r=>!old.some(x=>x.id===r.id))])
+      setFeedRows(old=>{
+        const ids=new Set(rows.map(r=>r.id))
+        const tail=more?old.slice(offset+rows.length).filter(r=>!ids.has(r.id)):[]
+        return [...old.slice(0,offset),...rows,...tail].slice(0,Math.max(200,offset+rows.length))
+      })
       markOffline(false)
     }catch{if(ticket===epoch.current)markOffline(true)}
     finally{if(ticket===epoch.current)fetching.current=false}
   },[cacheKey])
-  useEffect(()=>{let active=true;setFeedRows([]);Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.slice(0,12))}}).catch(()=>{})
+  useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.slice(0,200))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
   useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
   const [story, setStory] = useState<CommunityStory | null>(null);
-  const [stories, setStories] = useState<CommunityStory[]>([]);
+  const [stories, setStories] = useState<CommunityStory[]>(()=>storedStories());
   const storyGroups = Array.from(stories.reduce((groups, item) => {
     const key = item.author_id || item.id;
     const group = groups.get(key) || [];
@@ -540,7 +556,9 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     return () => {live=false};
   }, [communityIsActive,followingOnly,session?.user.id]);
   const feedList=useRef<ScrollView>(null)
-  const [feedRows, setFeedRows] = useState<any[]>([]);
+  const [feedRows, setFeedRows] = useState<any[]>(()=>read<any[]>(cacheKey)||[]);
+  useEffect(()=>{if(feedRows.length||cursor.current!==0)saveSnapshot(cacheKey,feedRows.filter(r=>r.visibility==="public").slice(0,200),session?.user.id)},[cacheKey,feedRows])
+  useEffect(()=>{const id=setInterval(()=>setStories(old=>old.filter((s:any)=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))),30000);return ()=>clearInterval(id)},[])
   useEffect(()=>{if(cursor.current!==0&&!offline)void Store.setItem(cacheKey,JSON.stringify(feedRows.filter(r=>r.visibility==="public").slice(0,200))).catch(()=>{})},[feedRows,cacheKey,offline])
   const [activeFeedPostId, setActiveFeedPostId] = useState<string | null>(null);
   const [mediaViewer, setMediaViewer] = useState<MediaViewerSelection | null>(null);
@@ -665,7 +683,9 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const refreshStories=()=>listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})
   const opened=useRef("")
   useEffect(()=>{if(storyId&&opened.current!==storyId){const row=stories.find(s=>s.id===storyId);if(row){opened.current=storyId;setStory(row)}}},[storyId,stories])
+  const screenFocused=useIsFocused()
   useEffect(() => {
+    if(!screenFocused)return
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (story) { closeStory(); return true; }
       if (messagesOpen) { if(chatBack.current?.())return true; setMessagesOpen(false); setInitialMessageRecipient(null); return true; }
@@ -675,7 +695,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       return false;
     });
     return () => subscription.remove();
-  }, [story, messagesOpen, composeOpen, storyPickerOpen, searchOpen]);
+  }, [screenFocused, story, messagesOpen, composeOpen, storyPickerOpen, searchOpen]);
   const posts = feedRows.map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
@@ -683,7 +703,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     handle: post.username ? "@" + post.username : "@community-member",
     authorImage: post.avatar_url || "",
     verified: Boolean(post.is_verified),
-    createdAt: post.created_at,
+    editedAt:post.edited_at,createdAt: post.created_at,
     text: post.body || "",
     image: post.media_urls?.[0] || "",
     images: Array.isArray(post.media_urls) && post.media_urls.length ? [...new Set<string>(post.media_urls.filter(Boolean))] : post.image_url ? [post.image_url] : [],
@@ -723,11 +743,11 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
         <LiveRooms/>
-        {storyGroups.map(group => <ContentBoundary label="this story" key={group[0].author_id || group[0].id}><StoryTile story={group[0]} count={group.length} onPress={() => setStory(group[0])} /></ContentBoundary>)}
+        {storyGroups.map(group => <ContentBoundary label="this story" key={group[0].author_id || group[0].id}><StoryTile story={group[0]} onPress={() => setStory(group[0])} /></ContentBoundary>)}
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
-        return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
+        return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
           mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}

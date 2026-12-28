@@ -1,6 +1,7 @@
+import {Image} from "../../components/DeviceImage"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import { SafeAreaView, Text, View, StyleSheet, Image } from "react-native";
+import { SafeAreaView, Text, View, StyleSheet, } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";

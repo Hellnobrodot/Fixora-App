@@ -1,3 +1,5 @@
+import {useCachedRows} from "../../data/screenCache"
+import {Image} from "../../components/DeviceImage"
 import {Places} from "../../components/Places"
 import { Scene } from "../../components/Scene";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
@@ -7,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
-  Image,
+
   StyleSheet,
   Text,
   TextInput,
@@ -31,8 +33,8 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [repairers, setRepairers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [repairers, setRepairers,cached] = useCachedRows<any>("repairers");
+  const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [address, setAddress] = useState("");

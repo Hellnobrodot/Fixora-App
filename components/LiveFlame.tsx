@@ -1,5 +1,6 @@
+import {Image} from "./DeviceImage"
 import { useEffect, useState, useRef } from "react";
-import { View, Image } from "react-native";
+import { View, } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 export type Mood = "idle" | "typing" | "secret" | "waiting" | "happy" | "sad";
 export function LiveFlame({

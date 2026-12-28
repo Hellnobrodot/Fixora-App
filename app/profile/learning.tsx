@@ -1,7 +1,9 @@
+import {useCachedRows} from "../../data/screenCache"
+import {Image} from "../../components/DeviceImage"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { Pressable } from "../../components/TouchFeedback";
-import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator,  StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { DetailEmpty, DetailSection, ProfileDetailShell } from "../../components/ProfileDetailShell";
@@ -20,8 +22,8 @@ type LearningItem = {
 
 export default function Learning() {
   const router = useRouter();
-  const [items, setItems] = useState<LearningItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems,cached] = useCachedRows<LearningItem>("items");
+  const [loading, setLoading] = useState(!cached);
   const [savingId, setSavingId] = useState("");
   const [error, setError] = useState("");
 

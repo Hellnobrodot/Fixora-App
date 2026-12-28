@@ -1,10 +1,11 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import { useState, useCallback } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   Text,
   View,
-  Image,
+
   StyleSheet,
   useWindowDimensions,
 } from "react-native";

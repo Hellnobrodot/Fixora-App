@@ -1,3 +1,6 @@
+import {read,save as snapshot,currentAccount} from "../data/device"
+import {useCachedRows} from "../data/screenCache"
+import {Image} from "../components/DeviceImage"
 import {Dialog as Alert} from "../components/Dialogs"
 import {SellerBalance} from "../components/SellerBalance"
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
@@ -5,7 +8,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
-import { ActivityIndicator,  Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator,   ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "../components/IconButton";
 import { colors } from "../constants/theme";
@@ -17,17 +20,20 @@ export default function VendorShop() {
   const requestedSection = Array.isArray(section) ? section[0] : section;
   const activeSection: "shop" | "balance" | "products" | "orders" = requestedSection === "balance" || requestedSection === "products" || requestedSection === "orders" ? requestedSection : "shop";
   const screenTitle = activeSection === "shop" ? "Shop" : activeSection === "balance" ? "Balance" : activeSection === "products" ? "Products" : "Orders";
-  const [application, setApplication] = useState<any>(null);
-  const [shop, setShop] = useState<any>(null);
-  const [products, setProducts] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [orderCount, setOrderCount] = useState(0);
-  const [name, setName] = useState("");
-  const [area, setArea] = useState("");
-  const [description, setDescription] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [bannerUrl, setBannerUrl] = useState("");
-  const [loading, setLoading] = useState(true);
+  const uid=currentAccount(), vendor=read<any>("vendor");
+  const [application, setApplication] = useState<any>(vendor?.application??null);
+  const [shop, setShop] = useState<any>(vendor?.shop??null);
+  const [products, setProducts,cached] = useCachedRows<any>("products");
+  const [orders, setOrders] = useCachedRows<any>("vendor-orders");
+
+  const [orderCount, setOrderCount] = useState(vendor?.orderCount??0);
+  const [name, setName] = useState(vendor?.name??"");
+  const [area, setArea] = useState(vendor?.area??"");
+  const [description, setDescription] = useState(vendor?.description??"");
+  const [logoUrl, setLogoUrl] = useState(vendor?.logoUrl??"");
+  const [bannerUrl, setBannerUrl] = useState(vendor?.bannerUrl??"");
+  const [loading, setLoading] = useState(!cached);
+  useEffect(()=>{if(shop||application)snapshot("vendor",{application,shop,orderCount,name:shop?.shop_name,area:shop?.location,description:shop?.description,logoUrl:shop?.logo_url,bannerUrl:shop?.banner_url},uid)},[shop,application,orderCount,uid])
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 

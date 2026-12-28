@@ -1,5 +1,6 @@
+import {Image} from "./DeviceImage"
 import React, { useContext, useEffect, useState } from "react";
-import { Image, Text, View, type ImageSourcePropType, type ViewStyle, type ImageStyle } from "react-native";
+import {  Text, View, type ImageSourcePropType, type ViewStyle, type ImageStyle } from "react-native";
 import { NavigationContext } from "@react-navigation/native";
 import Animated, {
   cancelAnimation, Easing, interpolate, useAnimatedStyle,

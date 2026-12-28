@@ -1,10 +1,10 @@
-import {Dialog as Alert} from "./Dialogs"
+import { useCanEdit } from "../data/useCanEdit";
+import { Dialog as Alert } from "./Dialogs";
 import { useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import {
   View,
   Text,
-
   Share,
   TextInput,
   StyleSheet,
@@ -67,6 +67,7 @@ export function PostOptions({
     [row, load] = useState<any>(),
     [body, type] = useState(""),
     [busy, lock] = useState(false);
+  const editable = useCanEdit(row?.created_at);
   const router = useRouter();
   const close = () => set("");
   async function open() {
@@ -74,7 +75,9 @@ export function PostOptions({
     load(null);
     const { data, error } = await supabase
       .from("posts")
-      .select("body,visibility,comment_scope,alerts_enabled,media_urls")
+      .select(
+        "created_at,body,visibility,comment_scope,alerts_enabled,media_urls",
+      )
       .eq("id", id)
       .single();
     if (error) {
@@ -130,7 +133,7 @@ export function PostOptions({
         <Composer fit close={close}>
           {!row || busy ? (
             <ActivityIndicator color={colors.blue} />
-          ) : mode === "edit" ? (
+          ) : mode === "edit" && editable ? (
             <>
               <Text style={s.label}>Edit post</Text>
               <TextInput
@@ -164,10 +167,44 @@ export function PostOptions({
               {owner && (
                 <>
                   <Option
-                    icon="pencil"
-                    label="Edit post"
-                    press={() => set("edit")}
+                    icon="trash"
+                    label="Delete post"
+                    press={() =>
+                      Alert.alert(
+                        "Permanently delete post?",
+                        "This action cannot be undone.",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Delete",
+                            style: "destructive",
+                            onPress: async () => {
+                              const { error } = await supabase
+                                .from("posts")
+                                .delete()
+                                .eq("id", id)
+                                .select("id")
+                                .single();
+                              if (error)
+                                return Alert.alert(
+                                  "Couldn’t delete post",
+                                  error.message,
+                                );
+                              hide();
+                              close();
+                            },
+                          },
+                        ],
+                      )
+                    }
                   />
+                  {editable && (
+                    <Option
+                      icon="pencil"
+                      label="Edit post"
+                      press={() => set("edit")}
+                    />
+                  )}
                   <Option
                     icon="chatbubble"
                     label="Who can comment?"

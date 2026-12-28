@@ -1,14 +1,17 @@
-import {Dialog as Alert} from "../../components/Dialogs"
+import { read, save as saveSnapshot, currentAccount } from "../../data/device";
+import { Dialog as Alert } from "../../components/Dialogs";
 import { Scene } from "../../components/Scene";
 import { useEffect, useState } from "react";
-import {  Text, View, ActivityIndicator } from "react-native";
+import { Text, View, ActivityIndicator } from "react-native";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
 import { Option } from "../../components/PostOptions";
 import { supabase } from "../../supabase";
 import { useAuth } from "../../data/AuthContext";
 export default function Manage() {
   const { session } = useAuth(),
-    [rows, set] = useState<any[]>(),
+    [rows, set] = useState<any[] | undefined>(() =>
+      read<any[]>("managed-posts"),
+    ),
     [error, fail] = useState("");
   useEffect(() => {
     if (!session) return fail("Sign in to manage posts");
@@ -23,6 +26,19 @@ export default function Manage() {
         else set(data || []);
       });
   }, [session?.user.id]);
+  useEffect(() => {
+    if (rows) saveSnapshot("managed-posts", rows, session?.user.id);
+  }, [rows, session?.user.id]);
+  async function remove(id: string) {
+    const { error } = await supabase
+      .from("posts")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .single();
+    if (error) Alert.alert("Could not delete post", error.message);
+    else set((old) => old?.filter((r) => r.id !== id));
+  }
   async function move(id: string, post_state: string) {
     const { error } = await supabase
       .from("posts")
@@ -44,7 +60,7 @@ export default function Manage() {
       eyebrow="YOUR ACTIVITY"
       subtitle="Scheduled posts appear at the chosen time. Archived and trashed posts stay hidden until you restore them."
     >
-      {error ? (
+      {error && !rows ? (
         <Text>{error}</Text>
       ) : !rows ? (
         <ActivityIndicator />
@@ -86,6 +102,20 @@ export default function Manage() {
                     { text: "Publish", onPress: () => move(r.id, "active") },
                   ],
                 )
+              }
+            />
+            <Option
+              label="Delete permanently"
+              icon="trash"
+              press={() =>
+                Alert.alert("Delete post?", "This action cannot be undone.", [
+                  { text: "Cancel" },
+                  {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: () => void remove(r.id),
+                  },
+                ])
               }
             />
             {r.post_state === "active" && (

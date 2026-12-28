@@ -1,3 +1,4 @@
+import {Image} from "../components/DeviceImage"
 import {Safety} from "../components/PurchaseSupport"
 import {KeyboardDock} from "../components/Composer"
 import {Places} from "../components/Places"
@@ -5,7 +6,7 @@ import {usePreference} from "../data/paymentPreference";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator,  ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../constants/theme";

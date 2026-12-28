@@ -1,3 +1,4 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import React, {
   createContext,
@@ -9,7 +10,7 @@ import React, {
 } from "react";
 import {
   AppState,
-  Image,
+
   Modal,
   Text,
   Vibration,

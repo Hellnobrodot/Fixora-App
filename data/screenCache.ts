@@ -8,9 +8,10 @@ import {
 import { useAuth } from "./AuthContext";
 import { supabase } from "../supabase";
 
-// Keep the most recent successful screen in memory only. Never carry a snapshot
+import {StoredMap} from "./device"
+// Never carry a snapshot
 // across sign-out, and never use these values to calculate a charge.
-const snapshots = new Map<string, unknown[]>();
+const snapshots = new StoredMap<unknown[]>("screen:");
 supabase.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") snapshots.clear();
 });

@@ -1,3 +1,6 @@
+import {supabaseConfig} from "../supabase"
+import {activate,currentAccount} from "./device"
+import AsyncStorage from "@react-native-async-storage/async-storage"
 import {
   createContext,
   useContext,
@@ -188,10 +191,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    let changed=false
+    // Supabase may wait for a token refresh without a network. Reuse the
+    // existing persisted identity for local display only, never for writes.
+    const localSession=async()=>{
+      try{
+      const project=new URL(supabaseConfig.url).hostname.split(".")[0]
+      const raw=await AsyncStorage.getItem("sb-"+project+"-auth-token")
+      const saved=raw?JSON.parse(raw):null
+      if(!alive||changed||!saved?.user?.id)return
+      activate(saved.user.id);setSession(saved);setLoading(false)
+      }catch{}
+    }
+    void localSession()
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!alive) return;
+      if(!nextSession&&_event==="INITIAL_SESSION"&&currentAccount())return
+      if(nextSession||_event==="SIGNED_OUT"){changed=true;activate(nextSession?.user.id||"")}
       setSession(nextSession);
       setLoading(false);
     });
@@ -207,7 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         if (error)
           console.warn("Unable to restore Supabase session:", error.message);
-        setSession(data.session);
+        if(data.session&&!changed){activate(data.session.user.id);setSession(data.session)}
       } catch (error) {
         if (alive) console.warn("Unable to restore Supabase session:", error);
       } finally {

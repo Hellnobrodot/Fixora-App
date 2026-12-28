@@ -1,3 +1,5 @@
+import {useCachedRows} from "../data/screenCache"
+import {Image} from "../components/DeviceImage"
 import { Scene } from "../components/Scene";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,7 +9,7 @@ import { Pressable, ScrollView } from "../components/TouchFeedback";
 import {
   ActivityIndicator,
   Animated,
-  Image,
+
   StyleSheet,
   Text,
   View,
@@ -39,8 +41,8 @@ type CartEntry = {
 
 export default function Cart() {
   const router = useRouter();
-  const [cart, setCart] = useState<CartEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [cart, setCart,cached] = useCachedRows<CartEntry>("cart");
+  const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);

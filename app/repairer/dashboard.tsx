@@ -1,3 +1,5 @@
+import {read,save,currentAccount} from "../../data/device"
+import {useEffect as useStoreResult} from "react"
 import {Dialog as Alert} from "../../components/Dialogs"
 import { supabase } from "../../supabase";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
@@ -25,14 +27,15 @@ type DashboardData = {
 
 export default function RepairerDashboard() {
   const router = useRouter();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardData | null>(()=>read<DashboardData | null>("dashboard")||null);
+  const uid=currentAccount();useStoreResult(()=>{if(data)save("dashboard",data,uid)},[data,uid,"dashboard"])
+  const [loading, setLoading] = useState(!data);
   const [error, setError] = useState("");
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLoading(true);
+      setLoading(!data);
       setError("");
       getMyRepairerDashboardData()
         .then((result) => {
@@ -131,7 +134,7 @@ export default function RepairerDashboard() {
                 {error}
               </Text>
             )}
-            {!error && (
+            {(!error||data) && (
               <View style={styles.metrics}>
                 <Metric
                   icon="wallet"
@@ -157,7 +160,7 @@ export default function RepairerDashboard() {
                 />
               </View>
             )}
-            {!error && (
+            {(!error||data) && (
               <View style={styles.reviewCard}>
                 <View style={styles.reviewIcon}>
                   <Ionicons name="star" size={17} color="#fff" />

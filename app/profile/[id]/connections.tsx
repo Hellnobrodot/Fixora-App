@@ -1,3 +1,5 @@
+import {read,save as saveSnapshot,currentAccount} from "../../../data/device"
+import {Image} from "../../../components/DeviceImage"
 import {Dialog as Alert} from "../../../components/Dialogs"
 import { Ink } from "../../../components/Swipe";
 import { Animated } from "react-native";
@@ -10,7 +12,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
 
-  Image,
+
   StyleSheet,
   Text,
   View,
@@ -46,19 +48,19 @@ export default function ProfileConnectionsPage() {
     });
   }, [width, rawType]);
   const { session } = useAuth();
-  const [profile, setProfile] = useState<any>(null);
-  const [lists, setLists] = useState<Record<ConnectionType, any[]>>({
+  const [cached]=useState(()=>read<any>("connections:"+id)); const [profile, setProfile] = useState<any>(cached?.owner);
+  const [lists, setLists] = useState<Record<ConnectionType, any[]>>(cached?.lists||{
     followers: [],
     following: [],
   });
   const rows = lists[type];
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setLoading(!cached);
     setError("");
     Promise.all([
       getProfile(id),
@@ -67,7 +69,7 @@ export default function ProfileConnectionsPage() {
     ])
       .then(([owner, followers, following]) => {
         if (!active) return;
-        setProfile(owner);
+        saveSnapshot("connections:"+id,{owner,lists:{followers,following}},session?.user.id);setProfile(owner);
         setLists({ followers, following });
       })
       .catch((reason) => {
@@ -164,7 +166,7 @@ export default function ProfileConnectionsPage() {
       </View>
       {loading ? (
         <ActivityIndicator color={colors.blue} style={{ marginTop: 35 }} />
-      ) : error ? (
+      ) : error&&!profile ? (
         <Text style={styles.error}>{error}</Text>
       ) : (
         <ScrollView

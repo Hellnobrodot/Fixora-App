@@ -8,6 +8,7 @@ import ts from "typescript"
 const require=createRequire(import.meta.url)
 const secret=randomBytes(32).toString("base64")
 const mocks={
+ "./device":{StoredMap:class extends Map{constructor(){super()}}},
  "../supabase":{supabase:{
   auth:{onAuthStateChange(cb){cb("SIGNED_IN",{user:{id:"tester"}})}},
   rpc:async()=>({data:secret})

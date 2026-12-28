@@ -1,3 +1,4 @@
+import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
 import {
   Menu,
@@ -14,7 +15,6 @@ import { FixoraSticker as StickerArt, stickerNames } from "./FixoraStickers";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Image,
   Keyboard,
   Text,
   TextInput,
@@ -24,7 +24,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 
 import * as Picker from "expo-image-picker";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { read, save } from "../data/device";
+import { Platform } from "react-native";
+import {
+  getRecordingPermissionsAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+} from "expo-audio";
 
 import { download, upload } from "../data/chat";
 import { colors } from "../constants/theme";
@@ -299,15 +305,17 @@ const Sticker = React.memo(function Sticker({ i }: { i: number }) {
   );
 });
 function Voice({
+  waveKey,
   uri,
   peaks,
   mine,
 }: {
+  waveKey: string;
   uri: string;
   peaks?: string;
   mine?: boolean;
 }) {
-  const player = useAudioPlayer(uri),
+  const player = useAudioPlayer(uri || null),
     status = useAudioPlayerStatus(player);
   const progress = status.didJustFinish
     ? 1
@@ -315,14 +323,75 @@ function Voice({
       ? Math.min(1, status.currentTime / status.duration)
       : 0;
   const ink = mine ? "#fff" : "#2164bd";
-  const bars = React.useMemo(() => decodePeaks(peaks), [peaks]);
+  const legacy = !peaks || /^([a-f0-9])\1{35}$/.test(peaks);
+  const [measured, setMeasured] = useState<number[]>(() =>
+    legacy ? read<number[]>(waveKey) || [] : [],
+  );
+  const levels = useRef(measured.slice());
+  useEffect(() => {
+    if (
+      !legacy ||
+      !status.playing ||
+      !player.isAudioSamplingSupported ||
+      !status.duration
+    )
+      return;
+    let alive = true,
+      stop = () => {};
+    async function start() {
+      if (
+        Platform.OS === "android" &&
+        !(await getRecordingPermissionsAsync()).granted
+      )
+        return;
+      if (!alive) return;
+      player.setAudioSamplingEnabled(true);
+      const sub = player.addListener("audioSampleUpdate", (sample) => {
+        const frames = sample.channels[0]?.frames;
+        if (!frames?.length || !alive) return;
+        const i = Math.max(
+          0,
+          Math.min(35, Math.floor((36 * player.currentTime) / status.duration)),
+        );
+        let peak = 0;
+        for (const v of frames) peak = Math.max(peak, Math.abs(v));
+        const next = Math.max(
+          5,
+          Math.min(26, Math.round(26 * Math.pow(peak, 0.42))),
+        );
+        if (next > (levels.current[i] || 0)) {
+          levels.current[i] = next;
+          setMeasured(levels.current.slice());
+        }
+      });
+      stop = () => {
+        sub.remove();
+        try {
+          player.setAudioSamplingEnabled(false);
+        } catch {}
+      };
+    }
+    void start().catch(() => {});
+    return () => {
+      alive = false;
+      stop();
+      if (levels.current.length) save(waveKey, levels.current);
+    };
+  }, [legacy, status.playing, status.duration, player, waveKey]);
+  const bars = React.useMemo(
+    () =>
+      legacy
+        ? Array.from({ length: 36 }, (_, i) => measured[i] || 0)
+        : decodePeaks(peaks),
+    [legacy, measured, peaks],
+  );
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 9,
-        paddingVertical: 5,
+        gap: 6,
+        paddingVertical: 0,
         maxWidth: "100%",
       }}
     >
@@ -332,6 +401,7 @@ function Voice({
         }
         hitSlop={6}
         onPress={async () => {
+          if (!uri) return;
           if (status.playing) return player.pause();
           if (status.didJustFinish || progress >= 0.999) await player.seekTo(0);
           player.play();
@@ -339,11 +409,11 @@ function Voice({
       >
         <Ionicons
           name={status.playing ? "pause-circle" : "play-circle"}
-          size={35}
+          size={29}
           color={ink}
         />
       </Pressable>
-      <View style={{ width: 150, flexShrink: 1, gap: 2 }}>
+      <View style={{ width: 114, flexShrink: 1, gap: 0 }}>
         <View
           accessibilityRole="progressbar"
           accessibilityValue={{
@@ -352,7 +422,7 @@ function Voice({
             now: Math.floor(progress * 100),
           }}
           style={{
-            height: 30,
+            height: 22,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -362,8 +432,8 @@ function Voice({
             <View
               key={i}
               style={{
-                width: "1.7%",
-                height: h,
+                width: h ? 2 : 3.2,
+                height: h ? Math.max(5, h * 0.83) : 2,
                 borderRadius: 3,
                 backgroundColor:
                   i < progress * bars.length
@@ -418,9 +488,16 @@ function Attachment({
     };
   }, [thread, path, type]);
   const size = type === "sticker" ? 96 : 190;
-  if (!uri) return <Text>{error ? "Media unavailable" : "•••"}</Text>;
+  if (!uri && (type !== "voice" || error))
+    return <Text>{error ? "Media unavailable" : "•••"}</Text>;
   return type === "voice" ? (
-    <Voice uri={uri} peaks={peaks} mine={mine} />
+    <Voice
+      key={path}
+      waveKey={"levels:" + path}
+      uri={uri}
+      peaks={peaks}
+      mine={mine}
+    />
   ) : (
     <Image
       source={{ uri }}

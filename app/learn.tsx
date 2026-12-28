@@ -1,3 +1,5 @@
+import {useCachedRows} from "../data/screenCache"
+import {Image} from "../components/DeviceImage"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { Pressable, ScrollView } from "../components/TouchFeedback";
@@ -6,7 +8,7 @@ import {
   Text,
   View,
   StyleSheet,
-  Image,
+
   type ImageStyle,
 } from "react-native";
 import { useEffect, useState } from "react";
@@ -28,8 +30,8 @@ type Tutorial = {
 
 export default function Learn() {
   const router = useRouter();
-  const [tutorials, setTutorials] = useState<Tutorial[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tutorials, setTutorials,cached] = useCachedRows<Tutorial>("tutorials");
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => {
     let mounted = true;

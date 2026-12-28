@@ -1,3 +1,4 @@
+import {Image} from "../../components/DeviceImage"
 import {Dialog as Alert} from "../../components/Dialogs"
 import { DeviceField } from "../../components/DeviceField";
 import A, {
@@ -14,7 +15,7 @@ import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
 
-  Image,
+
   StyleSheet,
   Text,
   TextInput,

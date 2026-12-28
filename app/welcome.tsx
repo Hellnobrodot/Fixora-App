@@ -1,10 +1,11 @@
+import {Image} from "../components/DeviceImage"
 import Storage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
 import {
   Text,
   View,
-  Image,
+
   StyleSheet,
   useWindowDimensions,
 } from "react-native";

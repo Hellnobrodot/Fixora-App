@@ -1,3 +1,4 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import { saveReels } from "./ReelSaving";
 import { LiveRooms } from "./LiveRooms";
@@ -11,7 +12,7 @@ import {
   Modal,
 
   StyleSheet,
-  Image,
+
   Switch,
   Keyboard,
 } from "react-native";

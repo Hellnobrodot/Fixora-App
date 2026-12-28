@@ -1,5 +1,6 @@
+import {Image} from "./DeviceImage"
 import { useEffect } from "react";
-import { View, Text, StyleSheet, type ViewStyle, Image } from "react-native";
+import { View, Text, StyleSheet, type ViewStyle, } from "react-native";
 import A, {
   useAnimatedStyle,
   useSharedValue,

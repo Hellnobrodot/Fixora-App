@@ -1,7 +1,9 @@
+import {useCachedRows} from "../data/screenCache"
+import {Image} from "../components/DeviceImage"
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { Pressable, ScrollView } from "../components/TouchFeedback";
-import { ActivityIndicator, Image, SafeAreaView, Text, View, StyleSheet } from "react-native";
+import { ActivityIndicator,  SafeAreaView, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../constants/theme";
 import { IconButton } from "../components/IconButton";
@@ -9,8 +11,8 @@ import { listRepairers } from "../data/fixoraRepository";
 
 export default function MatchedRepairers() {
   const router = useRouter();
-  const [repairers, setRepairers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [repairers, setRepairers,cached] = useCachedRows<any>("repairers");
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
 
   useEffect(() => {

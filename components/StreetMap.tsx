@@ -1,7 +1,8 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import { Pressable } from "./TouchFeedback";
 import {
-  Image,
+
   PanResponder,
   View,
   Text,

@@ -1,3 +1,5 @@
+import {read,save,currentAccount} from "../data/device"
+import {useEffect as useStoreResult} from "react"
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,8 +22,9 @@ export default function Tracking() {
 }
 function RepairRequestTracking({ requestId }: { requestId: string }) {
   const router = useRouter();
-  const [request, setRequest] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [request, setRequest] = useState<any>(()=>read<any>("track:"+requestId)||null);
+  const uid=currentAccount();useStoreResult(()=>{if(request)save("track:"+requestId,request,uid)},[request,uid,"track:"+requestId])
+  const [loading, setLoading] = useState(!request);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;

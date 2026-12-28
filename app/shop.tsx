@@ -1,3 +1,4 @@
+import {Image} from "../components/DeviceImage"
 import {Scene} from "../components/Scene"
 import { Search, SwipeProducts } from "../components/Swipe";
 import { canManageShop, matchesBrand } from "../components/shopFilters";
@@ -14,7 +15,7 @@ import {
   Text,
   View,
   StyleSheet,
-  Image,
+
   useWindowDimensions,
 } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, Path } from "react-native-svg";
@@ -444,7 +445,7 @@ export default function Shop() {
                     color={colors.blue}
                     style={{ padding: 28 }}
                   />
-                ) : loadError ? (
+                ) : loadError && !products.length ? (
                   <Text style={s.emptyText}>{loadError}</Text>
                 ) : (
                   <View style={s.grid}>

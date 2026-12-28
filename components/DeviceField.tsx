@@ -1,3 +1,4 @@
+import {Image} from "./DeviceImage"
 import { modelPictures } from "../data/modelPictures";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 const phones: Record<string, number> = {
@@ -43,7 +44,7 @@ export const issueArt: Record<
 };
 import { useState } from "react";
 import { Pressable } from "./TouchFeedback";
-import { Text, View, Image, StyleSheet } from "react-native";
+import { Text, View,  StyleSheet } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { BlurView } from "expo-blur";
 import Svg, { Path } from "react-native-svg";

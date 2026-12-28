@@ -1,3 +1,4 @@
+import {Image} from "../../components/DeviceImage"
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { Composer } from "../../components/Composer";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
@@ -13,7 +14,7 @@ import {
   Text,
   View,
   StyleSheet,
-  Image,
+
   TextInput,
   useWindowDimensions,
 } from "react-native";

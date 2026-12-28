@@ -1,5 +1,7 @@
+import {read,save as saveSnapshot,currentAccount} from "../data/device"
+import {Image} from "./DeviceImage"
 import { useEffect, useState } from "react";
-import { View, Text, Image, Pressable, StyleSheet } from "react-native";
+import { View, Text,  Pressable, StyleSheet } from "react-native";
 import A, { FadeInDown } from "react-native-reanimated";
 import { useAuth } from "../data/AuthContext";
 import { supabase } from "../supabase";
@@ -29,7 +31,7 @@ function money(amount: number, code: string) {
 export function SellerBalance({ shop }: { shop: string }) {
   const { session } = useAuth(),
     meta = session?.user.user_metadata;
-  const [statement, set] = useState<Statement>(),
+  const [statement, set] = useState<Statement|undefined>(()=>read<Statement>("shop-statement")),
     [failed, fail] = useState(false),
     [reload, retry] = useState(0),
     [payouts, select] = useState(false);
@@ -43,7 +45,7 @@ export function SellerBalance({ shop }: { shop: string }) {
       const { data, error } = await supabase.rpc("my_shop_statement");
       if (!active) return;
       if (error || !data) fail(true);
-      else set(data);
+      else {saveSnapshot("shop-statement",data,session?.user.id);set(data)}
     }
     void load();
     return () => {
@@ -57,7 +59,8 @@ export function SellerBalance({ shop }: { shop: string }) {
       <View style={s.card}>
         <Wash dark />
         <Text style={s.white}>Shop balance</Text>
-        {failed ? (
+        {failed&&statement&&<Text style={s.white}>Last synced balance · Offline</Text>}
+        {failed&&!statement ? (
           <Pressable onPress={() => retry((n) => n + 1)}>
             <Text style={s.white}>Balance unavailable · Retry</Text>
           </Pressable>

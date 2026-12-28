@@ -1,3 +1,7 @@
+import { useCanEdit } from "../data/useCanEdit";
+import { encodeBody } from "../data/chat";
+import { supabase } from "../supabase";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Dialog as Alert } from "./Dialogs";
 import { MessageInfo } from "./MessageInfo";
 import { useState } from "react";
@@ -8,10 +12,12 @@ import { Composer } from "./Composer";
 import { reportMessage } from "./PurchaseSupport";
 import Store from "@react-native-async-storage/async-storage";
 export function MessageMenu({
+  onChange,
   row,
   user,
   close,
 }: {
+  onChange: (updated: any | null) => void;
   row: any;
   user: string;
   close: () => void;
@@ -30,6 +36,96 @@ export function MessageMenu({
           ? "Call"
           : row.body;
   const mine = row.is_mine;
+  const [editing, edit] = useState(false),
+    [draft, type] = useState(text),
+    [busy, lock] = useState(false);
+  const timely = useCanEdit(row.created_at);
+  const editable =
+    mine &&
+    timely &&
+    !row.deleted_at &&
+    !/^fx(media|call|sticker|story):|^🔒/.test(row.body);
+  async function change(mode: "hide" | "remove" | "edit") {
+    if (busy) return;
+    lock(true);
+    try {
+      if (mode === "hide") {
+        const { error } = await supabase
+          .from("hidden_messages")
+          .insert({ message_id: row.id });
+        if (error) throw error;
+        onChange(null);
+      } else {
+        const body = draft.trim();
+        if (mode === "edit" && (!editable || !body || /^fx\w+:/.test(body)))
+          throw Error(
+            "Choose a valid text message within one hour of sending.",
+          );
+        const patch =
+          mode === "remove"
+            ? { deleted_at: new Date().toISOString() }
+            : { body: await encodeBody(row.conversation_id, user, body) };
+        const { data, error } = await supabase
+          .from("messages")
+          .update(patch)
+          .eq("id", row.id)
+          .select("*")
+          .single();
+        if (error) throw error;
+        onChange({
+          ...data,
+          envelope: data.body,
+          is_mine: true,
+          body: mode === "edit" ? body : data.body,
+        });
+      }
+      close();
+    } catch (e: any) {
+      Alert.alert("Couldn’t change message", e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  function confirm(all: boolean) {
+    Alert.alert(
+      all ? "Delete for everyone?" : "Delete for me?",
+      all
+        ? "Everyone will see a deletion notice."
+        : "This message will disappear only for you.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => void change(all ? "remove" : "hide"),
+        },
+      ],
+    );
+  }
+  if (editing && editable)
+    return (
+      <Composer fit close={close}>
+        <BottomSheetTextInput
+          autoFocus
+          multiline
+          value={draft}
+          onChangeText={type}
+          style={{
+            padding: 16,
+            fontSize: 16,
+            backgroundColor: "#f3f5fa",
+            borderRadius: 16,
+            maxHeight: 180,
+          }}
+        />
+        {action(
+          "checkmark",
+          busy ? "Saving…" : "Save changes",
+          () => void change("edit"),
+        )}
+        {action("close", "Cancel", close)}
+      </Composer>
+    );
   async function favorite() {
     const builtin = row.body.startsWith("fxsticker:");
     const key = (builtin ? "stickers:" : "custom-stickers:") + user;
@@ -95,7 +191,16 @@ export function MessageMenu({
           </Text>
           <Text numberOfLines={2}>{text}</Text>
         </View>
-        {!info && (
+        {!info &&
+          editable &&
+          action("pencil-outline", "Edit message", () => edit(true))}
+        {!info &&
+          action("trash-outline", "Delete for me", () => confirm(false), true)}
+        {!info &&
+          mine &&
+          !row.deleted_at &&
+          action("trash", "Delete for everyone", () => confirm(true), true)}
+        {!info && !row.deleted_at && (
           <>
             {action("arrow-undo-outline", "Reply", () => {
               close();

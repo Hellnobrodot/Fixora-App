@@ -1,12 +1,13 @@
+import {StoredMap,readBytes,writeBytes,currentAccount} from "./device"
 import { supabase } from "../supabase";
 import { secretbox } from "tweetnacl";
 import { getRandomBytesAsync, randomUUID } from "expo-crypto";
 import { Buffer } from "buffer";
 import { File, Paths } from "expo-file-system";
 const keys = new Map<string, Promise<Uint8Array>>();
-export const threads = new Map<string, any[]>();
-export const inbox = new Map<string, any[]>();
-export const profiles = new Map<string, any>();
+export const threads = new StoredMap<any[]>("thread:");
+export const inbox = new StoredMap<any[]>("inbox:");
+export const profiles = new StoredMap<any>("profile:");
 let activeUser:string|undefined;
 supabase.auth.onAuthStateChange((event,session) => {
   activeUser=session?.user.id;
@@ -76,27 +77,34 @@ export async function decodeBody(thread: string, row: any) {
   return "🔒 Unable to open message";
 }
 export async function upload(thread: string, uri: string, type: string) {
-  const file = new File(uri);
+  const uid=currentAccount();const file = new File(uri);
   if (file.size > 8000000) throw Error("Choose a file under 8 MB");
   const path = thread + "/" + randomUUID();
-  const data = await seal(thread, await file.bytes());
+  const clear=await file.bytes();const data = await seal(thread,clear);
   const { error } = await supabase.storage
     .from("fixora-chat")
     .upload(path, new Uint8Array(data).buffer, {
       contentType: "application/octet-stream",
     });
   if (error) throw error;
+  writeBytes("chat-file:"+path,clear,uid);
   return "fxmedia:" + type + ":" + path;
 }
 export async function download(thread: string, path: string, voice: boolean) {
   if (!path.startsWith(thread + "/")) throw Error("Wrong conversation");
+  const uid=currentAccount()
+  let bytes=readBytes("chat-file:"+path)
+  if(!bytes){
   const { data, error } = await supabase.storage
     .from("fixora-chat")
     .createSignedUrl(path, 60);
   if (error) throw error;
   const res = await fetch(data.signedUrl);
   if (!res.ok) throw Error("Media unavailable");
-  const bytes = await open(thread, new Uint8Array(await res.arrayBuffer()));
+  bytes = await open(thread, new Uint8Array(await res.arrayBuffer()));
+  if(uid!==currentAccount())throw Error("Conversation closed")
+  writeBytes("chat-file:"+path,bytes,uid)
+  }
   const file = new File(Paths.cache, randomUUID() + (voice ? ".m4a" : ".jpg"));
   file.write(bytes);
   return file;

@@ -1,3 +1,5 @@
+import {read,save as saveSnapshot,currentAccount} from "../data/device"
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import {RelativeTime} from "./RelativeTime"
 import {identitySource} from "./identity"
@@ -24,7 +26,7 @@ import {
 
   Animated,
   Easing,
-  Image,
+
   Text,
   TextInput,
   View,
@@ -85,7 +87,7 @@ export function PostCard({
   authorImage,
   commenterAvatar = "",
   verified = false,
-  createdAt,
+  editedAt, createdAt,
   name,
   handle,
   text,
@@ -115,7 +117,7 @@ export function PostCard({
   authorImage?: string;
   commenterAvatar?: string;
   verified?: boolean;
-  createdAt?: string;
+  editedAt?:string; createdAt?: string;
   name: string;
   handle: string;
   text: string;
@@ -267,14 +269,17 @@ export function PostCard({
 
   const refreshComments = async () => {
     if (!postId) return;
-    setCommentsLoading(true);
+    const uid=currentAccount(),key="comments:"+postId
+    const cached=read<any[]>(key)
+    if(cached)setLocalComments(cached)
+    setCommentsLoading(!cached);
     setCommentError("");
     try {
       const [rows, count] = await Promise.all([
         listComments(postId),
         getPostCommentCount(postId),
       ]);
-      setLocalComments(rows as any[]);
+      saveSnapshot(key,rows,uid);setLocalComments(rows as any[]);
       setCommentCount(count);
     } catch (error) {
       setCommentError(
@@ -806,7 +811,7 @@ export function PostCard({
                 </View>
                 <Text style={styles.handle}>
                   {handle}
-                  <RelativeTime value={createdAt} prefix=" · "/>
+                  <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
                 </Text>
               </View>
             </Pressable>
@@ -1010,7 +1015,7 @@ export function PostCard({
                   </Text>
                   <Text style={styles.mediaViewerMeta} numberOfLines={1}>
                     {handle}
-                    <RelativeTime value={createdAt} prefix=" · "/>
+                    <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
                   </Text>
                 </View>
               </View>

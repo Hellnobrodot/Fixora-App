@@ -1,5 +1,6 @@
+import {Image} from "./DeviceImage"
 import { useEffect, useState } from "react";
-import { AppState, View, Image, Text, ActivityIndicator } from "react-native";
+import { AppState, View,  Text, ActivityIndicator } from "react-native";
 import { Heart } from "lucide-react-native";
 import { Composer } from "./Composer";
 import { identitySource } from "./identity";

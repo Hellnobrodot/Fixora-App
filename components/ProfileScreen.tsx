@@ -1,4 +1,7 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
+import {useCachedRows} from "../data/screenCache"
+import {storedStories} from "../data/fixoraRepository"
 import {profiles as profileCache} from "../data/chat"
 import {identitySource} from "./identity"
 import {LiveRooms} from "./LiveRooms"
@@ -21,7 +24,7 @@ import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
-import { Modal,useWindowDimensions,  Share, Animated, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal,useWindowDimensions,  Share, Animated,  ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
@@ -62,7 +65,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const [stats, setStats] = useState({ followers: 0, following: 0 });
   const [addingStory,addStory]=useState(false)
   const [watching,watch]=useState(false),[storiesVersion,bumpStories]=useState(0)
-  const [activeStories, setActiveStories] = useState<any[]>([]);
+  const [activeStories, setActiveStories] = useState<any[]>(()=>storedStories(profileId||session?.user.id).reverse());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const profileScrollY = useRef(0);
@@ -118,7 +121,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
     listStories(targetProfileId).then(rows => {
       if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId).reverse());
-    }).catch(() => { if (active) setActiveStories([]); });
+    }).catch(() => { if(active)setActiveStories(storedStories(targetProfileId).reverse()); });
     return () => { active = false; };
   }, [targetProfileId,focused,storiesVersion]);
 
@@ -167,7 +170,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const visiblePosts: ProfilePost[] = !isSelf && publicData ? (publicData.posts || []).map((post: any) => ({
     id: String(post.id), authorId: String(post.author_id || targetProfileId),
     name: post.full_name || displayProfile.name, handle: post.username ? "@" + post.username : displayProfile.handle,
-    text: post.body || "", image: post.media_urls?.[0] || "", images: Array.isArray(post.media_urls) ? post.media_urls.filter(Boolean) : [], createdAt: post.created_at || "",
+    text: post.body || "", image: post.media_urls?.[0] || "", images: Array.isArray(post.media_urls) ? post.media_urls.filter(Boolean) : [], editedAt:post.edited_at,createdAt: post.created_at || "",
     likes: Number(post.like_count || 0), comments: Number(post.comment_count || 0), reposts: Number(post.repost_count || 0),
     likedByMe: Boolean(post.liked_by_me), repostedByMe: Boolean(post.reposted_by_me), savedByMe: Boolean(post.saved_by_me),
   })) : isSelf ? posts : [];
@@ -250,27 +253,27 @@ function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, o
     {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={identitySource(profile.avatarUrl)} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
     {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager onSeen={seen} posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
-    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter();
-  const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows,setRows,cached]=useCachedRows<any>("shop:"+profileId);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileProducts(profileId) : listMyProducts()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load products."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   return <View style={s.section}>{!profileId&&<Pressable onPress={()=>router.push("/vendor-shop" as never)}><Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my shop</Text></Pressable>}<SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <Pressable onPress={()=>router.push(("/product/"+item.id) as never)} key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></Pressable>)}</View></View>;
 }
 function ServicesTab({ profileId }: { profileId?: string }) {
-  const [row, setRow] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [services,writeServices,cached]=useCachedRows<any>("services:"+profileId); const row=services[0],setRow=(data:any)=>writeServices([data]);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? getRepairerProfile(profileId) : getMyRepairerProfile()).then(data => { if (mounted) setRow(data); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load services."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const items = (row?.services || []).map((title: string) => ({ title, meta: row.service_area || "", icon: "construct-outline" as const }));
   return <>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="services"/><SectionHead title="Services" copy="No repair services listed on this profile." /></View>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
 }
 function ClassesTab({ profileId }: { profileId?: string }) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows,setRows,cached]=useCachedRows<any>("classes:"+profileId);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load tutorials."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const items = rows.map(row => ({ title: row.title, meta: `${row.difficulty || ""} · ${row.duration_minutes || 0} min`, icon: "school-outline" as const }));

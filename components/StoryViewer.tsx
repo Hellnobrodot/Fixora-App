@@ -1,3 +1,4 @@
+import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import { Audience } from "./Activity";
 import { formatPostTimestamp } from "../data/time";
@@ -14,7 +15,7 @@ import {
 
   AppState,
   Keyboard,
-  Image,
+
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView, SafeAreaProvider } from "react-native-safe-area-context";

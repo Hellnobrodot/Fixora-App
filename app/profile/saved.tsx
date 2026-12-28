@@ -1,8 +1,9 @@
+import {Image} from "../../components/DeviceImage"
 import {useCachedRows} from "../../data/screenCache";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { Pressable } from "../../components/TouchFeedback";
-import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator,  StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { DetailEmpty, DetailSection, ProfileDetailShell } from "../../components/ProfileDetailShell";

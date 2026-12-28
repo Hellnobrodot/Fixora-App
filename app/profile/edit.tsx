@@ -1,3 +1,4 @@
+import {Image} from "../../components/DeviceImage"
 import {Dialog as Alert} from "../../components/Dialogs"
 import {identitySource} from "../../components/identity"
 import {Places} from "../../components/Places"
@@ -8,7 +9,7 @@ import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
 
-  Image,
+
   KeyboardAvoidingView,
   Platform,
   Modal,
@@ -39,7 +40,7 @@ export default function EditProfile() {
   const [draft, setDraft] = useState<ProfileData>({ ...saved });
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!saved.name);
   const [error, setError] = useState("");
   const setField = (field: keyof ProfileData, value: string) =>
     setDraft((current) => ({ ...current, [field]: value }));

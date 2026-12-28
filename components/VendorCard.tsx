@@ -1,5 +1,6 @@
+import {Image} from "./DeviceImage"
 import { Pressable } from "./TouchFeedback";
-import { Image, Text, View, StyleSheet } from "react-native";
+import {  Text, View, StyleSheet } from "react-native";
 import { colors, radius, spacing } from "../constants/theme";
 
 export function VendorCard({name, image, price, distance, rating, onPress}:{name:string;image:string;price:string;distance:string;rating:string;onPress?:()=>void}) {

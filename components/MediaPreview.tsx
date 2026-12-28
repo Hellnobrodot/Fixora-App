@@ -1,5 +1,8 @@
+import {localMedia} from "../data/device"
+import {useMemo} from "react"
+import {Image} from "./DeviceImage"
 import { Component, useEffect, useState, type ReactNode } from "react";
-import { AppState, Image, StyleProp, View, ViewStyle } from "react-native";
+import { AppState,  StyleProp, View, ViewStyle } from "react-native";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 
 export function isVideoMedia(uri: string, mediaType?: string | null) {
@@ -214,8 +217,8 @@ function AutoplayVideoPlayer({
   onFirstFrame?: () => void;
   onPlaybackEnd?: () => void;
 }) {
-  const player = videoModule.useVideoPlayer(
-    { uri, useCaching: uri.startsWith("https:") && !uri.includes(".m3u8") },
+  const local=useMemo(()=>localMedia(uri),[uri]); const player = videoModule.useVideoPlayer(
+    { uri:local, useCaching: local.startsWith("https:") && !uri.includes(".m3u8") },
     (videoPlayer: any) => {
       videoPlayer.loop = loop;
       videoPlayer.muted = muted;

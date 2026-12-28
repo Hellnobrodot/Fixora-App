@@ -1,3 +1,4 @@
+import {read,save,onAccount,currentAccount} from "./device"
 import {supabase} from "../supabase";
 import {
   createPost, getCurrentProfile, listMyPosts, saveProfile,
@@ -6,7 +7,7 @@ import {
 export type ProfilePost = {
   id: string; name: string; handle: string; text: string; image: string;
   images?: string[];
-  authorId?: string; createdAt?: string; likes?: number; comments?: number; reposts?: number;
+  authorId?: string; createdAt?: string; editedAt?:string; likes?: number; comments?: number; reposts?: number;
   likedByMe?: boolean; repostedByMe?: boolean; savedByMe?: boolean;
 };
 export type ProfileData = {
@@ -29,7 +30,8 @@ supabase.auth.onAuthStateChange((event)=>{
 });
 const listeners = new Set<() => void>();
 
-function notify() { listeners.forEach(listener => listener()); }
+onAccount(()=>{version++;const own=read<any>("ownRow");profile=read<ProfileData>("me")||(own?fromRow(own):{...blankProfile});posts=read<ProfilePost[]>("my-posts")||[];listeners.forEach(fn=>fn())})
+function notify() {if(currentAccount()&&profile.name){save("me",profile);save("my-posts",posts)}listeners.forEach(listener => listener()); }
 function fromRow(row: any): ProfileData {
   return {
     name: row?.full_name || "",
@@ -54,7 +56,7 @@ function fromPosts(rows: any[]): ProfilePost[] {
     image: row.media_urls?.[0] || "",
     images: Array.isArray(row.media_urls) ? row.media_urls.filter(Boolean) : [],
     authorId: row.author_id || "",
-    createdAt: row.created_at || "",
+    editedAt:row.edited_at,createdAt: row.created_at || "",
     likes: Number(row.like_count || 0),
     comments: Number(row.comment_count || 0),
     reposts: Number(row.repost_count || 0),
@@ -116,7 +118,7 @@ export function subscribeProfilePosts(listener: () => void) {
 export async function addProfilePost(text: string,media:string[]=[]) {
   const row = await createPost(text,media);
   const post: ProfilePost = {
-    id: row.id, createdAt:row.created_at,authorId:row.author_id,name: profile.name || "Fixora member",
+    id: row.id, editedAt:row.edited_at,createdAt:row.created_at,authorId:row.author_id,name: profile.name || "Fixora member",
     handle: profile.handle, text: row.body, image: row.media_urls?.[0] || "",
     images: Array.isArray(row.media_urls) ? row.media_urls.filter(Boolean) : [],
   };
