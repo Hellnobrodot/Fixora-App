@@ -901,9 +901,11 @@ export function subscribeMyConversationMessages(onChange: () => void) {
   return () => { void supabase.removeChannel(channel); };
 }
 
-export async function listStories() {
+export async function listStories(profileId?:string) {
   requireSupabaseConfig();
-  const { data, error } = await supabase.from("stories").select("*")
+  let query=supabase.from("stories").select("*")
+  if(profileId)query=query.eq("author_id",profileId)
+  const { data, error } = await query
     .order("created_at", { ascending: false }).limit(100);
   const stories = await visibleMembers(fail(error,data) as any[],"author_id");
   const now = Date.now();

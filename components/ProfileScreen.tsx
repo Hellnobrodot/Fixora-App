@@ -1,3 +1,5 @@
+import {CreateStory} from "./CreateStory"
+import {StoryViewer} from "./StoryViewer"
 import {recordPostView} from "../data/fixoraRepository"
 import {Publish} from "./Publish"
 import {Composer} from "./Composer"
@@ -52,6 +54,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
 
   const [posts, setPosts] = useState<ProfilePost[]>(getProfilePosts());
   const [stats, setStats] = useState({ followers: 0, following: 0 });
+  const [addingStory,addStory]=useState(false)
+  const [watching,watch]=useState(false),[storiesVersion,bumpStories]=useState(0)
   const [activeStories, setActiveStories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -105,11 +109,11 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   useEffect(() => {
     let active = true;
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
-    listStories().then(rows => {
+    listStories(targetProfileId).then(rows => {
       if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId));
     }).catch(() => { if (active) setActiveStories([]); });
     return () => { active = false; };
-  }, [targetProfileId]);
+  }, [targetProfileId,focused,storiesVersion]);
 
   const openConnections = (type: "followers" | "following") => {
     if (!targetProfileId || (isSelf && !session?.user.id)) { router.push("/sign-in" as never); return; }
@@ -190,7 +194,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
       <Animated.View onLayout={event => { profileContentY.current = event.nativeEvent.layout.y; updateActivePost(); }} style={{ opacity: intro, transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}>
         <View style={s.cover}>{displayProfile.coverImageUrl ? <Image source={{ uri: displayProfile.coverImageUrl }} style={s.coverImage} /> : null}<View style={s.coverOrb} /></View>
         <View style={s.identityBlock}>
-           <Pressable onPress={() => { if (activeStories[0]) router.push({ pathname: "/community", params: { storyId: activeStories[0].id } } as never); }} accessibilityRole="button" accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={{ uri: displayProfile.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!!displayProfile.avatarUrl && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
+           <Pressable onPress={() => { if(activeStories[0])watch(true);else if(isSelf)addStory(true); }} accessibilityRole="button" accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={{ uri: displayProfile.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
+          {isSelf&&session&&<Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={6} onPress={()=>addStory(true)} style={[s.avatarBadge,{left:75,top:12,width:29,height:29,borderRadius:15}]}><Ionicons name="add" color="white" size={21}/></Pressable>}
           <View style={s.nameRow}><Text style={s.name}>{displayProfile.name}</Text>{displayProfile.verified ? <View style={s.verified}><Ionicons name="checkmark" size={12} color="#fff" /></View> : isSelf ? <Pressable onPress={() => router.push("/profile/join" as never)} style={s.getVerified}><Ionicons name="checkmark-circle" size={15} color={colors.blue} /><Text style={s.getVerifiedText}>Get verified</Text></Pressable> : null}</View>
           {!!displayProfile.handle.trim() && <Text style={s.handle}>{displayProfile.handle}</Text>}
           {!!displayProfile.bio.trim() && <Text style={s.bio}>{displayProfile.bio}</Text>}
@@ -209,11 +214,13 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
         onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
         {tabs.map(({label},i)=><View key={label} style={{width}} onLayout={e=>{const h=Math.ceil(e.nativeEvent.layout.height);setHeights(old=>old[i]===h?old:{...old,[i]:h})}}>
-        {label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
+        {label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!addingStory&&!watching&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
-    {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
+    {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
+    {watching&&focused&&activeStories[0]&&<StoryViewer profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
+    {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
     {isSelf&&session&&tab==="Posts"&&!composing&&<Pressable onPress={()=>setComposing(true)} accessibilityLabel="Create a profile post" accessibilityRole="button" style={({pressed})=>({position:"absolute",right:18,bottom:32,width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable>}
   </SafeAreaView>;
 }

@@ -1,7 +1,8 @@
+import {CreateStory} from "./CreateStory"
+import {StoryViewer} from "./StoryViewer"
 import {Fragment} from "react"
 import {Suggestions,Reels} from "./Discover"
 import {Publish} from "./Publish"
-import {storyMedia} from "../data/storyMedia"
 import {SlideInRight,SlideOutRight} from "react-native-reanimated"
 import {Composer,KeyboardDock} from "./Composer"
 import {Scene} from "./Scene"
@@ -14,7 +15,6 @@ import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoiding
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
 import { FilledIcon as Ionicons } from "./FilledIcon";
-import * as ImagePicker from "expo-image-picker";
 import { colors, radius } from "../constants/theme";
 import { IconButton } from "./IconButton";
 import { SectionTitle } from "./SectionTitle";
@@ -24,10 +24,10 @@ import { RepairAssistant } from "./RepairAssistant";
 import { useAuth } from "../data/AuthContext";
 import { getProfile as getStoredProfile, subscribeProfile } from "../data/profileStore";
 import {
-  createPost, createStory, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
+  createPost, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
   followingIds, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
-  listMyVendorApplications, listProducts, listRepairers, listStories, markConversationRead, recordPostView, recordStoryView,
-  sendConversationMessage, setStoryLike, subscribeConversationMessages, subscribeMyConversationMessages,
+  listMyVendorApplications, listProducts, listRepairers, listStories, markConversationRead, recordPostView,
+  sendConversationMessage, subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
 } from "../data/fixoraRepository";
 import { BottomNav, MainRoute, useBottomNavVisibility } from "./BottomNav";
@@ -419,10 +419,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, []));
   const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
   const communityIsActive = isActive && routeFocused && appIsActive;
-  useFocusEffect(useCallback(()=>{let live=true;if(isActive)listCommunityFeed().then(rows=>{if(live)setFeedRows(rows as any[])}).catch(()=>{});return ()=>{live=false}},[isActive]))
+  useFocusEffect(useCallback(()=>{let live=true;if(isActive)listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});if(isActive)listCommunityFeed().then(rows=>{if(live)setFeedRows(rows as any[])}).catch(()=>{});return ()=>{live=false}},[isActive]))
   const [story, setStory] = useState<CommunityStory | null>(null);
-  const currentStoryIdRef = useRef<string | null>(null);
-  const advancedStoryIdRef = useRef<string | null>(null);
   const [stories, setStories] = useState<CommunityStory[]>([]);
   const storyGroups = Array.from(stories.reduce((groups, item) => {
     const key = item.author_id || item.id;
@@ -451,7 +449,6 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const recordedPostViews = useRef(new Set<string>());
   const feedScrollY = useRef(0);
   const feedViewportHeight = useRef(0);
-  const [clockNow, setClockNow] = useState(() => Date.now());
   const [commenterAvatar, setCommenterAvatar] = useState(() => getStoredProfile().avatarUrl || "");
   const [messagesOpen, setMessagesOpen] = useState(false);
   const entry=useLocalSearchParams<{compose?:string;conversation?:string;post?:string}>()
@@ -463,27 +460,9 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const lastFeedScrollY = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [storyReplyText, setStoryReplyText] = useState("");
-  const [storyDraft, setStoryDraft] = useState("");
-  const [storyTextOpen, setStoryTextOpen] = useState(false);
   const [storyPickerOpen, setStoryPickerOpen] = useState(false);
-  const [sendingStoryReply, setSendingStoryReply] = useState(false);
-  const [uploadingStory, setUploadingStory] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [initialMessageRecipient, setInitialMessageRecipient] = useState<string | null>(null);
-  const [storyReturn, setStoryReturn] = useState<{ kind: "community" | "messages"; recipient: string | null }>({ kind: "community", recipient: null });
-  const storyLikePending = useRef(new Set<string>());
-  const storyLikeTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const storyHeartValue = useRef(new Animated.Value(0)).current;
-  const [held,hold]=useState(false)
-  const storyPausedRef = useRef(false);
-  const storyPauseRef = useRef<() => void>(() => {});
-  const storyProgressValue = useRef(new Animated.Value(0)).current;
-  const storyRemainingMs = useRef(5_000);
-  const storyAnimationDuration = useRef(5_000);
-  const storyAnimationStartedAt = useRef(Date.now());
-  const dimensions = useRef({ width, height });
-  dimensions.current = { width, height };
   const recordPostViewOnce = (postId: string,origin:"feed"|"reels"="feed") => {
     if (!session?.user.id || recordedPostViews.current.has(postId)) return;
     recordedPostViews.current.add(postId);
@@ -518,8 +497,6 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       useNativeDriver: true,
     }).start();
   };
-  const canNativeBack = useRef(router.canGoBack());
-  canNativeBack.current = router.canGoBack();
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => setAppIsActive(state === "active"));
     return () => subscription.remove();
@@ -530,22 +507,14 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       return () => cancelAnimationFrame(frame);
     }
     setMediaViewer(null);
-    currentStoryIdRef.current = null;
-    setStory(null);
+    if(!isActive||!routeFocused)setStory(null);
     return undefined;
   }, [communityIsActive]);
-  useEffect(() => {
-    if (!story) return;
-    const timer = setInterval(() => setClockNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, [story?.id]);
   useEffect(() => {
     let mounted = true;
     const refreshUnread = () => listMyConversations().then(rows => {
       if (mounted) setUnreadCount((rows as MessageSummary[]).reduce((total, item) => total + Number(item.unread_count || 0), 0));
     }).catch(error => console.warn("Supabase conversations unavailable:", error instanceof Error ? error.message : error));
-    listStories().then(rows => { if (mounted) setStories(rows as CommunityStory[]); })
-      .catch(error => console.warn("Supabase stories unavailable:", error instanceof Error ? error.message : error));
     void refreshUnread();
     const unsubscribe = subscribeMyConversationMessages(() => { void refreshUnread(); });
     return () => { mounted = false; unsubscribe(); };
@@ -577,7 +546,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       .catch(error => console.warn("Comment composer profile unavailable:", error instanceof Error ? error.message : error));
     return () => { active = false; unsubscribe(); };
   }, [session?.user.id]);
-  useEffect(() => { onOverlayChange?.(Boolean(story || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)); }, [story, messagesOpen, composeOpen, storyTextOpen, storyPickerOpen, onOverlayChange]);
+  useEffect(() => { onOverlayChange?.(Boolean(story || messagesOpen || composeOpen || storyPickerOpen)); }, [story, messagesOpen, composeOpen, storyPickerOpen, onOverlayChange]);
   useEffect(() => {
     if (!messageTo) return;
     let active = true;
@@ -590,146 +559,21 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     });
     return () => { active = false; };
   }, [messageTo]);
-  const toggleStoryLike = async (item: CommunityStory) => {
-    if (storyLikePending.current.has(item.id)) return;
-    storyLikePending.current.add(item.id);
-    const next = !item.liked_by_me;
-    const update = (current: CommunityStory) => current.id === item.id
-      ? { ...current, liked_by_me: next, likes_count: Math.max(0, current.likes_count + (next ? 1 : -1)) }
-      : current;
-    const rollback = (current: CommunityStory) => current.id === item.id
-      ? { ...current, liked_by_me: item.liked_by_me, likes_count: item.likes_count }
-      : current;
-    setStories(current => current.map(update));
-    setStory(current => current ? update(current) : current);
-    try { await setStoryLike(item.id, next); }
-    catch (reason) {
-      setStories(current => current.map(rollback));
-      setStory(current => current ? rollback(current) : current);
-      Alert.alert("Story like not saved", reason instanceof Error ? reason.message : "Please try again.");
-    } finally { storyLikePending.current.delete(item.id); }
-  };
-  const animateStoryLike = () => {
-    storyHeartValue.stopAnimation();
-    storyHeartValue.setValue(0);
-    Animated.sequence([
-      Animated.timing(storyHeartValue, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.delay(360),
-      Animated.timing(storyHeartValue, { toValue: 0, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
-    ]).start();
-  };
-  const handleStoryMediaTap = (item: CommunityStory) => {
-    if (storyLikeTapTimer.current) {
-      clearTimeout(storyLikeTapTimer.current);
-      storyLikeTapTimer.current = null;
-      animateStoryLike();
-      if (!item.liked_by_me) void toggleStoryLike(item);
-      return;
-    }
-    storyLikeTapTimer.current = setTimeout(() => {
-      storyLikeTapTimer.current = null;
-    }, 280);
-  };
-  useEffect(() => {
-    if (storyLikeTapTimer.current) {
-      clearTimeout(storyLikeTapTimer.current);
-      storyLikeTapTimer.current = null;
-    }
-    return () => {
-      if (storyLikeTapTimer.current) clearTimeout(storyLikeTapTimer.current);
-    };
-  }, [story?.id]);
-  const openStory = (item: CommunityStory, returnToMessages = false, recipient: string | null = null) => {
-    setStoryReplyText("");
-    storyPausedRef.current = false;hold(false);
-    setStoryReturn({ kind: returnToMessages ? "messages" : "community", recipient });
-    if (currentStoryIdRef.current !== item.id) advancedStoryIdRef.current = null;
-    currentStoryIdRef.current = item.id;
-    setStory({ ...item, view_count: Number(item.view_count ?? item.views_count ?? item.views ?? 0) });
-    void recordStoryView(item).then(viewCount => {
-      setStories(current => current.map(row => row.id === item.id ? { ...row, view_count: viewCount } : row));
-      setStory(current => current?.id === item.id ? { ...current, view_count: viewCount } : current);
-    }).catch(reason => console.warn("Story view was not saved:", reason instanceof Error ? reason.message : reason));
-  };
-  useEffect(() => {
-    if (!storyId) return;
-    const matchingStory = stories.find(item => item.id === storyId);
-    if (matchingStory && story?.id !== matchingStory.id) openStory(matchingStory);
-  }, [storyId, stories]);
-  const closeStory = () => { currentStoryIdRef.current = null; setStory(null); if (storyReturn.kind === "messages") { setMessagesOpen(true); setInitialMessageRecipient(storyReturn.recipient); } setStoryReturn({ kind: "community", recipient: null }); };
-  const moveStory = (direction: -1 | 1) => {
-    if (!story) return;
-    const groupIndex = storyGroups.findIndex(group => group.some(item => item.id === story.id));
-    if (groupIndex < 0) { closeStory(); return; }
-    const group = storyGroups[groupIndex];
-    const storyIndex = group.findIndex(item => item.id === story.id);
-    const nextStoryIndex = storyIndex + direction;
-    if (nextStoryIndex >= 0 && nextStoryIndex < group.length) { setStoryReplyText(""); openStory(group[nextStoryIndex]); return; }
-    const nextGroupIndex = groupIndex + direction;
-    if (nextGroupIndex < 0) return;
-    if (nextGroupIndex >= storyGroups.length) { closeStory(); return; }
-    const nextGroup = storyGroups[nextGroupIndex];
-    setStoryReplyText("");
-    openStory(direction > 0 ? nextGroup[0] : nextGroup[nextGroup.length - 1]);
-  };
-  const createStoryFromLibrary = async (mediaKind: "image" | "video") => {
-    if(uploadingStory)return;setUploadingStory(true);try{
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: mediaKind === "video" ? ["videos"] : ["images"], allowsMultipleSelection: false, selectionLimit: 1, quality: 0.85,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-      const {mimeType,extension}=storyMedia(mediaKind,asset)
-      const upload = await uploadMediaFromUri("post-media", `stories/${Date.now()}.${extension}`, asset.uri, mimeType);
-      await createStory(getPublicMediaUrl("post-media", upload.path), "", mediaKind);
-      await listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>Alert.alert("Story posted","Reopen the feed to refresh your stories."));
-    } catch (reason) { Alert.alert("Story not uploaded", (reason as any)?.message || "Please try again."); }
-    finally { setUploadingStory(false); }
-  };
-  const chooseStoryCreation = () => setStoryPickerOpen(true);
-  const publishTextStory = async () => {
-    const caption = storyDraft.trim();
-    if (!caption || uploadingStory) return;
-    setUploadingStory(true);
-    try {
-      await createStory("", caption, "text");
-      await listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>Alert.alert("Story posted","Reopen the feed to refresh your stories."));
-      setStoryDraft("");
-      setStoryTextOpen(false);
-    } catch (reason) {
-      Alert.alert("Story not published", reason instanceof Error ? reason.message : "Please try again.");
-    } finally {
-      setUploadingStory(false);
-    }
-  };
-  const sendStoryReply = async () => {
-    const text = storyReplyText.trim();
-    if (!text || !story || sendingStoryReply) return;
-    storyPauseRef.current();
-    setSendingStoryReply(true);
-    try {
-      const conversationId = await getOrCreateConversation(story.author_id);
-      const context = story.caption ? `Replied to your story “${story.caption}”:\n${text}` : `Replied to your story:\n${text}`;
-      await sendConversationMessage(conversationId, context);
-      setInitialMessageRecipient(conversationId);
-      setStoryReplyText("");
-      setStory(null);
-      setMessagesOpen(true);
-    } catch (reason) { Alert.alert("Reply not sent", reason instanceof Error ? reason.message : "Please try again."); }
-    finally { setSendingStoryReply(false); }
-  };
+  const closeStory=()=>setStory(null)
+  const refreshStories=()=>listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})
+  const opened=useRef("")
+  useEffect(()=>{if(storyId&&opened.current!==storyId){const row=stories.find(s=>s.id===storyId);if(row){opened.current=storyId;setStory(row)}}},[storyId,stories])
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (story) { closeStory(); return true; }
       if (messagesOpen) { setMessagesOpen(false); setInitialMessageRecipient(null); return true; }
       if (storyPickerOpen) { setStoryPickerOpen(false); return true; }
-      if (storyTextOpen) { setStoryTextOpen(false); return true; }
       if (composeOpen) { setComposeOpen(false); return true; }
       if (searchOpen) { setSearchOpen(false); setSearchText(""); return true; }
       return false;
     });
     return () => subscription.remove();
-  }, [story, messagesOpen, composeOpen, storyTextOpen, storyPickerOpen, searchOpen, storyReturn]);
+  }, [story, messagesOpen, composeOpen, storyPickerOpen, searchOpen]);
   const posts = feedRows.map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
@@ -769,80 +613,22 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     setActiveFeedPostId(postId);
     setMediaViewer({ postId, mediaIndex, uri, isVideo: isVideoMedia(uri) });
   };
-  const moveStoryRef = useRef(moveStory);
-  moveStoryRef.current = moveStory;
-  const advanceStoryOnce = (expectedStoryId: string) => {
-    if (currentStoryIdRef.current !== expectedStoryId || advancedStoryIdRef.current === expectedStoryId) return;
-    advancedStoryIdRef.current = expectedStoryId;
-    moveStoryRef.current(1);
-  };
-  const storyPan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, gesture) => {
-      const size = dimensions.current;
-      const startsAtSystemEdge = gesture.x0 < 26 || gesture.x0 > size.width - 26;
-      if (startsAtSystemEdge && canNativeBack.current) return false;
-      return Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.15;
-    },
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderRelease: (_, gesture) => {
-      const size = dimensions.current;
-      const startsAtSystemEdge = gesture.x0 < 26 || gesture.x0 > size.width - 26;
-      if (startsAtSystemEdge && !canNativeBack.current && gesture.dx > 55) { moveStoryRef.current(-1); return; }
-      if (gesture.dx <= -55) moveStoryRef.current(1);
-      else if (gesture.dx >= 55) moveStoryRef.current(-1);
-    },
-  })).current;
-  const runStoryProgress = (duration: number, storyId: string) => {
-    storyAnimationDuration.current = duration;
-    storyAnimationStartedAt.current = Date.now();
-    Animated.timing(storyProgressValue, { toValue: 1, duration, useNativeDriver: false })
-      .start(({ finished }) => { if (finished) advanceStoryOnce(storyId); });
-  };
-  const pauseStory = () => {
-    if (!story || storyPausedRef.current) return;
-    storyProgressValue.stopAnimation();
-    storyRemainingMs.current = Math.max(0, storyAnimationDuration.current - (Date.now() - storyAnimationStartedAt.current));
-    storyPausedRef.current = true;hold(true);
-  };
-  const resumeStory = () => {
-    if (!story || !storyPausedRef.current) return;
-    storyPausedRef.current = false;hold(false);
-    const duration = Math.max(1, storyRemainingMs.current);
-    runStoryProgress(duration, story.id);
-  };
-  storyPauseRef.current = pauseStory;
-  const currentStoryGroup = story ? storyGroups.find(group => group.some(item => item.id === story.id)) : undefined;
-  const currentStoryIndex = currentStoryGroup?.findIndex(item => item.id === story?.id) ?? -1;
-  useEffect(() => {
-    if (!story) {
-      storyProgressValue.stopAnimation();
-      storyProgressValue.setValue(0);
-      storyPausedRef.current = false;hold(false);
-      return;
-    }
-    storyProgressValue.setValue(0);
-    storyPausedRef.current = false;hold(false);
-    const duration = story.media_type === "video" ? 15_000 : 5_000;
-    storyRemainingMs.current = duration;
-    runStoryProgress(duration, story.id);
-    return () => storyProgressValue.stopAnimation();
-  }, [story?.id, story?.media_type, storyProgressValue]);
   return <View style={feedStyles.root}>
     <ScrollView ref={feedList} showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
       <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
       {searchOpen && <Motion.View entering={SlideInRight.duration(330)} exiting={SlideOutRight.duration(230)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
       <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
-        <Pressable disabled={uploadingStory} onPress={chooseStoryCreation} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name={uploadingStory ? "hourglass-outline" : "image-outline"} size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>{uploadingStory ? "Uploading…" : "Create story"}</Text></Pressable>
-        {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => openStory(group[0])} />)}
+        <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
+        {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => setStory(group[0])} />)}
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
         return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
-          mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyTextOpen && !storyPickerOpen}
-          pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)}
+          mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}
+          pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyPickerOpen)}
            />
            {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={(id,index,uri)=>{recordPostViewOnce(id,"reels");openPostMedia(id,index,uri)}} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><Suggestions/></>}
            </Fragment>;
@@ -852,37 +638,10 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
-    {story && <View style={feedStyles.storyViewer}>
-      {story.media_type === "text" ? <View style={[feedStyles.storyViewerImage, feedStyles.textStoryBackground]}><Text style={feedStyles.textStoryCopy}>{story.caption}</Text></View> : <MediaPreview key={story.id} uri={story.image} mediaType={story.media_type} style={feedStyles.storyViewerImage} contentFit="contain" muted={false} loop={false} paused={held} playing={communityIsActive} onPlaybackEnd={() => advanceStoryOnce(story.id)} />}
-      <View style={feedStyles.storyViewerShade} />
-      <Animated.View pointerEvents="none" style={[feedStyles.storyHeartOverlay, {
-        opacity: storyHeartValue,
-        transform: [{ scale: storyHeartValue.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.45, 1.15, 1] }) }],
-      }]}><Ionicons name="heart" size={104} color="#fff" /></Animated.View>
-      <View {...storyPan.panHandlers} collapsable={false} style={feedStyles.storyGestureSurface}>
-        <Pressable style={feedStyles.storyPreviousZone} onPress={() => moveStory(-1)} accessibilityRole="button" accessibilityLabel="Previous story" />
-        <Pressable style={feedStyles.storyPauseZone} onPressIn={pauseStory} onPressOut={resumeStory} onPress={() => handleStoryMediaTap(story)} accessibilityRole="button" accessibilityLabel="Hold to pause story or double tap to like" accessibilityHint="Release to resume, or double tap to like the story" />
-        <Pressable style={feedStyles.storyNextZone} onPress={() => moveStory(1)} accessibilityRole="button" accessibilityLabel="Next story" />
-      </View>
-      <View style={feedStyles.storyProgress}>{currentStoryGroup?.map((item, index) => <View key={item.id} style={feedStyles.storyProgressTrack}><Animated.View style={[feedStyles.storyProgressFill, { width: index < currentStoryIndex ? "100%" : index === currentStoryIndex ? storyProgressValue.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) : "0%" }]} /></View>)}</View>
-       <View style={feedStyles.storyHeader}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: story.author_id } } as never)} style={feedStyles.storyIdentity} accessibilityRole="button">{story.profile_avatar_url ? <Image source={{ uri: story.profile_avatar_url }} style={feedStyles.storyHeaderAvatar} /> : <View style={[feedStyles.storyHeaderAvatar, feedStyles.storyAvatarFallback]}><Ionicons name="person" size={16} color={colors.muted} /></View>}<View style={feedStyles.storyHeaderCopy}><Text style={feedStyles.storyHeaderName}>{story.name}</Text><Text style={feedStyles.storyHeaderTime}>{formatRelativeTimestamp(story.created_at, clockNow)}{story.author_id === session?.user.id ? ` · ${Number(story.view_count ?? story.views_count ?? story.views ?? 0)} views` : ""}</Text></View></Pressable><Pressable onPress={closeStory} style={feedStyles.storyHeaderClose} hitSlop={8}><Ionicons name="close" size={24} color="#fff" /></Pressable></View>
-      {story.media_type !== "text" && <View style={feedStyles.storyViewerCopy}><Text style={feedStyles.storyViewerCaption}>{story.caption}</Text></View>}
-      <KeyboardDock pointerEvents="box-none" style={feedStyles.storyComposerAvoider}><View style={[feedStyles.storyReplyPanel, { paddingBottom: Math.max(insets.bottom, 18) }]}><TextInput value={storyReplyText} onChangeText={setStoryReplyText} onFocus={pauseStory} onBlur={resumeStory} onSubmitEditing={() => void sendStoryReply()} editable={!sendingStoryReply} returnKeyType="send" placeholder="Send message" placeholderTextColor="rgba(255,255,255,.78)" style={feedStyles.storyReplyInput} /><Pressable onPress={() => void toggleStoryLike(story)} hitSlop={10} style={feedStyles.storyViewerLike} accessibilityRole="button" accessibilityLabel={story.liked_by_me ? "Unlike story" : "Like story"}><Ionicons name={story.liked_by_me ? "heart" : "heart-outline"} size={28} color={story.liked_by_me ? "#ff5574" : "#fff"} /></Pressable><Text style={feedStyles.storyLikeCount}>{story.likes_count}</Text><Pressable onPress={() => { pauseStory(); void sendStoryReply(); }} disabled={!storyReplyText.trim() || sendingStoryReply} style={feedStyles.storySend} accessibilityRole="button" accessibilityLabel="Send story reply"><Ionicons name={sendingStoryReply ? "hourglass-outline" : "paper-plane-outline"} size={26} color={storyReplyText.trim() && !sendingStoryReply ? "#fff" : "rgba(255,255,255,.45)"} /></Pressable></View></KeyboardDock>
-    </View>}
+    {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
     {messagesOpen && <MessagesPage onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
-    {storyPickerOpen&&<Composer compact close={()=>setStoryPickerOpen(false)}>
-          <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create a story</Text><Pressable onPress={() => setStoryPickerOpen(false)} hitSlop={8} accessibilityLabel="Close story options"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
-          <View style={feedStyles.storyPickerOptions}>
-            <Pressable onPress={() => { setStoryPickerOpen(false); setTimeout(()=>void createStoryFromLibrary("image"),350); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a photo story"><Ionicons name="image-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Photo</Text></Pressable>
-            <Pressable onPress={() => { setStoryPickerOpen(false); setTimeout(()=>void createStoryFromLibrary("video"),350); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a video story"><Ionicons name="videocam-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Video</Text></Pressable>
-            <Pressable onPress={() => { setStoryPickerOpen(false); setStoryDraft(""); setStoryTextOpen(true); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Write a text story"><Ionicons name="text-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Text</Text></Pressable>
-</View></Composer>}
+    {storyPickerOpen&&<CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/>}
     {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});listCommunityFeed().then(setFeedRows).catch(()=>Alert.alert("Reopen the feed to refresh"));listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
-    {storyTextOpen&&<Composer close={()=>setStoryTextOpen(false)}>
-          <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Text story</Text><Pressable onPress={() => setStoryTextOpen(false)} hitSlop={8} accessibilityLabel="Close text story"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
-          <TextInput autoFocus multiline value={storyDraft} onChangeText={setStoryDraft} placeholder="Write a story for your community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />
-          <View style={feedStyles.composeFooter}><Text style={feedStyles.composeHint}>{uploadingStory ? "Publishing story…" : "Text stories are visible with your active stories."}</Text><Pressable onPress={() => void publishTextStory()} disabled={!storyDraft.trim() || uploadingStory} style={[feedStyles.composeButton, (!storyDraft.trim() || uploadingStory) && feedStyles.composeButtonDisabled]} accessibilityRole="button" accessibilityLabel="Publish text story"><Text style={feedStyles.composeButtonText}>{uploadingStory ? "Publishing…" : "Share story"}</Text></Pressable></View>
-</Composer>}
   </View>;
 }
 
@@ -1035,10 +794,6 @@ const feedStyles = StyleSheet.create({
   communitySearchInput: { flex: 1, color: colors.ink, fontSize: 14 },
   noSearchResults: { color: colors.muted, textAlign: "center", paddingVertical: 34, fontSize: 14 },
   composeModalRoot: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,.42)" },
-  storyPickerSheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 17, paddingBottom: 26 },
-  storyPickerOptions: { flexDirection: "row", gap: 10, marginTop: 16 },
-  storyPickerOption: { flex: 1, height: 88, borderRadius: 16, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", gap: 8 },
-  storyPickerOptionText: { color: colors.ink, fontSize: 13, fontWeight: "700" },
   composeSheet: { minHeight: 300, maxHeight: "88%", backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 17, paddingBottom: 18 },
   composeHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
   composeTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" },
@@ -1056,40 +811,8 @@ const feedStyles = StyleSheet.create({
   composeButton: { minWidth: 78, height: 40, borderRadius: 20, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", paddingHorizontal: 15 },
   composeButtonDisabled: { opacity: 0.42 },
   composeButtonText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-  storyComposerAvoider: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "flex-end", zIndex: 8 },
-  storyGestureSurface: { position: "absolute", left: 0, right: 0, top: 96, bottom: 106, zIndex: 4, flexDirection: "row" },
-  storyPreviousZone: { flex: 0.32 },
-  storyPauseZone: { flex: 0.36 },
-  storyNextZone: { flex: 0.32 },
-  storyProgress: { position: "absolute", top: 42, left: 9, right: 9, flexDirection: "row", gap: 4, zIndex: 7 },
-  storyProgressTrack: { flex: 1, height: 2, borderRadius: 2, backgroundColor: "rgba(255,255,255,.4)", overflow: "hidden" },
-  storyProgressFill: { width: "0%", height: "100%", backgroundColor: "#fff" },
-  storyHeader: { position: "absolute", top: 55, left: 15, right: 14, flexDirection: "row", alignItems: "center", gap: 9, zIndex: 7 },
-  storyIdentity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 9 },
-  storyHeaderAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: "#fff" },
-  storyHeaderCopy: { flex: 1 },
-  storyHeaderName: { color: "#fff", fontSize: 14, fontWeight: "800" },
-  storyHeaderTime: { color: "rgba(255,255,255,.82)", fontSize: 12, marginTop: 2 },
-  storyHeaderClose: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
-  storyReplyPanel: { backgroundColor: "#090a0e", flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 13, paddingTop: 13, paddingBottom: 22 },
-  storyViewerLike: { width: 34, height: 48, alignItems: "center", justifyContent: "center" },
-  storyReplyInput: { flex: 1, height: 52, borderRadius: 27, backgroundColor: "#0d0f14", borderWidth: 1.2, borderColor: "rgba(255,255,255,.72)", paddingHorizontal: 18, color: "#fff", fontSize: 15 },
-  storySend: { width: 34, height: 48, alignItems: "center", justifyContent: "center" },
-  storyLikeCount: { color: "#fff", fontSize: 11, fontWeight: "700" },
-  storyReplyBubble: { alignSelf: "flex-end", maxWidth: "94%", backgroundColor: colors.soft, borderRadius: 14, padding: 10, marginBottom: 8 },
-  storyReplyContext: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 7 },
-  storyReplyContextImage: { width: 34, height: 34, borderRadius: 8 },
-  storyReplyLabel: { color: colors.blue, fontSize: 11, fontWeight: "800" },
-  storyReplyCaption: { color: colors.muted, fontSize: 10, marginTop: 2 },
-  storyViewer: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "#101114", zIndex: 5 },
-  storyViewerImage: { position: "absolute", left: 0, right: 0, top: 0, bottom: 106, width: "100%", backgroundColor: "#101114" },
-  storyHeartOverlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 106, alignItems: "center", justifyContent: "center", zIndex: 6 },
   textStoryBackground: { backgroundColor: "#26334a", alignItems: "center", justifyContent: "center", paddingHorizontal: 30 },
   textStoryCopy: { color: "#fff", fontSize: 27, fontWeight: "800", lineHeight: 36, textAlign: "center" },
-  storyViewerShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 106, backgroundColor: "rgba(0,0,0,0.22)" },
-  storyViewerCopy: { position: "absolute", left: 22, right: 22, bottom: 132 },
-  storyViewerName: { color: "#fff", fontSize: 24, fontWeight: "800" },
-  storyViewerCaption: { color: "rgba(255,255,255,0.92)", fontSize: 15, fontWeight: "700", textShadowColor: "rgba(0,0,0,.5)", textShadowRadius: 5 },
   pressed: { opacity: 0.82 },
   messageOverlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.card, zIndex: 8, paddingHorizontal: 18, paddingTop: 8 },
   messageKeyboard: { flex: 1 },

@@ -22,6 +22,7 @@ export function MediaPreview({
   playing = true,
   paused = false,
   onSize,
+  onProgress,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -34,6 +35,7 @@ export function MediaPreview({
   playing?: boolean;
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
+  onProgress?: (fraction: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   return isVideoMedia(uri, mediaType) ? (
@@ -47,6 +49,7 @@ export function MediaPreview({
       playing={playing}
       paused={paused}
       onSize={onSize}
+      onProgress={onProgress}
       onPlaybackEnd={onPlaybackEnd}
     />
   ) : (
@@ -72,6 +75,7 @@ function AutoplayVideo({
   playing,
   paused,
   onSize,
+  onProgress,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -83,6 +87,7 @@ function AutoplayVideo({
   playing: boolean;
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
+  onProgress?: (fraction: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   if (!playing) {
@@ -151,6 +156,7 @@ function AutoplayVideo({
         playing={playing}
         paused={paused}
         onSize={onSize}
+        onProgress={onProgress}
         onPlaybackEnd={onPlaybackEnd}
       />
     </VideoPlayerErrorBoundary>
@@ -184,6 +190,7 @@ function AutoplayVideoPlayer({
   playing,
   paused,
   onSize,
+  onProgress,
   onPlaybackEnd,
 }: {
   videoModule: any;
@@ -196,6 +203,7 @@ function AutoplayVideoPlayer({
   playing: boolean;
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
+  onProgress?: (fraction: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
@@ -283,6 +291,18 @@ function AutoplayVideoPlayer({
       listener.remove();
     };
   }, [player, uri, playing, paused, foreground]);
+  useEffect(() => {
+    if (!onProgress) return;
+    player.timeUpdateEventInterval = 0.08;
+    const listener = player.addListener(
+      "timeUpdate",
+      ({ currentTime }: { currentTime: number }) => {
+        if (player.duration > 0)
+          onProgress(Math.min(1, Math.max(0, currentTime / player.duration)));
+      },
+    );
+    return () => listener.remove();
+  }, [player, onProgress]);
   useEffect(() => {
     if (!onPlaybackEnd) return;
     const subscription = player.addListener("playToEnd", onPlaybackEnd);
