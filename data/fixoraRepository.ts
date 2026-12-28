@@ -1,3 +1,4 @@
+import {encodeBody,decodeBody,inbox,threads,receipt} from "./chat"
 import { isSupabaseConfigured, requireSupabaseConfig, supabase } from "../supabase";
 
 function fail<T>(error: { message: string } | null, data: T | null): T {
@@ -8,10 +9,10 @@ function fail<T>(error: { message: string } | null, data: T | null): T {
 
 async function currentUserId(): Promise<string> {
   requireSupabaseConfig();
-  const { data, error } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
-  if (!data.user) throw new Error("Sign in is required for this action.");
-  return data.user.id;
+  if (!data.session?.user) throw new Error("Sign in is required for this action.");
+  return data.session?.user.id;
 }
 
 export async function testSupabaseConnection() {
@@ -178,12 +179,12 @@ export async function getPublicProfile(profileIdOrUsername: string) {
       .eq("following_id", profile.id),
     supabase.from("follows").select("following_id", { count: "exact", head: true })
       .eq("follower_id", profile.id),
-    supabase.auth.getUser(),
+    supabase.auth.getSession(),
   ]);
   const relatedError = postsResult.error || followersResult.error || followingResult.error;
   if (relatedError) throw relatedError;
   let isFollowing = false;
-  const viewerId = auth.data.user?.id;
+  const viewerId = auth.data.session?.user?.id;
   if (viewerId && viewerId !== profile.id) {
     const { data: follow, error: followError } = await supabase.from("follows")
       .select("follower_id").eq("follower_id", viewerId).eq("following_id", profile.id).maybeSingle();
@@ -227,10 +228,10 @@ export async function listProfileConnections(profileId: string, type: "followers
   if (!personIds.length) return [];
   const [profilesResult, auth] = await Promise.all([
     supabase.from("profiles").select("id,username,full_name,avatar_url,bio,is_verified").in("id", personIds),
-    supabase.auth.getUser(),
+    supabase.auth.getSession(),
   ]);
   if (profilesResult.error) throw profilesResult.error;
-  const viewerId = auth.data.user?.id;
+  const viewerId = auth.data.session?.user?.id;
   let followingIds = new Set<string>();
   if (viewerId) {
     const { data: viewerFollows, error: viewerFollowError } = await supabase.from("follows")
@@ -765,88 +766,39 @@ export async function askRepairAssistant(message: string, history: Array<{ role:
 
 export async function listMyConversations() {
   const user_id = await currentUserId();
-  const { data: memberships, error } = await supabase.from("conversation_members")
-    .select("conversation_id,last_read_at").eq("user_id", user_id);
-  if (error) throw error;
-  if (!memberships?.length) return [];
-  const ids = memberships.map(item => item.conversation_id);
-  const [conversationResult, membersResult, messagesResult] = await Promise.all([
-    supabase.from("conversations").select("*").in("id", ids).order("last_message_at", { ascending: false }),
-    supabase.from("conversation_members").select("conversation_id,user_id,last_read_at").in("conversation_id", ids),
-    supabase.from("messages").select("*").in("conversation_id", ids).is("deleted_at", null)
-      .order("created_at", { ascending: false }).limit(1000),
-  ]);
-  const conversationError = conversationResult.error || membersResult.error || messagesResult.error;
-  if (conversationError) throw conversationError;
-  const conversations = conversationResult.data || [];
-  const members = membersResult.data || [];
-  const messages = messagesResult.data || [];
-  const profileIds = [...new Set(members.map(member => member.user_id).filter(id => id && id !== user_id))];
-  const { data: profiles, error: profilesError } = profileIds.length
-    ? await supabase.from("profiles").select("id,username,full_name,avatar_url").in("id", profileIds)
-    : { data: [], error: null };
-  if (profilesError) throw profilesError;
-  const profilesById = new Map((profiles || []).map(profile => [profile.id, profile]));
-  const lastReadByConversation = new Map(memberships.map(item => [item.conversation_id, item.last_read_at]));
-  const latestByConversation = new Map<string, any>();
-  for (const message of messages) {
-    if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
-  }
-  return Promise.all(conversations.map(async conversation => {
-    const other = members.find(member => member.conversation_id === conversation.id && member.user_id !== user_id);
-    const lastReadAt = lastReadByConversation.get(conversation.id);
-    let unreadCount = 0;
-    if (lastReadAt) {
-      const { count, error: unreadError } = await supabase.from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("conversation_id", conversation.id).neq("sender_id", user_id)
-        .is("deleted_at", null).gt("created_at", lastReadAt);
-      if (unreadError) throw unreadError;
-      unreadCount = count || 0;
+  const {data,error}=await supabase.rpc("fixora_inbox");
+  if(error)throw error;
+  const rows=await Promise.all(data.map(async (item:any)=>{
+    const m=item.last_message;
+    if(m?.body){
+      m.body=await decodeBody(item.id,m);
+      if(item.unread_count && m.sender_id!==user_id && !m.body.startsWith("🔒")) void receipt(item.id,m.created_at,false);
+      if(m.body.startsWith("fxmedia:"))m.body="Attachment";
+      if(m.body.startsWith("fxsticker:"))m.body="Sticker";
     }
-    const lastMessage = latestByConversation.get(conversation.id) || null;
-    return {
-      ...conversation,
-      other_user: other ? profilesById.get(other.user_id) ?? { id: other.user_id } : null,
-      last_message: lastMessage,
-      unread_count: unreadCount,
-    };
+    return item;
   }));
+  inbox.set(user_id,rows);
+  return rows;
 }
 
-export async function listConversationMessages(conversationId: string) {
-  const user_id = await currentUserId();
-  const { data, error } = await supabase.from("messages").select("*")
-    .eq("conversation_id", conversationId).is("deleted_at", null)
-    .order("created_at", { ascending: true });
-  const messages = fail(error, data) as any[];
-  const senderIds = [...new Set(messages.map(message => message.sender_id).filter(Boolean))];
-  if (!senderIds.length) return messages;
-  const { data: profiles, error: profileError } = await supabase.from("profiles")
-    .select("id,username,full_name,avatar_url").in("id", senderIds);
-  if (profileError) throw profileError;
-  const byId = new Map((profiles || []).map(profile => [profile.id, profile]));
-  return messages.map(message => ({
-    ...message,
-    sender: byId.get(message.sender_id) ?? null,
-    is_mine: message.sender_id === user_id,
-  }));
+export async function listConversationMessages(conversationId:string){
+ const user=await currentUserId();
+ const {data,error}=await supabase.from("messages").select("*").eq("conversation_id",conversationId)
+  .is("deleted_at",null).order("created_at",{ascending:false}).limit(1000);
+ if(error)throw error;
+ const rows=await Promise.all(data.reverse().map(async m=>({...m,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user})));
+ if(threads.size>=12)threads.delete(threads.keys().next().value!);
+ threads.set(user+conversationId,rows);
+ return rows;
 }
 
 export async function sendConversationMessage(conversationId: string, body: string) {
   const sender_id = await currentUserId();
   const { data, error } = await supabase.from("messages").insert({
-    conversation_id: conversationId, sender_id, body: body.trim(), message_type: "text",
+    conversation_id: conversationId, sender_id, body: await encodeBody(conversationId,sender_id,body.trim()), message_type: "text",
   }).select().single();
-  return fail(error, data);
-}
-
-export async function markConversationRead(conversationId: string) {
-  const user_id = await currentUserId();
-  const { error } = await supabase.from("conversation_members").update({
-    last_read_at: new Date().toISOString(),
-  }).eq("conversation_id", conversationId).eq("user_id", user_id);
-  if (error) throw error;
+  return {...fail(error,data),body:body.trim()};
 }
 
 export async function getOrCreateConversation(otherUserId: string) {
@@ -927,7 +879,7 @@ export async function listStories(profileId?:string) {
       : Promise.resolve({ data: [], error: null }),
     supabase.from("story_likes").select("story_id,user_id").in("story_id", storyIds),
     supabase.from("story_views").select("story_id").in("story_id", storyIds),
-    supabase.auth.getUser(),
+    supabase.auth.getSession(),
   ]);
   if (profileError || likesError || storyViewsError) throw profileError || likesError || storyViewsError;
   const profilesById = new Map((profiles || []).map(profile => [profile.id, profile]));
@@ -936,7 +888,7 @@ export async function listStories(profileId?:string) {
   const likedByMe = new Set<string>();
   for (const like of likes || []) {
     likesByStory.set(like.story_id, (likesByStory.get(like.story_id) || 0) + 1);
-    if (auth.data.user?.id === like.user_id) likedByMe.add(like.story_id);
+    if (auth.data.session?.user?.id === like.user_id) likedByMe.add(like.story_id);
   }
   for (const view of storyViews || []) {
     viewsByStory.set(view.story_id, (viewsByStory.get(view.story_id) || 0) + 1);

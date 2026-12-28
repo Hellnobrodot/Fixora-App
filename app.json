@@ -3,11 +3,12 @@
     "name": "Fixora",
     "slug": "fixora",
     "scheme": "fixora",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
+      "expo-audio",
       "expo-updates",
       [
         "expo-location",
@@ -26,7 +27,8 @@
         "backgroundColor": "#F7F7F5"
       },
       "package": "com.fixora.app",
-      "versionCode": 2
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 4
     },
     "extra": {
       "router": {},
@@ -41,7 +43,7 @@
     "updates": {
       "url": "https://u.expo.dev/27ca9745-5c45-42f1-83a3-1530bb8c7eba",
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 5000,
+      "fallbackToCacheTimeout": 0,
       "requestHeaders": {
         "expo-channel-name": "preview"
       }

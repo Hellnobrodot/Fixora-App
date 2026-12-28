@@ -1,3 +1,4 @@
+import Storage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import {
   Text,
@@ -443,7 +444,7 @@ export default function Welcome() {
           <Pressable
             key={i}
             accessibilityRole="button"
-            onPress={() => router.push(i ? "/sign-up" : "/sign-in")}
+            onPress={() => {void Storage.setItem("fixora:onboarded","1").catch(()=>{});router.push(i ? "/sign-up" : "/sign-in")}}
             style={({ pressed }) => [
               s.btn,
               {

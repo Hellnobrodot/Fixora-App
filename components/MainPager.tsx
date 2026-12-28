@@ -1,6 +1,7 @@
 import {reportMessage} from "./PurchaseSupport"
-import {issueArt} from "./DeviceField"
-import {MaterialCommunityIcons} from "@expo/vector-icons"
+import {ChatActions,ChatBar,ChatContent,Receipts,Ticks,useReceipts} from "./ChatTools"
+import {inbox,threads,receipt} from "../data/chat"
+import {useIsFocused} from "@react-navigation/native"
 import {Presence} from "./Activity"
 import {identitySource} from "./identity"
 import {RelativeTime} from "./RelativeTime"
@@ -35,7 +36,7 @@ import { getProfile as getStoredProfile, subscribeProfile } from "../data/profil
 import {
   createPost, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
   followingIds, feedPage, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
-  listMyVendorApplications, listProducts, listRepairers, listStories, markConversationRead, recordPostView,
+  listMyVendorApplications, listProducts, listRepairers, listStories, recordPostView,
   sendConversationMessage, subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
 } from "../data/fixoraRepository";
@@ -202,8 +203,9 @@ function RepairPage({ onScroll }: PageProps) {
   const { width } = useWindowDimensions();
   const [repairSlide, setRepairSlide] = useState(0);
   const slideWidth = Math.max(width - 36, 280);
+  const icons = ["phone-portrait-outline", "battery-half-outline", "flash-outline", "camera-outline", "volume-medium-outline", "water-outline", "code-slash-outline", "hardware-chip-outline"];
   const issues = ["Broken screen", "Battery", "Charging port", "Camera", "Speaker", "Water damage", "Software", "Motherboard"];
-  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={[repairStyles.issueIcon,{backgroundColor:issueArt[item][1]}]}><MaterialCommunityIcons name={issueArt[item][0]} size={26} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
+  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
 }
 
 type CommunityStory = {
@@ -253,9 +255,15 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
   const slide = useRef(new Animated.Value(direct?0:1)).current;
   const [selected, setSelected] = useState<string | null>(initialSelected);
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const [draft, setDraft] = useState("");
+  const user=useAuth().session?.user.id||"";
+  const focused=useIsFocused();
+  const [foreground,setForeground]=useState(AppState.currentState==="active");
+  useEffect(()=>{const sub=AppState.addEventListener("change",state=>setForeground(state==="active"));return ()=>sub.remove()},[]);
+  const ticks=useReceipts(selected,user);
+  const currentThread=useRef(selected);
+  currentThread.current=selected;
   const [newMessageMode, setNewMessageMode] = useState(false);
-  const [conversations, setConversations] = useState<MessageSummary[]>([]);
+  const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
   const [messages, setMessages] = useState<any[]>([]);
   const messagesScroll = useRef<ScrollView | null>(null);
   const [recipients, setRecipients] = useState<MessageRecipient[]>([]);
@@ -294,22 +302,27 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     return () => cancelAnimationFrame(frame);
   }, [messages.length, selected]);
   useEffect(() => {
-    if (!selected) { setMessages([]); return; }
-    let activeRequest = true;
-    const refresh = async () => {
-      try {
-        const rows = await listConversationMessages(selected);
-        if (activeRequest) setMessages(rows as any[]);
-        await markConversationRead(selected);
-        if (activeRequest) void loadConversations();
-      } catch (reason) {
-        if (activeRequest) setError(reason instanceof Error ? reason.message : "Could not load this conversation.");
-      }
-    };
+    setMessages(threads.get(user+selected)||[]);
+    setError("");
+    if(!selected||!foreground||!focused)return;
+    let live=true,version=0;
+    async function refresh(){
+      const request=++version;
+      try{
+        const rows=await listConversationMessages(selected!);
+        if(!live||request!==version)return;
+        setMessages(rows);
+        const last=rows.filter(m=>!m.is_mine).pop();
+        if(last&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
+          await receipt(selected!,last.created_at,true);
+          if(live)void loadConversations();
+        }
+      }catch(e){if(live)setError("Could not refresh messages.")}
+    }
     void refresh();
-    const unsubscribe = subscribeConversationMessages(selected, () => { void refresh(); });
-    return () => { activeRequest = false; unsubscribe(); };
-  }, [selected]);
+    const unsubscribe=subscribeConversationMessages(selected,refresh);
+    return ()=>{live=false;unsubscribe()};
+  },[selected,user,foreground,focused]);
   useEffect(() => {
     if (!newMessageMode) return;
     let activeRequest = true;
@@ -331,26 +344,15 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       setError(reason instanceof Error ? reason.message : "Could not start this conversation.");
     }
   };
-  const sendMessage = async () => {
-    const body = draft.trim();
-    if (!body || !selected || sending) return;
-    setSending(true);
-    setError("");
-    try {
-      const sentMessage = await sendConversationMessage(selected, body);
-      setDraft("");
-      setMessages(current => current.some(message => message.id === sentMessage.id)
-        ? current
-        : [...current, { ...sentMessage, is_mine: true }]);
-      void listConversationMessages(selected).then(rows => setMessages(rows as any[])).catch(reason => {
-        console.warn("Sent message refresh unavailable:", reason instanceof Error ? reason.message : reason);
-      });
-      await loadConversations();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not send this message.");
-    } finally {
-      setSending(false);
-    }
+  const sendMessage = async (body:string) => {
+    if(!selected||!body||sending)return false;
+    setSending(true);setError("");
+    try{
+      const sent=await sendConversationMessage(selected,body);
+      if(currentThread.current===selected)setMessages(rows=>rows.some(m=>m.id===sent.id)?rows:[...rows,{...sent,is_mine:true}]);
+      return true;
+    }catch(e){setError(e instanceof Error?e.message:"Could not send message.");return false}
+    finally{setSending(false)}
   };
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
       <KeyboardDock style={feedStyles.messageKeyboard}>
@@ -358,23 +360,27 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
         <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? direct?onClose:() => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
-          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:17}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
+          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
+        {selected&&!assistantOpen&&<ChatActions send={sendMessage} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>
-      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/>
+      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
         <ScrollView ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
-          {messages.map(message => {
+          <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto"}}>
+            <Text style={{backgroundColor:"white",padding:6,borderRadius:7,fontSize:12}}>{new Date(messages[0]?.created_at||Date.now()).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</Text>
+            <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
+          </View>
+          {messages.filter(m=>m.conversation_id===selected).map(message => {
             const storyReply = storyReplyParts(message.body);
             return <Pressable onLongPress={message.is_mine?undefined:()=>reportMessage(message.id)} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
-            <Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text>
-            <Text style={[feedStyles.messageTime, !message.is_mine && feedStyles.receivedTime]}><RelativeTime value={message.created_at}/></Text>
+            <ChatContent body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent>
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:4}}><Text style={{fontSize:11,color:message.is_mine?"#ffffffcf":colors.muted}}>{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
           </Pressable>;
           })}
-          {!messages.length && <Text style={feedStyles.chatIntroText}>Start the conversation with a message.</Text>}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
-        <View style={feedStyles.chatComposer}><TextInput value={draft} onChangeText={setDraft} submitBehavior="submit" onSubmitEditing={sendMessage} returnKeyType="send" placeholder="Message..." placeholderTextColor={colors.muted} style={feedStyles.messageInput} /><Pressable onPress={sendMessage} disabled={sending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="arrow-up-circle" size={44} color={draft.trim() && !sending ? colors.blue : colors.line} /></Pressable></View>
+        <ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
       </View> : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
@@ -385,7 +391,6 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
           </Pressable>)}
           {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
         </> : <>
-          {loading && <Text style={feedStyles.emptyMessages}>Loading conversations…</Text>}
           {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
           <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
@@ -838,7 +843,7 @@ const feedStyles = StyleSheet.create({
   pressed: { opacity: 0.82 },
   messageOverlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.card, zIndex: 8, paddingHorizontal: 18, paddingTop: 8 },
   messageKeyboard: { flex: 1 },
-  messageHeader: { height: 60, flexDirection: "row", alignItems: "center", gap: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  messageHeader: { height: 60, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   messageTitleWrap: { flex: 1 },
   messageTitle: { color: colors.ink, fontSize: 22, fontWeight: "800" },
   messageSubtitle: { color: colors.green, fontSize: 11, marginTop: 2 },
@@ -866,11 +871,11 @@ const feedStyles = StyleSheet.create({
   sentMessages: { flex: 1,paddingHorizontal:9 },
   chatMessages: { flexGrow: 1, justifyContent: "flex-end", gap: 8, paddingBottom: 12 },
   sentBubble: { alignSelf: "flex-end", maxWidth: "82%", backgroundColor: colors.blue, borderRadius: 18, borderBottomRightRadius: 5, paddingHorizontal: 14, paddingVertical: 10 },
-  receivedBubble: { alignSelf: "flex-start", backgroundColor: colors.soft, borderBottomRightRadius: 18, borderBottomLeftRadius: 5 },
+  receivedBubble: { alignSelf: "flex-start", backgroundColor: "white", borderBottomRightRadius: 18, borderBottomLeftRadius: 5 },
   storyReplyMessage: { minWidth: 170, borderTopLeftRadius: 10 },
   storyReplyMessageHeader: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 6, paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,.28)" },
   storyReplyMessageLabel: { flex: 1, color: "#fff", fontSize: 10, fontWeight: "800" },
-  sentText: { color: "#fff", fontSize: 14 },
+  sentText: { color: "#fff", fontSize: 16 },
   receivedText: { color: colors.ink },
   receivedTime: { color: colors.muted, textAlign: "left" },
   chatComposer: { paddingHorizontal:12,backgroundColor:"white",flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },

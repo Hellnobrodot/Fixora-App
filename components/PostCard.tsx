@@ -649,7 +649,7 @@ export function PostCard({
           <Bookmark
             size={21}
             strokeWidth={1.55}
-            fill="none"
+            fill={saved ? colors.blue : "none"}
             color={saved ? colors.blue : inactiveColor}
           />
         </Pressable>

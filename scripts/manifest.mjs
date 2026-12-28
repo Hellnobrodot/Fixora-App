@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 const { expo } = JSON.parse(readFileSync("app.json"));
 if (
-  expo.runtimeVersion !== "fixora-android-3" ||
+  expo.runtimeVersion !== "fixora-android-4" ||
   expo.android.package !== "com.fixora.standalone"
 )
   throw Error("Use the test runtime only");

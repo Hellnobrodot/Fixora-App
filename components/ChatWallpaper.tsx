@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { View, StyleSheet, useWindowDimensions } from "react-native";
 import {
   Wrench,
@@ -9,6 +10,12 @@ import {
   Headphones,
   Plug,
   Settings,
+  Laptop,
+  Bot,
+  Sparkles,
+  MessageCircle,
+  Camera,
+  Watch,
 } from "lucide-react-native";
 const icons = [
   Wrench,
@@ -17,18 +24,24 @@ const icons = [
   Hammer,
   Plug,
   Settings,
+  Laptop,
+  Bot,
+  Sparkles,
+  MessageCircle,
+  Camera,
+  Watch,
   Smartphone,
   Headphones,
   BatteryCharging,
 ];
-export function ChatWallpaper() {
+export const ChatWallpaper = memo(function ChatWallpaper() {
   const { width, height } = useWindowDimensions();
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: "#f5f2e9", overflow: "hidden", borderRadius: 0 },
+        { backgroundColor: "#f6f1e8", overflow: "hidden", borderRadius: 0 },
       ]}
     >
       {Array.from({ length: Math.ceil(height / 48) }, (_, y) => (
@@ -41,7 +54,7 @@ export function ChatWallpaper() {
           }}
         >
           {Array.from({ length: Math.ceil(width / 48) + 1 }, (_, x) => {
-            const Icon = icons[(x * 5 + y * 2) % icons.length];
+            const Icon = icons[(x * 7 + y * 4 + x * y) % icons.length];
             return (
               <View
                 key={x}
@@ -55,9 +68,9 @@ export function ChatWallpaper() {
                 }}
               >
                 <Icon
-                  size={20 + ((x + y) % 4) * 4}
-                  strokeWidth={1.25}
-                  color="#dedaca"
+                  size={25 + ((x + y * 3) % 5) * 5}
+                  strokeWidth={1.05}
+                  color="#e6dfd3"
                 />
               </View>
             );
@@ -66,4 +79,4 @@ export function ChatWallpaper() {
       ))}
     </View>
   );
-}
+});

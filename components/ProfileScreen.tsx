@@ -1,3 +1,4 @@
+import {profiles as profileCache} from "../data/chat"
 import {identitySource} from "./identity"
 import {LiveRooms} from "./LiveRooms"
 import {CreateStory} from "./CreateStory"
@@ -45,7 +46,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const pageIndex=tabs.findIndex(t=>t.label===tab)
   useEffect(()=>{pager.current?.scrollTo({x:width*pageIndex,animated:false})},[width])
   const [profile, setProfile] = useState(getProfile());
-  const [publicData, setPublicData] = useState<any>(null);
+  const cacheKey=(session?.user.id||"guest")+":"+profileId;
+  const [publicData, setPublicData] = useState<any>(()=>profileCache.get(cacheKey)||null);
   const followRequest = useRef(false);
   const [composing, setComposing] = useState(false);
   const {compose}=useLocalSearchParams<{compose?:string}>()
@@ -81,7 +83,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   useEffect(() => {
     if(!focused)return;
     let mounted = true;
-    setPublicData((old:any)=>old?.profile?.id===profileId?old:null);
+    setPublicData((old:any)=>profileCache.get(cacheKey)||null);
     setLoading(true); setError("");
     if (!profileId || profileId === session?.user.id) {
       if (!session) { setLoading(false); return () => { mounted = false; }; }
@@ -100,6 +102,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
           const ownStats = await getMyProfileStats().catch(() => null);
           if (mounted && ownStats) setStats(ownStats);
         }
+        if(profileCache.size>30)profileCache.clear();
+        profileCache.set(cacheKey,value);
         setPublicData(value);
         setStats({ followers: value.followers || 0, following: value.following || 0 });
       }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load this profile."); })
@@ -177,7 +181,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     }
     updateActivePost();
   }, [layoutIds, tab]);
-  if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.loading}>Loading profile…</Text></SafeAreaView>;
+  if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 
   const shareProfile = () => {
@@ -206,7 +210,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
           <View style={s.following}><Pressable onPress={() => openConnections("following")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.following + " following"}><Text style={s.followNumber}>{visibleStats.following}</Text><Text style={s.followLabel}> Following</Text></Pressable><Pressable onPress={() => openConnections("followers")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.followers + " followers"}><Text style={s.followNumber}>{visibleStats.followers}</Text><Text style={s.followLabel}> Followers</Text></Pressable></View>
           <View style={s.actions}>{isSelf ? <><Pressable onPress={shareProfile} style={s.secondaryButton}><Text style={s.secondaryText}>Share</Text></Pressable><Pressable onPress={() => router.push("/profile/edit" as never)} style={s.secondaryButton}><Text style={s.secondaryText}>Edit profile</Text></Pressable></> : <><Pressable onPress={openMessage} style={s.secondaryButton}><Text style={s.secondaryText}>Message</Text></Pressable><Pressable onPress={() => void toggleFollow()} style={[s.secondaryButton, s.publicFollow]}><Text style={[s.secondaryText, s.publicFollowText]}>{publicData?.isFollowing ? "Following" : "Follow"}</Text></Pressable></>}</View>
         </View>
-        {loading && !displayProfile.name && <Text style={s.loading}>Loading profile…</Text>}
+        {loading && !displayProfile.name && <View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/>}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
 {targetProfileId&&<LiveRooms profile={targetProfileId}/>}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 const url =
   "https://epnlgpakpkydkcfhjohl.supabase.co/functions/v1/fixora-updates";
-const runtime = "fixora-android-3";
+const runtime = "fixora-android-4";
 const headers = {
   "expo-platform": "android",
   "expo-runtime-version": runtime,

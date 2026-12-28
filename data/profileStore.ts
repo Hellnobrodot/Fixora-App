@@ -1,3 +1,4 @@
+import {supabase} from "../supabase";
 import {
   createPost, getCurrentProfile, listMyPosts, saveProfile,
 } from "./fixoraRepository";
@@ -18,6 +19,14 @@ let profile: ProfileData = {
   dateOfBirth: "", company: "", joined: "", avatarUrl: "", coverImageUrl: "", verified: false,
 };
 let posts: ProfilePost[] = [];
+const blankProfile={...profile};
+let version=0;
+supabase.auth.onAuthStateChange((event)=>{
+  if(event==="SIGNED_OUT"){
+    version++;
+    profile={...blankProfile};posts=[];notify();
+  }
+});
 const listeners = new Set<() => void>();
 
 function notify() { listeners.forEach(listener => listener()); }
@@ -61,11 +70,16 @@ export function subscribeProfile(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 export async function loadProfileFromSupabase() {
+  const request=++version;
+  const pendingPosts = listMyPosts().catch(()=>null);
   const row = await getCurrentProfile();
+  if(request!==version)return profile;
   profile = fromRow(row);
+  notify();
   let rows: any[] = [];
   try {
-    const ownRows = await listMyPosts();
+    const ownRows = await pendingPosts;
+    if (request!==version||!ownRows) return profile;
     rows = Array.isArray(ownRows) ? ownRows as any[] : [];
   } catch (error) {
     console.warn("Profile posts unavailable:", error instanceof Error ? error.message : error);

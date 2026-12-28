@@ -32,7 +32,7 @@ export function KeyboardDock({ children, ...props }: ViewProps) {
             hide || !coords
               ? undefined
               : Platform.OS === "android"
-                ? Dimensions.get("screen").height - coords.height
+                ? coords.screenY || Dimensions.get("window").height - coords.height
                 : coords.screenY;
           Animated.timing(pad, {
             toValue: top ? Math.max(0, y + h - top) : 0,
