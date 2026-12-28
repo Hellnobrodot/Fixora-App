@@ -1,3 +1,4 @@
+import {recordPostView} from "../data/fixoraRepository"
 import {Publish} from "./Publish"
 import {Composer} from "./Composer"
 import * as Picker from "expo-image-picker"
@@ -11,7 +12,7 @@ import { visibleVideo } from "./playback";
 import { isVideoMedia } from "./MediaPreview";
 import { useIsFocused } from "@react-navigation/native";
 import { FilledIcon as Ionicons } from "./FilledIcon";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useWindowDimensions, Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -43,7 +44,12 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const [publicData, setPublicData] = useState<any>(null);
   const followRequest = useRef(false);
   const [composing, setComposing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const {compose}=useLocalSearchParams<{compose?:string}>()
+  useEffect(()=>{if(compose==="1"&&!profileId&&session){setComposing(true);router.setParams({compose:"0"})}},[compose,profileId,session?.user.id])
+  const viewed=useRef(new Set<string>())
+  useEffect(()=>{viewed.current.clear()},[session?.user.id])
+  const record=(id:string)=>{if(!session||!focused||tab!=="Posts"||viewed.current.has(id))return;viewed.current.add(id);void recordPostView(id,"profile").catch(()=>viewed.current.delete(id))}
+
   const [posts, setPosts] = useState<ProfilePost[]>(getProfilePosts());
   const [stats, setStats] = useState({ followers: 0, following: 0 });
   const [activeStories, setActiveStories] = useState<any[]>([]);
@@ -59,7 +65,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const updateActivePost = () => {
     if (!profileViewportHeight.current) return;
     const top = profileScrollY.current - profileContentY.current - postsSectionY.current;
-    setActivePostId(visibleVideo(postLayouts.current, videoIds, top, profileViewportHeight.current));
+    setActivePostId(visibleVideo(postLayouts.current, videoIds, top, profileViewportHeight.current,record));
   };
 
   useEffect(() => { Animated.spring(intro, { toValue: 1, damping: 17, stiffness: 105, mass: 0.8, useNativeDriver: true }).start(); }, [intro]);
@@ -203,7 +209,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
         onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
         {tabs.map(({label},i)=><View key={label} style={{width}} onLayout={e=>{const h=Math.ceil(e.nativeEvent.layout.height);setHeights(old=>old[i]===h?old:{...old,[i]:h})}}>
-        {label==="Posts"?<Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
+        {label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
@@ -219,15 +225,15 @@ function ProfileTab({ item, active, onPress }: { item: typeof tabs[number]; acti
  </Pressable>
 }
 function InfoRow({ icon, text, linked }: { icon: keyof typeof Ionicons.glyphMap; text: string; linked?: boolean }) { if (!text?.trim()) return null; return <View style={s.infoRow}><Ionicons name={icon} size={16} color={colors.muted} /><Text style={[s.infoText, linked && s.linkText]}>{text}</Text></View>; }
-function Posts({ posts, profile, currentUserId, canCompose, activePostId, onSectionLayout, onPostLayout, onCompose, }: { posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; }) {
+function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, onSectionLayout, onPostLayout, onCompose, }: { seen:(id:string)=>void; posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; }) {
   const [viewer,setViewer]=useState<Selection|null>(null);
   const focused=useIsFocused();
   useEffect(()=>{if(!focused)setViewer(null)},[focused]);
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
     {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
-    {viewer && focused && <MediaPager posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
-    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {viewer && focused && <MediaPager onSeen={seen} posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
+    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) {

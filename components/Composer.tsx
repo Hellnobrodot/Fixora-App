@@ -1,3 +1,5 @@
+import { useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEffect, useRef } from "react";
 import {
   Animated,
@@ -62,21 +64,28 @@ export function Composer({
   children,
   compact = false,
   comments = false,
+  fit = false,
 }: {
   close: () => void;
   children: React.ReactNode;
   compact?: boolean;
   comments?: boolean;
+  fit?: boolean;
 }) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   return (
     <Modal transparent visible onRequestClose={close} animationType="fade">
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardDock style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>
             <Sheet
-              snapPoints={compact ? ["42%", "78%"] : ["78%", "97%"]}
+              snapPoints={
+                fit ? undefined : compact ? ["42%", "78%"] : ["78%", "97%"]
+              }
               index={0}
-              enableDynamicSizing={false}
+              enableDynamicSizing={fit}
+              maxDynamicContentSize={height - insets.top - 40}
               enablePanDownToClose
               onClose={close}
               enableBlurKeyboardOnGesture
@@ -96,7 +105,7 @@ export function Composer({
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{
                     paddingHorizontal: 18,
-                    paddingBottom: 30,
+                    paddingBottom: Math.max(16, insets.bottom + 8),
                   }}
                 >
                   {children}

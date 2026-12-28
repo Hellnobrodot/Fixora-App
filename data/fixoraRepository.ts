@@ -128,17 +128,14 @@ export async function getPostInteractionState(postId: string) {
   };
 }
 
-export async function recordPostView(postId: string) {
+export async function recordPostView(postId: string,origin:"feed"|"profile"|"reels"="feed") {
   const viewer_id = await currentUserId();
   const { error } = await supabase.from("post_views").upsert(
-    { post_id: postId, viewer_id },
+    { post_id: postId, viewer_id,origin },
     { onConflict: "post_id,viewer_id", ignoreDuplicates: true },
   );
   if (error) throw error;
-  const { count, error: countError } = await supabase.from("post_views")
-    .select("post_id", { count: "exact", head: true }).eq("post_id", postId);
-  if (countError) throw countError;
-  return count || 1;
+
 }
 
 export async function getPostCommentCount(postId: string) {

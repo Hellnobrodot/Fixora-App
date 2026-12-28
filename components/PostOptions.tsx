@@ -126,7 +126,7 @@ export function PostOptions({
         <FilledIcon name="ellipsis-horizontal" size={23} color={colors.ink} />
       </Pressable>
       {!!mode && (
-        <Composer close={close}>
+        <Composer fit close={close}>
           {!row || busy ? (
             <ActivityIndicator color={colors.blue} />
           ) : mode === "edit" ? (

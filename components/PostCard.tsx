@@ -1,3 +1,4 @@
+import { Insights } from "./Insights";
 import { PostOptions } from "./PostOptions";
 import { mediaRatio, pageHeight } from "./mediaSize";
 import { useWindowDimensions } from "react-native";
@@ -7,6 +8,7 @@ import Motion, { FadeInUp } from "react-native-reanimated";
 import { FontAwesome6 } from "@expo/vector-icons";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import {
+  Share,
   Alert,
   Animated,
   Easing,
@@ -172,7 +174,7 @@ export function PostCard({
   const [likeCount, setLikeCount] = useState(Number(likes) || 0);
   const [repostCount, setRepostCount] = useState(Number(reposts) || 0);
   const [commentCount, setCommentCount] = useState(Number(comments) || 0);
-  const viewCount = Number(views) || 0;
+  const [insights, showInsights] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [previewMediaIndex, setPreviewMediaIndex] = useState(0);
 
@@ -573,7 +575,8 @@ export function PostCard({
     typeof comment === "string" ? comment : String(comment?.body || "");
   const commentAuthor = (comment: any) =>
     comment?.author?.full_name || comment?.author?.username || "Fixora member";
-  const latest = topLevelComments[topLevelComments.length - 1] || previewComment;
+  const latest =
+    topLevelComments[topLevelComments.length - 1] || previewComment;
   const renderActionBar = (inViewer = false) => {
     const inactiveColor = inViewer ? "#fff" : colors.muted;
     const countStyle = inViewer ? styles.viewerCount : styles.count;
@@ -632,14 +635,15 @@ export function PostCard({
             {repostCount}
           </Text>
         </Pressable>
-        <View
+        <Pressable
           style={styles.action}
-          accessibilityRole="text"
-          accessibilityLabel={`${viewCount} views`}
+          accessibilityRole="button"
+          hitSlop={8}
+          accessibilityLabel="Post insights"
+          onPress={() => showInsights(true)}
         >
-          <Ionicons name="bar-chart" size={20} color={inactiveColor} />
-          <Text style={countStyle}>{viewCount}</Text>
-        </View>
+          <Ionicons name="bar-chart" size={22} color={inactiveColor} />
+        </Pressable>
         <Pressable
           onPress={() => void toggleSaved()}
           hitSlop={8}
@@ -658,6 +662,12 @@ export function PostCard({
           style={styles.action}
           accessibilityRole="button"
           accessibilityLabel="Share post"
+          onPress={() => {
+            if (postId)
+              void Share.share({
+                message: "fixora-standalone://community?post=" + postId,
+              }).catch(() => Alert.alert("Unable to share post"));
+          }}
         >
           <Ionicons name="share-outline" size={20} color={inactiveColor} />
         </Pressable>
@@ -855,7 +865,8 @@ export function PostCard({
                   mediaPlaybackActive &&
                   !pausePreviewPlayback &&
                   !fullscreenMedia &&
-                  !commentsOpen
+                  !commentsOpen &&
+                  !insights
                 }
                 contentFit="cover"
               />
@@ -920,6 +931,7 @@ export function PostCard({
                       !pausePreviewPlayback &&
                       !fullscreenMedia &&
                       !commentsOpen &&
+                      !insights &&
                       previewMediaIndex === index
                     }
                     contentFit="cover"
@@ -1041,7 +1053,8 @@ export function PostCard({
                   contentFit="contain"
                   nativeControls={false}
                   loop
-                  playing={viewerMedia.active && !commentsOpen}
+                  playing={viewerMedia.active}
+                  paused={commentsOpen || insights}
                 />
               ) : fullscreenMedia ? (
                 <Image
@@ -1066,18 +1079,31 @@ export function PostCard({
                 style={styles.viewerCarouselIndicator}
               />
             </Motion.View>
-            <ScrollView
-              style={styles.mediaViewerDetails}
-              contentContainerStyle={styles.mediaViewerDetailsContent}
-              showsVerticalScrollIndicator={false}
+            <View
+              style={[
+                styles.mediaViewerDetails,
+                styles.mediaViewerDetailsContent,
+              ]}
             >
               {!!text.trim() && (
-                <Text style={styles.mediaViewerCaption}>{text}</Text>
+                <ScrollView
+                  nestedScrollEnabled
+                  style={{ maxHeight: 88, flexGrow: 0 }}
+                >
+                  <Text style={styles.mediaViewerCaption}>{text}</Text>
+                </ScrollView>
               )}
               {renderActionBar(true)}
-            </ScrollView>
+            </View>
           </SafeAreaView>
         </View>
+      )}
+      {insights && postId && (
+        <Insights
+          id={postId}
+          close={() => showInsights(false)}
+          exitViewer={viewerMedia?.onClose}
+        />
       )}
       {commentsOpen && (
         <Composer comments close={() => setCommentsOpen(false)}>
@@ -1272,7 +1298,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   mediaViewerDetails: {
-    maxHeight: 162,
+    flexShrink: 0,
     borderTopWidth: 1,
     borderTopColor: "rgba(255,255,255,.15)",
   },
@@ -1318,12 +1344,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingTop: 12,
   },
-  viewerActions: { paddingTop: 5 },
+  viewerActions: { paddingTop: 5, minHeight: 46, alignItems: "center" },
   action: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 6,
+    minHeight: 42,
+    justifyContent: "center",
     paddingVertical: 5,
     borderRadius: 14,
   },

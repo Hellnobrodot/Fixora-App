@@ -484,11 +484,10 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const storyAnimationStartedAt = useRef(Date.now());
   const dimensions = useRef({ width, height });
   dimensions.current = { width, height };
-  const recordPostViewOnce = (postId: string) => {
+  const recordPostViewOnce = (postId: string,origin:"feed"|"reels"="feed") => {
     if (!session?.user.id || recordedPostViews.current.has(postId)) return;
     recordedPostViews.current.add(postId);
-    void recordPostView(postId)
-      .then(count => setFeedRows(rows => rows.map(row => String(row.id) === postId ? { ...row, view_count: count } : row)))
+    void recordPostView(postId,origin)
       .catch(error => {
         recordedPostViews.current.delete(postId);
         console.warn("Post view was not saved:", error instanceof Error ? error.message : error);
@@ -845,14 +844,14 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
           mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyTextOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)}
            />
-           {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={openPostMedia} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><Suggestions/></>}
+           {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={(id,index,uri)=>{recordPostViewOnce(id,"reels");openPostMedia(id,index,uri)}} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><Suggestions/></>}
            </Fragment>;
       })}
       {!visiblePosts.length&&!query&&!followingOnly&&<Suggestions/>}
       {!!query&&!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
-    {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={recordPostViewOnce}/>}
+    {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
     {story && <View style={feedStyles.storyViewer}>
       {story.media_type === "text" ? <View style={[feedStyles.storyViewerImage, feedStyles.textStoryBackground]}><Text style={feedStyles.textStoryCopy}>{story.caption}</Text></View> : <MediaPreview key={story.id} uri={story.image} mediaType={story.media_type} style={feedStyles.storyViewerImage} contentFit="contain" muted={false} loop={false} paused={held} playing={communityIsActive} onPlaybackEnd={() => advanceStoryOnce(story.id)} />}
       <View style={feedStyles.storyViewerShade} />
