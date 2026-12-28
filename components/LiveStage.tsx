@@ -4,6 +4,8 @@ import {
   Animated,
   AppState,
   Modal,
+  NativeModules,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +30,21 @@ import {
   type Snapshot,
 } from "./LiveMedia";
 
+const liveEffects =
+  Platform.OS === "android" &&
+  NativeModules.FixoraLiveEffects?.version === 1 &&
+  typeof NativeModules.WebRTCModule?.mediaStreamTrackSetVideoEffects ===
+    "function";
+const modes = {
+  off: "Original",
+  bright: "Brighten",
+  smooth: "Soften skin",
+  repair: "Green screen · Repair",
+  store: "Green screen · Store",
+  cover1: "Green screen · Cover 1",
+  cover2: "Green screen · Cover 2",
+};
+type Mode = keyof typeof modes;
 function Face({
   person,
   size = 38,
@@ -122,6 +139,62 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     joining = useRef(false),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     audio = useRef(false);
+  const [effect, setEffect] = useState<Mode>("off");
+  function chooseEffect() {
+    if (!liveEffects || !local) return;
+    const track = local.getVideoTracks()[0];
+    if (!track) return;
+    function select(mode: Mode) {
+      if (media.current !== local || track.readyState === "ended") return;
+      try {
+        // An empty processor array in RN WebRTC 124 double-releases the input.
+        // Native null detaches the processor. Use exactly one factory otherwise.
+        if (mode === "off")
+          NativeModules.WebRTCModule.mediaStreamTrackSetVideoEffects(
+            track.id,
+            null,
+          );
+        else track._setVideoEffect("fixora." + mode);
+        setEffect(mode);
+      } catch {
+        Alert.alert("Could not change camera effect");
+      }
+    }
+    Alert.alert(
+      "Camera effects",
+      "Green screen needs a physical green backdrop.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Enhance",
+          onPress: () =>
+            Alert.alert(
+              "Enhance",
+              "Tap outside to cancel.",
+              (["off", "bright", "smooth"] as Mode[]).map((m) => ({
+                text: modes[m],
+                onPress: () => select(m),
+              })),
+              { cancelable: true },
+            ),
+        },
+        {
+          text: "Backdrop",
+          onPress: () =>
+            Alert.alert(
+              "Green screen",
+              "Tap outside to cancel.",
+              (["off", "repair", "store"] as Mode[]).map((m) => ({
+                text: modes[m],
+                onPress: () => select(m),
+              })),
+              { cancelable: true },
+            ),
+        },
+      ],
+      { cancelable: true },
+    );
+  }
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const lastHeart = useRef(0);
   const [burst, setBurst] = useState<{ x: number; y: number; at: number }>();
@@ -142,6 +215,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     media.current = undefined;
     if (alive.current) {
       setLocal(undefined);
+      setEffect("off");
       flip(true);
       mute(false);
     }
@@ -320,6 +394,13 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           : "Request to join";
   const tools = local && (
     <View style={s.row}>
+      {liveEffects && (
+        <Button
+          icon={effect === "off" ? "color-wand-outline" : "color-wand"}
+          label={"Camera effects · " + modes[effect]}
+          press={chooseEffect}
+        />
+      )}
       <Button
         label="Switch camera"
         icon="camera-reverse"
