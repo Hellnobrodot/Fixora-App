@@ -100,8 +100,8 @@ export function subscribeProfilePosts(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
-export async function addProfilePost(text: string) {
-  const row = await createPost(text);
+export async function addProfilePost(text: string,media:string[]=[]) {
+  const row = await createPost(text,media);
   const post: ProfilePost = {
     id: row.id, name: profile.name || "Fixora member",
     handle: profile.handle, text: row.body, image: row.media_urls?.[0] || "",

@@ -1,3 +1,5 @@
+import { Composer } from "./Composer";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import Motion, { FadeInUp } from "react-native-reanimated";
 import { FontAwesome6 } from "@expo/vector-icons";
 import { FilledIcon as Ionicons } from "./FilledIcon";
@@ -203,47 +205,7 @@ export function PostCard({
     0,
     viewerCarouselUris.indexOf(fullscreenMedia?.uri || ""),
   );
-  const sheetDragY = useRef(new Animated.Value(0)).current;
-  const commentsScrollY = useRef(0);
-  const keyboardVisible = useRef(false);
-  const sheetPan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, gesture) =>
-        !keyboardVisible.current &&
-        commentsScrollY.current <= 0 &&
-        gesture.dy > 7 &&
-        Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.2,
-      onPanResponderGrant: () => sheetDragY.setValue(0),
-      onPanResponderMove: (_, gesture) =>
-        sheetDragY.setValue(Math.max(0, gesture.dy)),
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy > 115 || gesture.vy > 1.05) {
-          Animated.timing(sheetDragY, {
-            toValue: 650,
-            duration: 170,
-            useNativeDriver: true,
-          }).start(() => {
-            setCommentsOpen(false);
-            sheetDragY.setValue(0);
-          });
-        } else {
-          Animated.spring(sheetDragY, {
-            toValue: 0,
-            useNativeDriver: true,
-            friction: 9,
-            tension: 110,
-          }).start();
-        }
-      },
-      onPanResponderTerminate: () =>
-        Animated.spring(sheetDragY, {
-          toValue: 0,
-          useNativeDriver: true,
-          friction: 9,
-          tension: 110,
-        }).start(),
-    }),
-  ).current;
+  const replyInput = useRef<TextInput>(null);
   useEffect(() => {
     const timestamp = createdAt ? new Date(createdAt).getTime() : NaN;
     if (!Number.isFinite(timestamp) || Date.now() - timestamp >= 7 * 86_400_000)
@@ -251,25 +213,6 @@ export function PostCard({
     const timer = setInterval(() => setClockNow(Date.now()), 5_000);
     return () => clearInterval(timer);
   }, [createdAt]);
-  useEffect(() => {
-    if (!commentsOpen) {
-      keyboardVisible.current = false;
-      return;
-    }
-    const show = Keyboard.addListener("keyboardDidShow", () => {
-      keyboardVisible.current = true;
-    });
-    const hide = Keyboard.addListener("keyboardDidHide", () => {
-      keyboardVisible.current = false;
-    });
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [commentsOpen]);
-  useEffect(() => {
-    if (commentsOpen) sheetDragY.setValue(0);
-  }, [commentsOpen, sheetDragY]);
   useEffect(
     () => () => {
       if (mediaTapTimer.current) clearTimeout(mediaTapTimer.current);
@@ -716,7 +659,12 @@ export function PostCard({
             : ""}{" "}
           ·{" "}
           <Text
-            onPress={() => comment?.id && setReplyingTo(String(comment.id))}
+            onPress={() => {
+              if (comment?.id) {
+                setReplyingTo(String(comment.parent_comment_id || comment.id));
+                replyInput.current?.focus();
+              }
+            }}
           >
             Reply
           </Text>
@@ -836,14 +784,14 @@ export function PostCard({
               <MediaPreview
                 uri={imageUris[0]}
                 style={styles.postImage}
-                muted
+                muted={false}
                 playing={
                   mediaPlaybackActive &&
                   !pausePreviewPlayback &&
                   !fullscreenMedia &&
                   !commentsOpen
                 }
-                contentFit="cover"
+                contentFit="contain"
               />
               {imageHeartOverlay(0)}
             </Pressable>
@@ -892,7 +840,7 @@ export function PostCard({
                   <MediaPreview
                     uri={uri}
                     style={styles.postImageMultiple}
-                    muted
+                    muted={false}
                     playing={
                       mediaPlaybackActive &&
                       !pausePreviewPlayback &&
@@ -900,7 +848,7 @@ export function PostCard({
                       !commentsOpen &&
                       previewMediaIndex === index
                     }
-                    contentFit="cover"
+                    contentFit="contain"
                   />
                   {imageHeartOverlay(index)}
                 </Pressable>
@@ -1018,129 +966,96 @@ export function PostCard({
           </SafeAreaView>
         </View>
       )}
-      <Modal
-        visible={commentsOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setCommentsOpen(false)}
-      >
-        <View style={styles.modalRoot}>
-          <Pressable
-            style={StyleSheet.absoluteFillObject}
-            onPress={() => setCommentsOpen(false)}
-          />
-          <KeyboardAvoidingView
-            style={styles.sheetKeyboard}
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
-          >
-            <Animated.View
-              {...sheetPan.panHandlers}
-              collapsable={false}
-              style={[
-                styles.commentsSheet,
-                { transform: [{ translateY: sheetDragY }] },
-              ]}
+      {commentsOpen && (
+        <Composer comments close={() => setCommentsOpen(false)}>
+          <View style={[styles.commentsSheet, { flex: 1 }]}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Comments</Text>
+              <Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.ink} />
+              </Pressable>
+            </View>
+            <View style={styles.sortRow}>
+              <Text style={styles.sortText}>Most relevant</Text>
+              <Ionicons name="chevron-down" size={14} color={colors.muted} />
+            </View>
+            <BottomSheetScrollView
+              style={styles.commentList}
+              contentContainerStyle={styles.commentListContent}
+              keyboardShouldPersistTaps="always"
             >
-              <View style={styles.sheetHandleArea}>
-                <View style={styles.sheetHandle} />
-              </View>
-              <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Comments</Text>
-                <Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}>
-                  <Ionicons name="close" size={22} color={colors.ink} />
-                </Pressable>
-              </View>
-              <View style={styles.sortRow}>
-                <Text style={styles.sortText}>Most relevant</Text>
-                <Ionicons name="chevron-down" size={14} color={colors.muted} />
-              </View>
-              <ScrollView
-                style={styles.commentList}
-                contentContainerStyle={styles.commentListContent}
-                keyboardShouldPersistTaps="always"
-                onScroll={(event) => {
-                  commentsScrollY.current = Math.max(
-                    0,
-                    event.nativeEvent.contentOffset.y,
-                  );
-                }}
-                scrollEventThrottle={16}
-              >
-                {commentsLoading && (
-                  <Text style={styles.emptyComments}>Loading comments…</Text>
-                )}
-                {!!commentError && (
-                  <Text style={styles.commentError}>{commentError}</Text>
-                )}
-                {topLevelComments.length
-                  ? topLevelComments.map((comment, index) => (
-                      <View key={comment?.id || "comment-" + index}>
-                        {renderComment(comment, index)}
-                        {comment?.id &&
-                          localComments
-                            .filter(
-                              (reply) => reply.parent_comment_id === comment.id,
-                            )
-                            .map((reply, replyIndex) =>
-                              renderComment(reply, replyIndex, true),
-                            )}
-                      </View>
-                    ))
-                  : !commentsLoading && (
-                      <Text style={styles.emptyComments}>
-                        Be the first to comment.
-                      </Text>
-                    )}
-              </ScrollView>
-              <View style={styles.commentComposer}>
-                {commenterAvatar ? (
-                  <Image
-                    source={{ uri: commenterAvatar }}
-                    style={styles.commentCurrentAvatar}
-                  />
-                ) : (
-                  <View style={styles.commentCurrentAvatar}>
-                    <Ionicons name="person" size={16} color={colors.muted} />
-                  </View>
-                )}
-                <View style={styles.commentInputWrap}>
-                  {replyingTo && (
-                    <Text style={styles.replyingLabel}>
-                      Replying to a comment{" "}
-                      <Text onPress={() => setReplyingTo(null)}>×</Text>
+              {commentsLoading && (
+                <Text style={styles.emptyComments}>Loading comments…</Text>
+              )}
+              {!!commentError && (
+                <Text style={styles.commentError}>{commentError}</Text>
+              )}
+              {topLevelComments.length
+                ? topLevelComments.map((comment, index) => (
+                    <View key={comment?.id || "comment-" + index}>
+                      {renderComment(comment, index)}
+                      {comment?.id &&
+                        localComments
+                          .filter(
+                            (reply) => reply.parent_comment_id === comment.id,
+                          )
+                          .map((reply, replyIndex) =>
+                            renderComment(reply, replyIndex, true),
+                          )}
+                    </View>
+                  ))
+                : !commentsLoading && (
+                    <Text style={styles.emptyComments}>
+                      Be the first to comment.
                     </Text>
                   )}
-                  <TextInput
-                    value={commentText}
-                    onChangeText={setCommentText}
-                    onSubmitEditing={submitComment}
-                    returnKeyType="send"
-                    placeholder={
-                      replyingTo ? "Write a reply..." : "Write a comment..."
-                    }
-                    placeholderTextColor={colors.muted}
-                    style={styles.commentInput}
-                  />
+            </BottomSheetScrollView>
+            <View style={styles.commentComposer}>
+              {commenterAvatar ? (
+                <Image
+                  source={{ uri: commenterAvatar }}
+                  style={styles.commentCurrentAvatar}
+                />
+              ) : (
+                <View style={styles.commentCurrentAvatar}>
+                  <Ionicons name="person" size={16} color={colors.muted} />
                 </View>
-                <Pressable
-                  onPress={submitComment}
-                  hitSlop={8}
-                  accessibilityLabel={
-                    replyingTo ? "Post reply" : "Post comment"
+              )}
+              <View style={styles.commentInputWrap}>
+                {replyingTo && (
+                  <Text style={styles.replyingLabel}>
+                    Replying to a comment{" "}
+                    <Text onPress={() => setReplyingTo(null)}>×</Text>
+                  </Text>
+                )}
+                <TextInput
+                  ref={replyInput}
+                  value={commentText}
+                  onChangeText={setCommentText}
+                  onSubmitEditing={submitComment}
+                  returnKeyType="send"
+                  placeholder={
+                    replyingTo ? "Write a reply..." : "Write a comment..."
                   }
-                >
-                  <Ionicons
-                    name="send"
-                    size={20}
-                    color={commentText.trim() ? colors.blue : colors.line}
-                  />
-                </Pressable>
+                  placeholderTextColor={colors.muted}
+                  style={styles.commentInput}
+                />
               </View>
-            </Animated.View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+              <Pressable
+                onPress={submitComment}
+                hitSlop={8}
+                accessibilityLabel={replyingTo ? "Post reply" : "Post comment"}
+              >
+                <Ionicons
+                  name="send"
+                  size={20}
+                  color={commentText.trim() ? colors.blue : colors.line}
+                />
+              </Pressable>
+            </View>
+          </View>
+        </Composer>
+      )}
     </>
   );
 }
@@ -1162,7 +1077,7 @@ const styles = StyleSheet.create({
   },
   nameRow: { flexDirection: "row", alignItems: "center" },
   name: { fontSize: 15, fontWeight: "700", color: colors.ink },
-  handle: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  handle: { fontSize: 14, color: colors.muted, marginTop: 2 },
   badge: {
     marginLeft: 5,
     width: 16,
@@ -1226,7 +1141,7 @@ const styles = StyleSheet.create({
   mediaViewerName: { color: "#fff", fontSize: 14, fontWeight: "800" },
   mediaViewerMeta: {
     color: "rgba(255,255,255,.72)",
-    fontSize: 11,
+    fontSize: 14,
     marginTop: 2,
   },
   mediaViewerSound: {
@@ -1313,13 +1228,13 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 14,
   },
-  count: { color: colors.muted, fontSize: 13 },
-  viewerCount: { color: "#fff", fontSize: 12 },
+  count: { color: colors.muted, fontSize: 14 },
+  viewerCount: { color: "#fff", fontSize: 14 },
   commentAction: { backgroundColor: colors.soft },
-  commentText: { color: colors.blue, fontSize: 13, fontWeight: "700" },
+  commentText: { color: colors.blue, fontSize: 14, fontWeight: "700" },
   repostButton: { backgroundColor: "transparent" },
-  activeText: { color: colors.accent, fontWeight: "700", fontSize: 13 },
-  repostText: { color: colors.green, fontWeight: "700", fontSize: 13 },
+  activeText: { color: colors.accent, fontWeight: "700", fontSize: 14 },
+  repostText: { color: colors.green, fontWeight: "700", fontSize: 14 },
   modalRoot: {
     flex: 1,
     justifyContent: "flex-end",
@@ -1327,8 +1242,6 @@ const styles = StyleSheet.create({
   },
   sheetKeyboard: { flex: 1, justifyContent: "flex-end" },
   commentsSheet: {
-    height: "76%",
-    maxHeight: "88%",
     backgroundColor: "#fff",
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
@@ -1364,7 +1277,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 10,
   },
-  sortText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  sortText: { color: colors.muted, fontSize: 14, fontWeight: "700" },
   commentList: { flex: 1, marginHorizontal: -16 },
   commentListContent: { paddingHorizontal: 16, paddingVertical: 12 },
   commentEntry: {
@@ -1392,14 +1305,14 @@ const styles = StyleSheet.create({
   },
   commentAuthor: {
     color: colors.ink,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "800",
     marginBottom: 2,
   },
   commentCopy: { color: colors.ink, fontSize: 14, lineHeight: 19 },
   commentMeta: {
     color: colors.muted,
-    fontSize: 11,
+    fontSize: 14,
     marginTop: 4,
     marginLeft: 10,
   },
@@ -1407,7 +1320,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
     textAlign: "center",
     paddingVertical: 12,
-    fontSize: 12,
+    fontSize: 14,
   },
   emptyComments: {
     color: colors.muted,
@@ -1446,6 +1359,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#f0f2f5",
     paddingHorizontal: 14,
     color: colors.ink,
-    fontSize: 13,
+    fontSize: 14,
   },
 });

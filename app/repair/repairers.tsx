@@ -1,3 +1,4 @@
+import { Scene } from "../../components/Scene";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,6 +18,8 @@ import { IconButton } from "../../components/IconButton";
 import {
   createRepairRequest,
   listRepairers,
+  getMySettings,
+  getCurrentProfile,
 } from "../../data/fixoraRepository";
 
 export default function MatchedRepairers() {
@@ -36,7 +39,21 @@ export default function MatchedRepairers() {
   useEffect(() => {
     let active = true;
     listRepairers()
-      .then((rows) => {
+      .then(async (rows) => {
+        const prefs = await getMySettings().catch(() => null);
+        if (prefs?.nearby_recommendations) {
+          const me = await getCurrentProfile().catch(() => null);
+          const area = me?.location?.split(",")[0].trim().toLowerCase();
+          if (area) {
+            const match = (r: any) =>
+              Number(
+                String(r.service_area || r.profile?.location || "")
+                  .toLowerCase()
+                  .includes(area),
+              );
+            rows.sort((a, b) => match(b) - match(a));
+          }
+        }
         if (active) setRepairers(rows as any[]);
       })
       .catch((reason) => {
@@ -128,14 +145,21 @@ export default function MatchedRepairers() {
               {issueDetails}
             </Text>
           )}
-          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>
+          <Text
+            style={{
+              fontFamily: "JakartaSemi",
+              color: colors.muted,
+              fontSize: 14,
+              marginTop: 5,
+            }}
+          >
             Choose a listed repairer to submit your request.
           </Text>
         </View>
         <Text
           style={{
             color: colors.ink,
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: "800",
             marginTop: 18,
             marginBottom: 7,
@@ -163,7 +187,7 @@ export default function MatchedRepairers() {
         {!!error && (
           <Text
             accessibilityRole="alert"
-            style={{ color: "#D74747", fontSize: 12, marginTop: 12 }}
+            style={{ color: "#D74747", fontSize: 14, marginTop: 12 }}
           >
             {error}
           </Text>
@@ -178,12 +202,14 @@ export default function MatchedRepairers() {
               backgroundColor: colors.soft,
             }}
           >
+            <Scene name="chat" />
             <Text style={s.resultsTitle}>No approved repairers available</Text>
             <Text
               style={{
+                fontFamily: "JakartaSemi",
                 color: colors.muted,
-                fontSize: 11,
-                lineHeight: 16,
+                fontSize: 14,
+                lineHeight: 21,
                 marginTop: 5,
               }}
             >
@@ -286,10 +312,10 @@ const s = StyleSheet.create({
   },
   repairerCopy: { flex: 1, gap: 4 },
   repairerName: { fontFamily: "JakartaBold", fontSize: 16, color: colors.ink },
-  area: { fontSize: 13, color: colors.muted },
+  area: { fontSize: 14, color: colors.muted },
   metaRow: { flexDirection: "row", gap: 6 },
   rating: { fontWeight: "700", color: colors.ink },
-  reviews: { fontSize: 12, color: colors.muted },
+  reviews: { fontSize: 14, color: colors.muted },
   price: {
     fontFamily: "JakartaBold",
     color: colors.blue,

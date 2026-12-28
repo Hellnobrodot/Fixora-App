@@ -1,3 +1,4 @@
+import { StreetMap } from "./StreetMap";
 import Constants from "expo-constants";
 import { useRef, useState, useEffect } from "react";
 import { View, Platform, Pressable, Text, Linking, Alert } from "react-native";
@@ -23,44 +24,7 @@ export function DeviceMap({
   useEffect(() => {
     ref.current?.animateCamera({ center: point }, { duration: 380 });
   }, [point.latitude, point.longitude]);
-  const coords = point.latitude + "," + point.longitude;
-  const url =
-    Platform.OS === "ios"
-      ? "https://maps.apple.com/?q=" + encodeURIComponent(coords)
-      : "https://www.google.com/maps/search/?api=1&query=" +
-        encodeURIComponent(
-          located ? coords : label.trim() ? label + ", Ghana" : "Ghana",
-        );
-  if (!embedded)
-    return (
-      <Pressable
-        accessibilityRole="link"
-        onPress={() =>
-          Linking.openURL(url).catch(() =>
-            Alert.alert("Unable to open Google Maps"),
-          )
-        }
-        style={{
-          flexDirection: "row",
-          gap: 14,
-          padding: 18,
-          alignItems: "center",
-          borderWidth: 1,
-          borderColor: colors.line,
-          borderRadius: 18,
-        }}
-      >
-        <FilledIcon name="map" size={34} color={colors.blue} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: "JakartaBold" }}>Open Google Maps</Text>
-          <Text style={{ fontSize: 13, color: colors.muted, marginTop: 4 }}>
-            {located
-              ? "Check this location before saving"
-              : "Find the place, then enter its address or coordinates here."}
-          </Text>
-        </View>
-      </Pressable>
-    );
+  if (!embedded) return <StreetMap point={point} onChange={onChange} />;
   const { default: Map, Marker } =
     require("react-native-maps") as typeof import("react-native-maps");
   return (

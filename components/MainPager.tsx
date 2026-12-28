@@ -1,3 +1,6 @@
+import {storyMedia} from "../data/storyMedia"
+import {SlideInRight,SlideOutRight} from "react-native-reanimated"
+import {Composer,KeyboardDock} from "./Composer"
 import {Scene} from "./Scene"
 import {MediaPager} from "./MediaPager";
 import { visibleVideo } from "./playback";
@@ -361,7 +364,7 @@ function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSele
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   };
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
-      <KeyboardAvoidingView style={feedStyles.messageKeyboard} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+      <KeyboardDock style={feedStyles.messageKeyboard}>
       <View style={feedStyles.messageHeader}>
         <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? () => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         <View style={feedStyles.messageTitleWrap}><Text style={feedStyles.messageTitle}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{(selected || assistantOpen) && <Text style={feedStyles.messageSubtitle}>{assistantOpen ? "Safe device repair advice" : "Conversation"}</Text>}</View>
@@ -386,7 +389,7 @@ function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSele
           {!messages.length && <Text style={feedStyles.chatIntroText}>Start the conversation with a message.</Text>}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
-        <View style={feedStyles.chatComposer}><TextInput value={draft} onChangeText={setDraft} onSubmitEditing={sendMessage} returnKeyType="send" placeholder="Message..." placeholderTextColor={colors.muted} style={feedStyles.messageInput} /><Pressable onPress={sendMessage} disabled={sending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="arrow-up-circle" size={30} color={draft.trim() && !sending ? colors.blue : colors.line} /></Pressable></View>
+        <View style={feedStyles.chatComposer}><TextInput value={draft} onChangeText={setDraft} submitBehavior="submit" onSubmitEditing={sendMessage} returnKeyType="send" placeholder="Message..." placeholderTextColor={colors.muted} style={feedStyles.messageInput} /><Pressable onPress={sendMessage} disabled={sending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="arrow-up-circle" size={30} color={draft.trim() && !sending ? colors.blue : colors.line} /></Pressable></View>
       </View> : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
@@ -416,7 +419,7 @@ function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSele
           {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
         </>}
       </ScrollView>}
-    </KeyboardAvoidingView>
+    </KeyboardDock>
   </Animated.View>;
 }
 function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive = true }: PageProps) {
@@ -431,6 +434,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, []));
   const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
   const communityIsActive = isActive && routeFocused && appIsActive;
+  useFocusEffect(useCallback(()=>{let live=true;if(isActive)listCommunityFeed().then(rows=>{if(live)setFeedRows(rows as any[])}).catch(()=>{});return ()=>{live=false}},[isActive]))
   const [story, setStory] = useState<CommunityStory | null>(null);
   const currentStoryIdRef = useRef<string | null>(null);
   const advancedStoryIdRef = useRef<string | null>(null);
@@ -442,14 +446,15 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     groups.set(key, group);
     return groups;
   }, new Map<string, CommunityStory[]>()).values());
+  const feedProgress=useRef(new Animated.Value(0)).current
   const [followingOnly, setFollowingOnly] = useState(false);
   const [following, setFollowing] = useState<Set<string> | null>(null);
   useEffect(() => {
-    if (!communityIsActive || !followingOnly) return;
+    if (!communityIsActive) return;
     let live = true;
-    setFollowing(null);
+    if(!session)setFollowing(null);
     followingIds().then(ids=>{if(live)setFollowing(ids)}).catch(()=>{
-      if(live){setFollowingOnly(false);Alert.alert("Cannot load followed accounts");}
+      if(live&&followingOnly){feedProgress.setValue(0);setFollowingOnly(false);Alert.alert("Cannot load followed accounts");}
     });
     return () => {live=false};
   }, [communityIsActive,followingOnly,session?.user.id]);
@@ -487,6 +492,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const storyLikePending = useRef(new Set<string>());
   const storyLikeTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const storyHeartValue = useRef(new Animated.Value(0)).current;
+  const [held,hold]=useState(false)
   const storyPausedRef = useRef(false);
   const storyPauseRef = useRef<() => void>(() => {});
   const storyProgressValue = useRef(new Animated.Value(0)).current;
@@ -556,8 +562,6 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     const refreshUnread = () => listMyConversations().then(rows => {
       if (mounted) setUnreadCount((rows as MessageSummary[]).reduce((total, item) => total + Number(item.unread_count || 0), 0));
     }).catch(error => console.warn("Supabase conversations unavailable:", error instanceof Error ? error.message : error));
-    listCommunityFeed().then(rows => { if (mounted) setFeedRows(rows as any[]); })
-      .catch(error => console.warn("Supabase community feed unavailable:", error instanceof Error ? error.message : error));
     listStories().then(rows => { if (mounted) setStories(rows as CommunityStory[]); })
       .catch(error => console.warn("Supabase stories unavailable:", error instanceof Error ? error.message : error));
     void refreshUnread();
@@ -655,7 +659,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, [story?.id]);
   const openStory = (item: CommunityStory, returnToMessages = false, recipient: string | null = null) => {
     setStoryReplyText("");
-    storyPausedRef.current = false;
+    storyPausedRef.current = false;hold(false);
     setStoryReturn({ kind: returnToMessages ? "messages" : "community", recipient });
     if (currentStoryIdRef.current !== item.id) advancedStoryIdRef.current = null;
     currentStoryIdRef.current = item.id;
@@ -687,21 +691,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     openStory(direction > 0 ? nextGroup[0] : nextGroup[nextGroup.length - 1]);
   };
   const createStoryFromLibrary = async (mediaKind: "image" | "video") => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) { Alert.alert("Photo access needed", "Allow photo access to upload a story."); return; }
+    if(uploadingStory)return;setUploadingStory(true);try{
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: mediaKind === "video" ? ["videos"] : ["images"], allowsMultipleSelection: false, selectionLimit: 1, quality: 0.85,
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
-    setUploadingStory(true);
-    try {
-      const mimeType = asset.mimeType || (mediaKind === "video" ? "video/mp4" : "image/jpeg");
-      const extension = asset.fileName?.split(".").pop()?.toLowerCase() || mimeType.split("/")[1] || (mediaKind === "video" ? "mp4" : "jpg");
+      const {mimeType,extension}=storyMedia(mediaKind,asset)
       const upload = await uploadMediaFromUri("post-media", `stories/${Date.now()}.${extension}`, asset.uri, mimeType);
       await createStory(getPublicMediaUrl("post-media", upload.path), "", mediaKind);
-      setStories(await listStories() as CommunityStory[]);
-    } catch (reason) { Alert.alert("Story not uploaded", reason instanceof Error ? reason.message : "Please try again."); }
+      await listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>Alert.alert("Story posted","Reopen the feed to refresh your stories."));
+    } catch (reason) { Alert.alert("Story not uploaded", (reason as any)?.message || "Please try again."); }
     finally { setUploadingStory(false); }
   };
   const chooseStoryCreation = () => setStoryPickerOpen(true);
@@ -711,7 +711,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     setUploadingStory(true);
     try {
       await createStory("", caption, "text");
-      setStories(await listStories() as CommunityStory[]);
+      await listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>Alert.alert("Story posted","Reopen the feed to refresh your stories."));
       setStoryDraft("");
       setStoryTextOpen(false);
     } catch (reason) {
@@ -860,11 +860,11 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     if (!story || storyPausedRef.current) return;
     storyProgressValue.stopAnimation();
     storyRemainingMs.current = Math.max(0, storyAnimationDuration.current - (Date.now() - storyAnimationStartedAt.current));
-    storyPausedRef.current = true;
+    storyPausedRef.current = true;hold(true);
   };
   const resumeStory = () => {
     if (!story || !storyPausedRef.current) return;
-    storyPausedRef.current = false;
+    storyPausedRef.current = false;hold(false);
     const duration = Math.max(1, storyRemainingMs.current);
     runStoryProgress(duration, story.id);
   };
@@ -875,11 +875,11 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     if (!story) {
       storyProgressValue.stopAnimation();
       storyProgressValue.setValue(0);
-      storyPausedRef.current = false;
+      storyPausedRef.current = false;hold(false);
       return;
     }
     storyProgressValue.setValue(0);
-    storyPausedRef.current = false;
+    storyPausedRef.current = false;hold(false);
     const duration = story.media_type === "video" ? 15_000 : 5_000;
     storyRemainingMs.current = duration;
     runStoryProgress(duration, story.id);
@@ -888,8 +888,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   return <View style={feedStyles.root}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
       <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
-      {searchOpen && <Motion.View entering={FadeInDown.duration(200)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
-      <View style={feedStyles.tabs}>{["For You","Following"].map((label,i)=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>setFollowingOnly(Boolean(i))} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
+      {searchOpen && <Motion.View entering={SlideInRight.duration(330)} exiting={SlideOutRight.duration(230)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
+      <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable disabled={uploadingStory} onPress={chooseStoryCreation} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name={uploadingStory ? "hourglass-outline" : "image-outline"} size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>{uploadingStory ? "Uploading…" : "Create story"}</Text></Pressable>
         {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => openStory(group[0])} />)}
@@ -903,12 +903,12 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)}
            />;
       })}
-      {visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
+      {!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={recordPostViewOnce}/>}
     {story && <View style={feedStyles.storyViewer}>
-      {story.media_type === "text" ? <View style={[feedStyles.storyViewerImage, feedStyles.textStoryBackground]}><Text style={feedStyles.textStoryCopy}>{story.caption}</Text></View> : <MediaPreview key={story.id} uri={story.image} mediaType={story.media_type} style={feedStyles.storyViewerImage} muted={false} loop={false} playing={communityIsActive} onPlaybackEnd={() => advanceStoryOnce(story.id)} />}
+      {story.media_type === "text" ? <View style={[feedStyles.storyViewerImage, feedStyles.textStoryBackground]}><Text style={feedStyles.textStoryCopy}>{story.caption}</Text></View> : <MediaPreview key={story.id} uri={story.image} mediaType={story.media_type} style={feedStyles.storyViewerImage} contentFit="contain" muted={false} loop={false} paused={held} playing={communityIsActive} onPlaybackEnd={() => advanceStoryOnce(story.id)} />}
       <View style={feedStyles.storyViewerShade} />
       <Animated.View pointerEvents="none" style={[feedStyles.storyHeartOverlay, {
         opacity: storyHeartValue,
@@ -922,24 +922,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <View style={feedStyles.storyProgress}>{currentStoryGroup?.map((item, index) => <View key={item.id} style={feedStyles.storyProgressTrack}><Animated.View style={[feedStyles.storyProgressFill, { width: index < currentStoryIndex ? "100%" : index === currentStoryIndex ? storyProgressValue.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) : "0%" }]} /></View>)}</View>
        <View style={feedStyles.storyHeader}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: story.author_id } } as never)} style={feedStyles.storyIdentity} accessibilityRole="button">{story.profile_avatar_url ? <Image source={{ uri: story.profile_avatar_url }} style={feedStyles.storyHeaderAvatar} /> : <View style={[feedStyles.storyHeaderAvatar, feedStyles.storyAvatarFallback]}><Ionicons name="person" size={16} color={colors.muted} /></View>}<View style={feedStyles.storyHeaderCopy}><Text style={feedStyles.storyHeaderName}>{story.name}</Text><Text style={feedStyles.storyHeaderTime}>{formatRelativeTimestamp(story.created_at, clockNow)}{story.author_id === session?.user.id ? ` · ${Number(story.view_count ?? story.views_count ?? story.views ?? 0)} views` : ""}</Text></View></Pressable><Pressable onPress={closeStory} style={feedStyles.storyHeaderClose} hitSlop={8}><Ionicons name="close" size={24} color="#fff" /></Pressable></View>
       {story.media_type !== "text" && <View style={feedStyles.storyViewerCopy}><Text style={feedStyles.storyViewerCaption}>{story.caption}</Text></View>}
-      <KeyboardAvoidingView pointerEvents="box-none" style={feedStyles.storyComposerAvoider} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}><View style={[feedStyles.storyReplyPanel, { paddingBottom: Math.max(insets.bottom, 18) }]}><TextInput value={storyReplyText} onChangeText={setStoryReplyText} onFocus={pauseStory} onBlur={resumeStory} onSubmitEditing={() => void sendStoryReply()} editable={!sendingStoryReply} returnKeyType="send" placeholder="Send message" placeholderTextColor="rgba(255,255,255,.78)" style={feedStyles.storyReplyInput} /><Pressable onPress={() => void toggleStoryLike(story)} hitSlop={10} style={feedStyles.storyViewerLike} accessibilityRole="button" accessibilityLabel={story.liked_by_me ? "Unlike story" : "Like story"}><Ionicons name={story.liked_by_me ? "heart" : "heart-outline"} size={28} color={story.liked_by_me ? "#ff5574" : "#fff"} /></Pressable><Text style={feedStyles.storyLikeCount}>{story.likes_count}</Text><Pressable onPress={() => { pauseStory(); void sendStoryReply(); }} disabled={!storyReplyText.trim() || sendingStoryReply} style={feedStyles.storySend} accessibilityRole="button" accessibilityLabel="Send story reply"><Ionicons name={sendingStoryReply ? "hourglass-outline" : "paper-plane-outline"} size={26} color={storyReplyText.trim() && !sendingStoryReply ? "#fff" : "rgba(255,255,255,.45)"} /></Pressable></View></KeyboardAvoidingView>
+      <KeyboardDock pointerEvents="box-none" style={feedStyles.storyComposerAvoider}><View style={[feedStyles.storyReplyPanel, { paddingBottom: Math.max(insets.bottom, 18) }]}><TextInput value={storyReplyText} onChangeText={setStoryReplyText} onFocus={pauseStory} onBlur={resumeStory} onSubmitEditing={() => void sendStoryReply()} editable={!sendingStoryReply} returnKeyType="send" placeholder="Send message" placeholderTextColor="rgba(255,255,255,.78)" style={feedStyles.storyReplyInput} /><Pressable onPress={() => void toggleStoryLike(story)} hitSlop={10} style={feedStyles.storyViewerLike} accessibilityRole="button" accessibilityLabel={story.liked_by_me ? "Unlike story" : "Like story"}><Ionicons name={story.liked_by_me ? "heart" : "heart-outline"} size={28} color={story.liked_by_me ? "#ff5574" : "#fff"} /></Pressable><Text style={feedStyles.storyLikeCount}>{story.likes_count}</Text><Pressable onPress={() => { pauseStory(); void sendStoryReply(); }} disabled={!storyReplyText.trim() || sendingStoryReply} style={feedStyles.storySend} accessibilityRole="button" accessibilityLabel="Send story reply"><Ionicons name={sendingStoryReply ? "hourglass-outline" : "paper-plane-outline"} size={26} color={storyReplyText.trim() && !sendingStoryReply ? "#fff" : "rgba(255,255,255,.45)"} /></Pressable></View></KeyboardDock>
     </View>}
     {messagesOpen && <MessagesPage onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
-    <Modal visible={storyPickerOpen} transparent animationType="slide" onRequestClose={() => setStoryPickerOpen(false)}>
-      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setStoryPickerOpen(false)} />
-        <View style={feedStyles.storyPickerSheet}>
+    {storyPickerOpen&&<Composer compact close={()=>setStoryPickerOpen(false)}>
           <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create a story</Text><Pressable onPress={() => setStoryPickerOpen(false)} hitSlop={8} accessibilityLabel="Close story options"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
           <View style={feedStyles.storyPickerOptions}>
-            <Pressable onPress={() => { setStoryPickerOpen(false); void createStoryFromLibrary("image"); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a photo story"><Ionicons name="image-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Photo</Text></Pressable>
-            <Pressable onPress={() => { setStoryPickerOpen(false); void createStoryFromLibrary("video"); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a video story"><Ionicons name="videocam-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Video</Text></Pressable>
+            <Pressable onPress={() => { setStoryPickerOpen(false); setTimeout(()=>void createStoryFromLibrary("image"),350); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a photo story"><Ionicons name="image-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Photo</Text></Pressable>
+            <Pressable onPress={() => { setStoryPickerOpen(false); setTimeout(()=>void createStoryFromLibrary("video"),350); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a video story"><Ionicons name="videocam-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Video</Text></Pressable>
             <Pressable onPress={() => { setStoryPickerOpen(false); setStoryDraft(""); setStoryTextOpen(true); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Write a text story"><Ionicons name="text-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Text</Text></Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
-    <Modal visible={composeOpen} transparent animationType="slide" onRequestClose={() => setComposeOpen(false)}>
-      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} /><Pressable style={StyleSheet.absoluteFillObject} onPress={() => setComposeOpen(false)} /><KeyboardAvoidingView style={feedStyles.composeSheet} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+</View></Composer>}
+    {composeOpen&&<Composer close={()=>setComposeOpen(false)}>
         <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create post</Text><Pressable onPress={() => setComposeOpen(false)} hitSlop={8} accessibilityLabel="Close post composer"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
         <TextInput autoFocus multiline value={postDraft} onChangeText={setPostDraft} placeholder="Share something with the community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />
         <View style={feedStyles.composeMediaActions}>
@@ -949,23 +942,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
         </View>
         {!!postImages.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.postPreviewRow}>
           {postImages.map((asset, index) => <View key={`${asset.uri}-${index}`} style={feedStyles.postPreviewWrap}>
-             <MediaPreview uri={asset.uri} mediaType={asset.mimeType || (asset.type === "video" ? "video" : "image")} style={feedStyles.postPreview} />
+             <MediaPreview uri={asset.uri} mediaType={asset.mimeType || (asset.type === "video" ? "video" : "image")} style={feedStyles.postPreview} contentFit="contain" />
             <Pressable onPress={() => setPostImages(current => current.filter((_, itemIndex) => itemIndex !== index))} style={feedStyles.removePostPhoto} accessibilityLabel="Remove photo"><Ionicons name="close" size={13} color="#fff" /></Pressable>
           </View>)}
         </ScrollView>}
         <View style={feedStyles.composeFooter}><Text style={feedStyles.composeHint}>{uploadingPost ? "Uploading photos…" : "Your post will appear in the community feed."}</Text><Pressable onPress={() => void publishPost()} disabled={(!postDraft.trim() && !postImages.length) || uploadingPost} style={[feedStyles.composeButton, ((!postDraft.trim() && !postImages.length) || uploadingPost) && feedStyles.composeButtonDisabled]} accessibilityRole="button" accessibilityLabel="Publish post"><Text style={feedStyles.composeButtonText}>{uploadingPost ? "Uploading…" : "Post"}</Text></Pressable></View>
-      </KeyboardAvoidingView></View>
-    </Modal>
-    <Modal visible={storyTextOpen} transparent animationType="slide" onRequestClose={() => setStoryTextOpen(false)}>
-      <View style={feedStyles.composeModalRoot}><BlurView pointerEvents="none" intensity={32} experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setStoryTextOpen(false)} />
-        <KeyboardAvoidingView style={feedStyles.composeSheet} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+</Composer>}
+    {storyTextOpen&&<Composer close={()=>setStoryTextOpen(false)}>
           <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Text story</Text><Pressable onPress={() => setStoryTextOpen(false)} hitSlop={8} accessibilityLabel="Close text story"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
           <TextInput autoFocus multiline value={storyDraft} onChangeText={setStoryDraft} placeholder="Write a story for your community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />
           <View style={feedStyles.composeFooter}><Text style={feedStyles.composeHint}>{uploadingStory ? "Publishing story…" : "Text stories are visible with your active stories."}</Text><Pressable onPress={() => void publishTextStory()} disabled={!storyDraft.trim() || uploadingStory} style={[feedStyles.composeButton, (!storyDraft.trim() || uploadingStory) && feedStyles.composeButtonDisabled]} accessibilityRole="button" accessibilityLabel="Publish text story"><Text style={feedStyles.composeButtonText}>{uploadingStory ? "Publishing…" : "Share story"}</Text></Pressable></View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+</Composer>}
   </View>;
 }
 
@@ -1074,7 +1061,7 @@ const homeTileStyles = StyleSheet.create({
   bookArrow: { position: "absolute", right: 10, bottom: 10 },
 });
 const repairStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, carousel: { marginTop: 20 }, slide: { height: 178, borderRadius: 22, overflow: "hidden", marginRight: 12 }, slideImage: { width: "100%", height: "100%" }, slideShade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.34)" }, slideCopy: { position: "absolute", left: 16, right: 16, bottom: 15 }, slideTitle: { color: "#fff", fontSize: 19, fontWeight: "800" }, slideText: { color: "rgba(255,255,255,.86)", fontSize: 12, lineHeight: 17, marginTop: 4 }, slideDots: { flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10 }, slideDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.line }, slideDotActive: { width: 17, backgroundColor: colors.ink }, head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { fontSize: 18, fontWeight: "800" }, step: { fontSize: 12, color: colors.accent, fontWeight: "800", marginTop: 28 }, h1: { fontSize: 29, fontWeight: "800", letterSpacing: -0.8, marginTop: 6 }, sub: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 7 }, device: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 12 }, deviceTitle: { fontWeight: "800", fontSize: 15 }, deviceSub: { fontSize: 12, color: colors.muted, marginTop: 3 }, grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 }, issue: { width: "48%", minHeight: 116, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: "hidden", backgroundColor: colors.card }, issueImage: { width: "100%", height: 82 }, issueEmoji: { position: "absolute", top: 56, right: 10, fontSize: 23 }, issueBody: { padding: 14, flex: 1, justifyContent: "space-between" }, issueIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, issueText: { fontSize: 14, fontFamily:"JakartaBold" }, cta: { height: 54, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, marginTop: 22 }, ctaText: { color: "#fff", fontSize: 15, fontWeight: "800" } });
-const communityStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingBottom: 118 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 8 }, title: { fontSize: 25, fontWeight: "800", letterSpacing: -0.6 }, icons: { flexDirection: "row", gap: 8 }, tabs: { flexDirection: "row", gap: 28, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 18 }, tab: { paddingBottom: 12, fontSize: 14, fontWeight: "700", color: colors.muted }, active: { color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink }, compose: { height: 64, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, placeholder: { flex: 1, color: colors.muted, fontSize: 14 } });
+const communityStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingBottom: 118 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 8 }, title: { fontSize: 25, fontWeight: "800", letterSpacing: -0.6 }, icons: { flexDirection: "row", gap: 8 }, tabs: { flexDirection: "row", gap: 28, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 18 }, tab: { paddingBottom: 12, fontSize: 14, fontWeight: "700", color: colors.muted }, active: { color: colors.ink }, compose: { height: 64, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, placeholder: { flex: 1, color: colors.muted, fontSize: 14 } });
 const profileStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 38 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, title: { fontSize: 21, fontWeight: "800" }, profile: { alignItems: "center", paddingTop: 24, paddingBottom: 8 }, avatarPressable: { width: 96, height: 96, borderRadius: 48, overflow: "hidden", backgroundColor: colors.soft }, avatar: { width: 96, height: 96, borderRadius: 48 }, avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, viewProfile: { minHeight: 46, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 18 }, viewProfileText: { color: colors.ink, fontSize: 15, fontWeight: "700" }, error: { color: "#D74747", fontSize: 11, marginBottom: 10, textAlign: "center" }, repairerLink: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }, repairerLinkText: { color: colors.ink, fontSize: 14, fontWeight: "700" }, join: { padding: 15, borderRadius: 18, backgroundColor: colors.ink, flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 }, joinIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, joinTitle: { color:"#fff", fontSize: 14, fontWeight: "800" }, joinSub: { fontSize: 12, color: "#ddd", marginTop: 3 }, item: { height: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line }, itemIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, itemText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.ink }, vendorQuickActions: { flexDirection: "row", gap: 8, marginTop: 4, marginBottom: 12 }, vendorQuickAction: { flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", gap: 7 }, vendorQuickActionIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, vendorQuickActionText: { color: colors.ink, fontSize: 11, fontWeight: "700" } });
 const moreStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, title: { color: colors.ink, fontSize: 26, fontWeight: "800" }, copy: { color: colors.muted, fontSize: 13, marginTop: 10 } });
 
@@ -1088,9 +1075,9 @@ const feedStyles = StyleSheet.create({
   messageButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", position: "relative" },
   messageDot: { position: "absolute", top: -2, right: -1, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.card },
   messageDotText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-  tabs: { flexDirection: "row", gap: 36, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 15 },
+  tabs: { paddingLeft:0,flexDirection: "row", gap: 6, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 15 },
   tab: { paddingBottom: 12, fontSize: 14, fontWeight: "700", color: colors.muted },
-  active: { color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink },
+  active: { color: colors.ink },
   stories: { gap: 8, paddingVertical: 16 },
   storyTile: { width: 92, height: 136, borderRadius: 16, overflow: "hidden", position: "relative", backgroundColor: colors.soft },
   storyImage: { width: "100%", height: "100%" },

@@ -77,11 +77,19 @@ export async function followingIds() {
   return new Set<string>(data.map(row => String(row.following_id)));
 }
 
+async function visibleMembers<T>(rows:T[],field:string):Promise<T[]>{
+ const {data:{session}}=await supabase.auth.getSession()
+ if(!session)return rows
+ const {data,error}=await supabase.from("member_blocks").select("blocked_id")
+ if(error)throw error
+ const ids=new Set(data.map(row=>row.blocked_id))
+ return rows.filter((row:any)=>!ids.has(row[field]))
+}
 export async function listCommunityFeed() {
   requireSupabaseConfig();
   const { data, error } = await supabase.from("posts_feed").select("*")
     .order("created_at", { ascending: false }).limit(50);
-  return fail(error, data);
+  return visibleMembers(fail(error,data) as any[],"author_id");
 }
 
 export async function listComments(postId: string) {
@@ -875,7 +883,7 @@ export async function listMessageRecipients(search = "") {
   const term = search.trim().replace(/[(),]/g, " ");
   if (term) query = query.or(`username.ilike.%${term}%,full_name.ilike.%${term}%`);
   const { data, error } = await query;
-  return fail(error, data);
+  return visibleMembers(fail(error,data) as any[],"id");
 }
 
 export function subscribeConversationMessages(conversationId: string, onChange: () => void) {
@@ -900,7 +908,7 @@ export async function listStories() {
   requireSupabaseConfig();
   const { data, error } = await supabase.from("stories").select("*")
     .order("created_at", { ascending: false }).limit(100);
-  const stories = fail(error, data) as any[];
+  const stories = await visibleMembers(fail(error,data) as any[],"author_id");
   const now = Date.now();
   const activeStories = stories.filter(story => !story.expires_at || new Date(story.expires_at).getTime() > now);
   if (!activeStories.length) return [];
@@ -955,7 +963,7 @@ export async function listStories() {
 export async function createStory(mediaUrl: string, caption = "", mediaType: "image" | "video" | "text" = "image") {
   const author_id = await currentUserId();
   const { data, error } = await supabase.from("stories").insert({
-    author_id, media_url: mediaUrl, media_type: mediaType, caption: caption.trim(),
+    user_id:author_id, author_id, media_url: mediaUrl, media_type: mediaType, caption: caption.trim(),
   }).select().single();
   return fail(error, data);
 }

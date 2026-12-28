@@ -1,3 +1,4 @@
+import { Search, SwipeProducts } from "../components/Swipe";
 import { canManageShop, matchesBrand } from "../components/shopFilters";
 import { useFocusEffect } from "expo-router";
 import { useAuth } from "../data/AuthContext";
@@ -134,10 +135,6 @@ const heroPath =
   "M28 0 C12 0 0 12 0 28 L0 174 C0 195 13 208 23 208 L91 208 C119 208 113 177 145 177 L255 177 C287 177 281 208 309 208 L365 208 C387 208 400 195 400 174 L400 28 C400 12 388 0 372 0 Z";
 const heroAccent =
   "M0 190 C25 171 57 164 91 170 C122 176 150 191 181 193 C222 196 252 171 292 167 C339 162 374 174 400 190 L400 220 L0 220 Z";
-const filterPath =
-  "M22 1 C10 1 1 10 1 22 C1 34 10 43 22 43 C31 43 37 38 42 32 C45 28 48 28 55 28 C58 28 59 31 61 34 C63 37 67 39 73 39 H124 C135 39 143 32 143 22 C143 12 135 5 124 5 H73 C67 5 63 7 61 10 C59 13 58 16 55 16 C48 16 45 16 42 12 C37 6 31 1 22 1 Z";
-const brandStep = 156;
-
 function HeroShape({
   tone,
   id,
@@ -165,67 +162,6 @@ function HeroShape({
         <Path d={heroAccent} fill="rgba(255,255,255,0.14)" />
       </G>
     </Svg>
-  );
-}
-
-function BrandFilterShape({
-  brand,
-  active,
-}: {
-  brand: Brand;
-  active: boolean;
-}) {
-  const fill = active ? "#2D6BDA" : "transparent";
-  const stroke = active ? "#2D6BDA" : "#D8D8D8";
-  return (
-    <View style={s.brandShape}>
-      <Svg width={146} height={44} viewBox="0 0 146 44">
-        <Path d={filterPath} fill={fill} stroke={stroke} strokeWidth={1.2} />
-        <Circle
-          cx={22}
-          cy={22}
-          r={19.5}
-          fill={fill}
-          stroke={stroke}
-          strokeWidth={1.2}
-        />
-      </Svg>
-      <View style={s.brandMarkWrap}>
-        <BrandMark brand={brand} light={active} />
-      </View>
-      <View style={s.brandTextWrap}>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[s.brandText, active && s.brandTextActive]}
-        >
-          {brand.label}
-        </Text>
-      </View>
-    </View>
-  );
-}
-function BrandMark({
-  brand,
-  light = false,
-}: {
-  brand: Brand;
-  light?: boolean;
-}) {
-  if (brand.mark === "apple")
-    return (
-      <Ionicons
-        name="logo-apple"
-        size={21}
-        color={light ? "#fff" : "#161616"}
-      />
-    );
-  if (brand.mark === "SAMSUNG")
-    return (
-      <Text style={[s.samsungMark, light && s.brandMarkLight]}>SAMSUNG</Text>
-    );
-  return (
-    <Text style={[s.brandMark, light && s.brandMarkLight]}>{brand.mark}</Text>
   );
 }
 
@@ -278,8 +214,6 @@ export default function Shop() {
   const [activeCategory, setActiveCategory] = useState(() =>
     Math.max(0, initialCategoryIndex),
   );
-  const [selectedBrandIndex, setSelectedBrandIndex] = useState(0);
-  const brandListRef = useRef<ScrollView>(null);
   const bannerRef = useRef<ScrollView>(null);
   const bannerScroll = useRef(new Animated.Value(0)).current;
   const category = categories[activeCategory];
@@ -307,15 +241,16 @@ export default function Shop() {
       };
     }, [session?.user.id]),
   );
-  const results = products.filter(
-    (p) =>
-      matchesCategory(p, category.id) &&
-      matchesBrand(p, filters[selectedBrandIndex]?.label || "All") &&
-      [p.name, p.brand, p.seller_name]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-  );
+  const getResults = (selectedBrandIndex: number) =>
+    products.filter(
+      (p) =>
+        matchesCategory(p, category.id) &&
+        matchesBrand(p, filters[selectedBrandIndex]?.label || "All") &&
+        [p.name, p.brand, p.seller_name]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    );
 
   useEffect(() => {
     let active = true;
@@ -342,7 +277,7 @@ export default function Shop() {
     if (initialCategoryIndex < 0) return;
     const offset = initialCategoryIndex * pageSize;
     setActiveCategory(initialCategoryIndex);
-    setSelectedBrandIndex(0);
+
     bannerRef.current?.scrollTo({ x: offset, animated: false });
     bannerScroll.setValue(offset);
   }, [initialCategoryIndex, pageSize, bannerScroll]);
@@ -363,28 +298,6 @@ export default function Shop() {
     );
     if (next === activeCategory) return;
     setActiveCategory(next);
-    setSelectedBrandIndex(0);
-    brandListRef.current?.scrollTo({ x: 0, animated: false });
-  };
-
-  const selectBrand = (index: number) => {
-    setSelectedBrandIndex(index);
-    const maxOffset = Math.max(0, (filters.length - 1) * brandStep);
-    brandListRef.current?.scrollTo({
-      x: Math.min(index * brandStep, maxOffset),
-      animated: true,
-    });
-  };
-
-  const syncBrandIndex = (event: any) => {
-    const index = Math.max(
-      0,
-      Math.min(
-        filters.length - 1,
-        Math.round(event.nativeEvent.contentOffset.x / brandStep),
-      ),
-    );
-    setSelectedBrandIndex((current) => (current === index ? current : index));
   };
 
   return (
@@ -411,17 +324,7 @@ export default function Shop() {
             />
           </View>
         </View>
-        <View style={s.search}>
-          <Ionicons name="search-outline" size={19} color={colors.muted} />
-          <TextInput
-            placeholder="Search products"
-            placeholderTextColor={colors.muted}
-            style={[s.searchText, { flex: 1, color: colors.ink }]}
-            value={query}
-            onChangeText={search}
-          />
-        </View>
-
+        <Search value={query} change={search} placeholder="Search products" />
         <Animated.ScrollView
           ref={bannerRef}
           horizontal
@@ -526,96 +429,82 @@ export default function Shop() {
           </View>
         </View>
 
-        <ScrollView
+        <SwipeProducts
           key={category.id}
-          ref={brandListRef}
-          horizontal
-          snapToInterval={brandStep}
-          decelerationRate="fast"
-          snapToAlignment="start"
-          showsHorizontalScrollIndicator={false}
-          style={s.brandViewport}
-          contentContainerStyle={[
-            s.brandRow,
-            { paddingRight: Math.max(0, brandViewportWidth - brandStep) },
-          ]}
-          onScroll={syncBrandIndex}
-          onScrollEndDrag={syncBrandIndex}
-          scrollEventThrottle={16}
-          onMomentumScrollEnd={syncBrandIndex}
+          labels={filters.map((b) => b.label)}
+          width={bannerWidth}
         >
-          {filters.map((brand, index) => (
-            <Pressable
-              key={brand.label}
-              onPress={() => selectBrand(index)}
-              style={({ pressed }) => [s.brandSlot, pressed && s.pressed]}
-            >
-              <BrandFilterShape
-                brand={brand}
-                active={selectedBrandIndex === index}
-              />
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <View style={s.productViewport}>
-          {loading ? (
-            <ActivityIndicator color={colors.blue} style={{ padding: 28 }} />
-          ) : loadError ? (
-            <Text style={s.emptyText}>{loadError}</Text>
-          ) : (
-            <View style={s.grid}>
-              {results.map((product) => (
-                <Pressable
-                  key={product.id || product.name}
-                  onPress={() =>
-                    product.id &&
-                    router.push(("/product/" + product.id) as never)
-                  }
-                  style={({ pressed }) => [
-                    s.product,
-                    pressed && s.pressedProduct,
-                  ]}
-                >
-                  {productImage(product) ? (
-                    <Image
-                      source={{ uri: productImage(product) }}
-                      style={s.image}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View style={[s.image, s.imagePlaceholder]}>
-                      <Ionicons
-                        name="cube-outline"
-                        size={30}
-                        color={colors.muted}
-                      />
-                    </View>
-                  )}
-                  <Text numberOfLines={2} style={s.name}>
-                    {product.name}
-                  </Text>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={s.price}>
-                    {productPrice(product)}
-                  </Text>
-                  <Text style={s.seller}>
-                    {product.stock_quantity === 0
-                      ? "Out of stock"
-                      : product.seller_name ||
-                        product.seller_profile?.full_name ||
-                        product.seller_profile?.username ||
-                        "Seller details unavailable"}
-                  </Text>
-                </Pressable>
-              ))}
-              {!results.length ? (
-                <Text style={s.emptyText}>
-                  No products match this selection.
-                </Text>
-              ) : null}
-            </View>
-          )}
-        </View>
+          {filters.map((b, i) => {
+            const results = getResults(i);
+            return (
+              <View style={s.productViewport}>
+                {loading ? (
+                  <ActivityIndicator
+                    color={colors.blue}
+                    style={{ padding: 28 }}
+                  />
+                ) : loadError ? (
+                  <Text style={s.emptyText}>{loadError}</Text>
+                ) : (
+                  <View style={s.grid}>
+                    {results.map((product) => (
+                      <Pressable
+                        key={product.id || product.name}
+                        onPress={() =>
+                          product.id &&
+                          router.push(("/product/" + product.id) as never)
+                        }
+                        style={({ pressed }) => [
+                          s.product,
+                          pressed && s.pressedProduct,
+                        ]}
+                      >
+                        {productImage(product) ? (
+                          <Image
+                            source={{ uri: productImage(product) }}
+                            style={s.image}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={[s.image, s.imagePlaceholder]}>
+                            <Ionicons
+                              name="cube-outline"
+                              size={30}
+                              color={colors.muted}
+                            />
+                          </View>
+                        )}
+                        <Text numberOfLines={2} style={s.name}>
+                          {product.name}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          style={s.price}
+                        >
+                          {productPrice(product)}
+                        </Text>
+                        <Text style={s.seller}>
+                          {product.stock_quantity === 0
+                            ? "Out of stock"
+                            : product.seller_name ||
+                              product.seller_profile?.full_name ||
+                              product.seller_profile?.username ||
+                              "Seller details unavailable"}
+                        </Text>
+                      </Pressable>
+                    ))}
+                    {!results.length ? (
+                      <Text style={s.emptyText}>
+                        No products match this selection.
+                      </Text>
+                    ) : null}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </SwipeProducts>
       </ScrollView>
     </SafeAreaView>
   );

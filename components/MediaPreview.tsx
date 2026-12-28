@@ -20,6 +20,7 @@ export function MediaPreview({
   nativeControls = false,
   loop = true,
   playing = true,
+  paused = false,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -30,6 +31,7 @@ export function MediaPreview({
   nativeControls?: boolean;
   loop?: boolean;
   playing?: boolean;
+  paused?: boolean;
   onPlaybackEnd?: () => void;
 }) {
   return isVideoMedia(uri, mediaType) ? (
@@ -41,6 +43,7 @@ export function MediaPreview({
       nativeControls={nativeControls}
       loop={loop}
       playing={playing}
+      paused={paused}
       onPlaybackEnd={onPlaybackEnd}
     />
   ) : (
@@ -61,6 +64,7 @@ function AutoplayVideo({
   nativeControls,
   loop,
   playing,
+  paused,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -70,6 +74,7 @@ function AutoplayVideo({
   nativeControls: boolean;
   loop: boolean;
   playing: boolean;
+  paused?: boolean;
   onPlaybackEnd?: () => void;
 }) {
   if (!playing) {
@@ -136,6 +141,7 @@ function AutoplayVideo({
         nativeControls={nativeControls}
         loop={loop}
         playing={playing}
+        paused={paused}
         onPlaybackEnd={onPlaybackEnd}
       />
     </VideoPlayerErrorBoundary>
@@ -167,6 +173,7 @@ function AutoplayVideoPlayer({
   nativeControls,
   loop,
   playing,
+  paused,
   onPlaybackEnd,
 }: {
   videoModule: any;
@@ -177,6 +184,7 @@ function AutoplayVideoPlayer({
   nativeControls: boolean;
   loop: boolean;
   playing: boolean;
+  paused?: boolean;
   onPlaybackEnd?: () => void;
 }) {
   const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
@@ -197,9 +205,9 @@ function AutoplayVideoPlayer({
   useEffect(() => {
     player.loop = loop;
     player.muted = muted;
-    if (playing && foreground) player.play();
+    if (playing && !paused && foreground) player.play();
     else player.pause();
-  }, [player, playing, foreground, loop, muted]);
+  }, [player, playing, paused, foreground, loop, muted]);
   useEffect(() => {
     let retried = false;
     let disposed = false;
@@ -207,6 +215,9 @@ function AutoplayVideoPlayer({
     const check = ({ status }: { status: string }) => {
       if (disposed) return;
       if (
+        playing &&
+        !paused &&
+        foreground &&
         status === "readyToPlay" &&
         AppState.currentState === "active" &&
         !player.playing
@@ -222,7 +233,14 @@ function AutoplayVideoPlayer({
         player
           .replaceAsync(uri)
           .then(() => {
-            if (!disposed && AppState.currentState === "active") player.play();
+            if (
+              playing &&
+              !paused &&
+              foreground &&
+              !disposed &&
+              AppState.currentState === "active"
+            )
+              player.play();
           })
           .catch(() => {
             if (!disposed) setFailed(true);
@@ -236,7 +254,7 @@ function AutoplayVideoPlayer({
       clearTimeout(timer);
       listener.remove();
     };
-  }, [player, uri]);
+  }, [player, uri, playing, paused, foreground]);
   useEffect(() => {
     if (!onPlaybackEnd) return;
     const subscription = player.addListener("playToEnd", onPlaybackEnd);

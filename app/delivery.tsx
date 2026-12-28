@@ -20,7 +20,7 @@ import A, {
   LinearTransition,
 } from "react-native-reanimated";
 import { supabase } from "../supabase";
-import { DeviceMap, embedded } from "../components/DeviceMap";
+import { DeviceMap } from "../components/DeviceMap";
 import { type Point, inBounds } from "../components/geography";
 import { IconButton } from "../components/IconButton";
 import { colors } from "../constants/theme";
@@ -349,9 +349,7 @@ export default function Delivery() {
                 />
                 <View style={s.row}>
                   <Text style={[s.sub, { flex: 1 }]}>
-                    {embedded
-                      ? "Tap to place pin"
-                      : "Search address or coordinates"}
+                    Drag or tap to place pin
                   </Text>
                   <Pressable disabled={busy} onPress={() => locate(true)}>
                     <Text style={s.link}>Use my location</Text>
@@ -469,9 +467,9 @@ const s = StyleSheet.create({
     color: colors.ink,
   },
   sub: {
-    fontFamily: "Jakarta",
+    fontFamily: "JakartaSemi",
     color: "#576475",
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
   },
   bold: { fontFamily: "JakartaBold", fontSize: 15, color: colors.ink },

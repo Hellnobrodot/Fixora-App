@@ -1,3 +1,5 @@
+import { Ink } from "../../../components/Swipe";
+import { Animated } from "react-native";
 import { Scene } from "../../../components/Scene";
 import { useRef, useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../../components/FilledIcon";
@@ -35,6 +37,7 @@ export default function ProfileConnectionsPage() {
     rawType === "following" ? "following" : "followers",
   );
   const { width } = useWindowDimensions(),
+    x = useRef(new Animated.Value(type === "following" ? width : 0)).current,
     pager = useRef<ScrollView>(null);
   useEffect(() => {
     pager.current?.scrollTo({
@@ -139,6 +142,7 @@ export default function ProfileConnectionsPage() {
         <View style={styles.headerSpacer} />
       </View>
       <View style={styles.tabs}>
+        <Ink x={x} width={width} count={2} />
         {(["followers", "following"] as ConnectionType[]).map((tab) => (
           <Pressable
             key={tab}
@@ -148,7 +152,7 @@ export default function ProfileConnectionsPage() {
                 animated: true,
               })
             }
-            style={[styles.tab, type === tab && styles.activeTab]}
+            style={[styles.tab, false]}
           >
             <Text
               style={[styles.tabText, type === tab && styles.activeTabText]}
@@ -175,13 +179,14 @@ export default function ProfileConnectionsPage() {
             })
           }
           scrollEventThrottle={16}
-          onScroll={(e) =>
+          onScroll={(e) => {
+            x.setValue(e.nativeEvent.contentOffset.x);
             setType(
               e.nativeEvent.contentOffset.x >= width / 2
                 ? "following"
                 : "followers",
-            )
-          }
+            );
+          }}
         >
           {(["followers", "following"] as ConnectionType[]).map((key) => (
             <ScrollView

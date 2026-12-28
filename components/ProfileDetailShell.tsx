@@ -110,14 +110,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   headerTitle: {
-    fontSize: 11,
+    fontSize: 14,
     letterSpacing: 1,
     fontFamily: "JakartaBold",
     color: colors.blue,
   },
   spacer: { width: 42 },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 14,
     color: colors.accent,
     fontWeight: "800",
     letterSpacing: 0.9,
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   subtitle: {
-    fontFamily: "Jakarta",
+    fontFamily: "JakartaSemi",
     color: "#586576",
     fontSize: 14,
     lineHeight: 21,
@@ -146,8 +146,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 11,
   },
-  sectionTitle: { color: colors.ink, fontSize: 15, fontWeight: "800" },
-  sectionAction: { color: colors.blue, fontSize: 12, fontWeight: "800" },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily:"JakartaBold" },
+  sectionAction: { color: colors.blue, fontSize: 14, fontWeight: "800" },
   empty: { alignItems: "center", paddingTop: 38, paddingHorizontal: 24 },
   emptyEmoji: { fontSize: 43 },
   emptyTitle: {
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   },
   emptyCopy: {
     color: colors.muted,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
     marginTop: 6,

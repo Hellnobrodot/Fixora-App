@@ -11,49 +11,6 @@ import { useAuth } from "../../data/AuthContext";
 import { getMySettings, saveUserSettings } from "../../data/fixoraRepository";
 
 type ToggleKey = "push" | "tips" | "location" | "activity" | "messages";
-const info: Record<string, { title: string; copy: string }> = {
-  "Privacy center": {
-    title: "Privacy center",
-    copy: "Choose what you share with other Fixora members and control how your activity is used.",
-  },
-  "Security center": {
-    title: "Security center",
-    copy: "Review your sign-in protection and keep your account details up to date.",
-  },
-  "Login devices / active sessions": {
-    title: "Active sessions",
-    copy: "This device is currently active. Other sessions will appear here when you sign in elsewhere.",
-  },
-  "Two-factor authentication": {
-    title: "Two-factor authentication",
-    copy: "Add a second step to protect your Fixora account. Setup will be available when accounts are connected.",
-  },
-  "Blocked users": {
-    title: "Blocked users",
-    copy: "People you block will not be able to message you or interact with your profile.",
-  },
-  "Data & account controls": {
-    title: "Data & account controls",
-    copy: "Manage your profile data, downloads, and account preferences from one place.",
-  },
-  Terms: {
-    title: "Terms",
-    copy: "These are the rules for using Fixora safely and fairly.",
-  },
-  "Privacy policy": {
-    title: "Privacy policy",
-    copy: "Learn how Fixora handles account, device, and community information.",
-  },
-  "Community guidelines": {
-    title: "Community guidelines",
-    copy: "Keep Fixora useful: be accurate, respectful, and constructive.",
-  },
-  "Report a problem": {
-    title: "Report a problem",
-    copy: "Thanks for helping us improve Fixora. Your report will be ready to send once support is connected.",
-  },
-};
-
 export default function Settings() {
   const router = useRouter();
   const { session, signOut } = useAuth();
@@ -66,7 +23,7 @@ export default function Settings() {
   });
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [settingsError, setSettingsError] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [pending, lock] = useState(false);
   useEffect(() => {
     let mounted = true;
     if (!session) {
@@ -100,7 +57,11 @@ export default function Settings() {
     };
   }, [session?.user.id]);
   const setToggle = async (key: ToggleKey) => {
+    if (!session) return router.push("/sign-in");
+    if (settingsLoading || pending) return;
+    lock(true);
     const next = !toggles[key];
+    setToggles((current) => ({ ...current, [key]: next }));
     setSettingsError("");
     try {
       await saveUserSettings(
@@ -114,33 +75,29 @@ export default function Settings() {
                 ? { community_notifications: next }
                 : { nearby_recommendations: next },
       );
-      setToggles((current) => ({ ...current, [key]: next }));
     } catch (error) {
+      setToggles((current) => ({ ...current, [key]: !next }));
       setSettingsError(
         error instanceof Error
           ? error.message
           : "Could not save this preference.",
       );
+    } finally {
+      lock(false);
     }
   };
-  const open = (label: string) => setSelected(label);
-  const deleteAccount = () =>
-    Alert.alert(
-      "Delete account",
-      "This is a preview of the account deletion flow. Your account will not be deleted yet.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Continue", style: "destructive" },
-      ],
-    );
+  const open = (page: string) =>
+    router.push({ pathname: "/profile/controls", params: { page } });
+  const deleteAccount = () => open("Request deletion");
   return (
     <ProfileDetailShell
       title="Settings"
       eyebrow="YOUR PREFERENCES"
-      subtitle="Make Fixora feel right for you. Changes are saved on this device for now."
+      subtitle="Manage alerts, privacy and account access."
     >
       <DetailSection title="Notifications">
         <ToggleRow
+          disabled={pending || settingsLoading}
           icon="chatbubble"
           label="Messages"
           meta="New conversations and replies"
@@ -148,6 +105,7 @@ export default function Settings() {
           onPress={() => setToggle("messages")}
         />
         <ToggleRow
+          disabled={pending || settingsLoading}
           icon="notifications-outline"
           label="Repair updates"
           meta="Repairs and delivery status"
@@ -155,6 +113,7 @@ export default function Settings() {
           onPress={() => setToggle("push")}
         />
         <ToggleRow
+          disabled={pending || settingsLoading}
           icon="sparkles-outline"
           label="Community activity"
           meta="Likes, follows, comments and reposts"
@@ -162,6 +121,7 @@ export default function Settings() {
           onPress={() => setToggle("tips")}
         />
         <ToggleRow
+          disabled={pending || settingsLoading}
           icon="megaphone-outline"
           label="Product updates"
           meta="Sales, bids and order changes"
@@ -171,9 +131,10 @@ export default function Settings() {
       </DetailSection>
       <DetailSection title="Privacy & security">
         <ToggleRow
+          disabled={pending || settingsLoading}
           icon="location-outline"
           label="Nearby recommendations"
-          meta="Use location to show repairers near you"
+          meta="Prioritize repairers near your profile location"
           value={toggles.location}
           onPress={() => setToggle("location")}
         />
@@ -206,9 +167,9 @@ export default function Settings() {
       <DetailSection title="Account">
         <SettingRow
           icon="person-outline"
-          label="Your Name"
-          meta="@yourhandle"
-          onPress={() => open("Your Name")}
+          label="Edit profile"
+          meta={session?.user.email}
+          onPress={() => router.push("/profile/edit")}
         />
         <SettingRow
           icon="server-outline"
@@ -221,7 +182,7 @@ export default function Settings() {
           </View>
           <View style={s.copy}>
             <Text style={s.dangerLabel}>Delete account</Text>
-            <Text style={s.meta}>Permanently remove your Fixora account</Text>
+            <Text style={s.meta}>Request removal of your Fixora account</Text>
           </View>
         </Pressable>
       </DetailSection>
@@ -282,29 +243,6 @@ export default function Settings() {
           <Ionicons name="log-out-outline" size={18} color="#D74747" />
         </Pressable>
       )}
-      {selected && (
-        <View style={s.infoCard}>
-          <View style={s.infoTop}>
-            <View style={s.infoIcon}>
-              <Ionicons
-                name="information-circle-outline"
-                size={20}
-                color={colors.blue}
-              />
-            </View>
-            <Pressable onPress={() => setSelected(null)}>
-              <Ionicons name="close" size={20} color={colors.muted} />
-            </Pressable>
-          </View>
-          <Text style={s.infoTitle}>{info[selected]?.title || selected}</Text>
-          <Text style={s.infoCopy}>
-            {info[selected]?.copy || "Your account details will appear here."}
-          </Text>
-          <Pressable onPress={() => setSelected(null)} style={s.done}>
-            <Text style={s.doneText}>Done</Text>
-          </Pressable>
-        </View>
-      )}
     </ProfileDetailShell>
   );
 }
@@ -328,7 +266,7 @@ function ToggleRow({
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      style={[s.row, disabled && { opacity: 0.55 }]}
+      style={[s.row, disabled && { opacity: 0.94 }]}
     >
       <View style={[s.icon, value && s.iconActive]}>
         <Ionicons
@@ -393,9 +331,15 @@ const s = StyleSheet.create({
   },
   iconActive: { backgroundColor: colors.soft },
   copy: { flex: 1 },
-  label: { color: colors.ink, fontSize: 13, fontWeight: "800" },
-  meta: { color: colors.muted, fontSize: 11, marginTop: 4 },
-  error: { color: "#D74747", fontSize: 12, marginTop: 10 },
+  label: { color: colors.ink, fontSize: 16, fontFamily: "JakartaBold" },
+  meta: {
+    color: colors.muted,
+    fontSize: 14,
+    fontFamily: "JakartaSemi",
+    lineHeight: 21,
+    marginTop: 4,
+  },
+  error: { color: "#D74747", fontSize: 14, marginTop: 10 },
   authLink: {
     minHeight: 55,
     borderBottomWidth: 1,
@@ -418,7 +362,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dangerLabel: { color: "#D74747", fontSize: 13, fontWeight: "800" },
+  dangerLabel: { color: "#D74747", fontSize: 16, fontFamily: "JakartaBold" },
   infoCard: {
     marginTop: 18,
     padding: 15,
@@ -446,7 +390,7 @@ const s = StyleSheet.create({
     fontWeight: "800",
     marginTop: 12,
   },
-  infoCopy: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 5 },
+  infoCopy: { color: colors.muted, fontSize: 14, lineHeight: 18, marginTop: 5 },
   done: {
     alignSelf: "flex-start",
     marginTop: 12,
@@ -455,5 +399,5 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: colors.blue,
   },
-  doneText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  doneText: { color: "#fff", fontSize: 14, fontWeight: "800" },
 });
