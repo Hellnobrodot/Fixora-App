@@ -1,3 +1,5 @@
+import {Offline} from "../components/Offline"
+import {Alerts} from "../components/Alerts"
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -28,6 +30,7 @@ export default function Layout() {
                 animation: "slide_from_right",
               }}
             />
+          <Alerts/><Offline/>
           </>
         </AuthProvider>
       </SafeAreaProvider>

@@ -20,7 +20,7 @@ import A, {
   LinearTransition,
 } from "react-native-reanimated";
 import { supabase } from "../supabase";
-import { GhanaMap } from "../components/GhanaMap";
+import { DeviceMap, embedded } from "../components/DeviceMap";
 import { type Point, inBounds } from "../components/geography";
 import { IconButton } from "../components/IconButton";
 import { colors } from "../constants/theme";
@@ -50,6 +50,7 @@ export default function Delivery() {
   const [service, choose] = useState("Delivery");
   const [index, select] = useState(0),
     [point, move] = useState<Point>(accra);
+  const [located, locatePin] = useState(false);
   const [stops, setStops] = useState<(Stop | null)[]>([null, null]);
   const [label, setLabel] = useState(""),
     [editing, edit] = useState(true);
@@ -86,6 +87,7 @@ export default function Delivery() {
   );
   function focus(n: number) {
     select(n);
+    locatePin(!!stops[n]);
     move(stops[n] || stops[0] || accra);
     setLabel(stops[n]?.label || "");
     edit(true);
@@ -98,12 +100,25 @@ export default function Delivery() {
     setBusy(true);
     warn("");
     try {
+      const parts = label.split(",").map((v) => Number(v.trim()));
+      if (
+        !gps &&
+        parts.length === 2 &&
+        parts.every(Number.isFinite) &&
+        label.split(",").every((v) => v.trim())
+      ) {
+        const parsed = { latitude: parts[0], longitude: parts[1] };
+        if (!inBounds(parsed)) throw Error("Choose coordinates in Ghana.");
+        move(parsed);
+        locatePin(true);
+        return;
+      }
       if (
         (await Location.requestForegroundPermissionsAsync()).status !==
         "granted"
       )
         throw Error(
-          "Location permission is off. Drag the map to position the pin.",
+          "Location permission is off. Enter latitude, longitude instead.",
         );
       const p = gps
         ? (
@@ -115,17 +130,22 @@ export default function Delivery() {
             inBounds,
           );
       if (!p || !inBounds(p))
-        throw Error("No matching location in Ghana. Move the pin manually.");
+        throw Error(
+          "No matching location in Ghana. Enter coordinates instead.",
+        );
       move(p);
-      if (gps) setLabel("");
+      locatePin(true);
+      if (gps) setLabel(p.latitude.toFixed(6) + ", " + p.longitude.toFixed(6));
     } catch (e) {
-      warn(e instanceof Error ? e.message : "Move the pin manually.");
+      warn(e instanceof Error ? e.message : "Enter coordinates instead.");
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
   function save() {
+    if (!located)
+      return warn("Use search or your current location before saving.");
     const name = label.trim();
     if (name.length < 3)
       return warn(
@@ -143,6 +163,7 @@ export default function Delivery() {
     Keyboard.dismiss();
     if (next.every(Boolean)) edit(false);
     else {
+      locatePin(false);
       select(1 - index);
       setLabel("");
     }
@@ -232,6 +253,7 @@ export default function Delivery() {
                 edit(true);
                 setLabel("");
                 move(accra);
+                locatePin(false);
               }}
             >
               <Text style={s.link}>New request</Text>
@@ -278,7 +300,9 @@ export default function Delivery() {
                       {stops[n]?.label || "Set on map"}
                     </Text>
                   </View>
-                  {editing&&index===n&&<Ionicons name="location" color={colors.blue} size={18}/>}
+                  {editing && index === n && (
+                    <Ionicons name="location" color={colors.blue} size={18} />
+                  )}
                 </Pressable>
               ))}
             </A.View>
@@ -293,7 +317,10 @@ export default function Delivery() {
                     style={{ flex: 1, color: colors.ink }}
                     value={label}
                     editable={!busy}
-                    onChangeText={setLabel}
+                    onChangeText={(v) => {
+                      if (label.trim() && located) locatePin(false);
+                      setLabel(v);
+                    }}
                     placeholderTextColor={colors.muted}
                     maxLength={160}
                     placeholder={
@@ -311,16 +338,32 @@ export default function Delivery() {
                     <Ionicons name="search" size={22} color={colors.blue} />
                   </Pressable>
                 </View>
-                <GhanaMap point={point} onChange={move} />
+                <DeviceMap
+                  point={point}
+                  onChange={(p) => {
+                    move(p);
+                    locatePin(true);
+                  }}
+                  label={label}
+                  located={located}
+                />
                 <View style={s.row}>
-                  <Text style={[s.sub, { flex: 1 }]}>Drag to position pin</Text>
+                  <Text style={[s.sub, { flex: 1 }]}>
+                    {embedded
+                      ? "Tap to place pin"
+                      : "Search address or coordinates"}
+                  </Text>
                   <Pressable disabled={busy} onPress={() => locate(true)}>
                     <Text style={s.link}>Use my location</Text>
                   </Pressable>
                 </View>
                 <Text style={s.sub}>
-                  {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)} ·
-                  Check the pin before saving.
+                  {located
+                    ? point.latitude.toFixed(5) +
+                      ", " +
+                      point.longitude.toFixed(5) +
+                      " · Check the location before saving."
+                    : "Use the search icon to confirm your address."}
                 </Text>
               </A.View>
             ) : (
@@ -351,7 +394,6 @@ export default function Delivery() {
                       : "Set pickup"
                     : "Confirm request"}
               </Text>
-
             </Pressable>
           </>
         )}

@@ -1,3 +1,4 @@
+import {Scene} from "../../components/Scene"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -39,7 +40,7 @@ export default function Orders() {
         </View></View>;
       })}
     </DetailSection>
-    {!loading && !error && orders.length === 0 ? <View style={detailStyles.empty}><Text style={detailStyles.emptyEmoji}>🧾</Text><Text style={detailStyles.emptyTitle}>No orders yet</Text><Text style={detailStyles.emptyCopy}>Your shop purchases will appear here.</Text></View> : null}
+    {!loading && !error && orders.length === 0 ? <View style={detailStyles.empty}><Scene name="basket"/><Text style={detailStyles.emptyTitle}>No orders yet</Text><Text style={detailStyles.emptyCopy}>Your shop purchases will appear here.</Text></View> : null}
   </ProfileDetailShell>;
 }
 

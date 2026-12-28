@@ -1,0 +1,48 @@
+import Constants from "expo-constants";
+import { requireOptionalNativeModule } from "expo-modules-core";
+import { Platform } from "react-native";
+import { supabase } from "../supabase";
+let token = "";
+export function nativePush(): typeof import("expo-notifications") | null {
+  if (
+    Platform.OS !== "android" ||
+    !Constants.expoConfig?.extra?.pushEnabled ||
+    !requireOptionalNativeModule("ExpoNotificationPermissionsModule")
+  )
+    return null;
+  return require("expo-notifications");
+}
+export async function registerPush(uid: string, ask = false) {
+  const api = nativePush();
+  if (!api) return false;
+  await api.setNotificationChannelAsync("activity", {
+    name: "Fixora activity",
+    importance: api.AndroidImportance.HIGH,
+  });
+  let { granted } = await api.getPermissionsAsync();
+  if (!granted && ask) granted = (await api.requestPermissionsAsync()).granted;
+  if (!granted) return false;
+  const value = (
+    await api.getExpoPushTokenAsync({
+      projectId: Constants.expoConfig?.extra?.eas?.projectId,
+    })
+  ).data;
+  if ((await supabase.auth.getSession()).data.session?.user.id !== uid)
+    return false;
+  const { error } = await supabase.rpc("set_fixora_push", {
+    device_token: value,
+    enabled: true,
+  });
+  if (error) throw error;
+  token = value;
+  return true;
+}
+export async function unregisterPush() {
+  if (token) {
+    const { error } = await supabase.rpc("set_fixora_push", {
+      device_token: token,
+      enabled: false,
+    });
+    if (!error) token = "";
+  }
+}

@@ -1,3 +1,4 @@
+import {Scene} from "./Scene"
 import {MediaPager,type Selection} from "./MediaPager";
 import { visibleVideo } from "./playback";
 import { isVideoMedia } from "./MediaPreview";
@@ -5,7 +6,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useWindowDimensions, Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
@@ -25,7 +26,12 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const focused = useIsFocused();
   const { session } = useAuth();
   const intro = useRef(new Animated.Value(0)).current;
+  const pager=useRef<ScrollView>(null)
+  const {width}=useWindowDimensions()
+  const [heights,setHeights]=useState<Record<number,number>>({})
   const [tab, setTab] = useState<Tab>("Posts");
+  const pageIndex=tabs.findIndex(t=>t.label===tab)
+  useEffect(()=>{pager.current?.scrollTo({x:width*pageIndex,animated:false})},[width])
   const [profile, setProfile] = useState(getProfile());
   const [publicData, setPublicData] = useState<any>(null);
   const followRequest = useRef(false);
@@ -55,6 +61,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   useEffect(() => { if (!isSelf) return; return subscribeProfile(() => setProfile({ ...getProfile() })); }, [isSelf]);
   useEffect(() => { if (!isSelf) return; return subscribeProfilePosts(() => setPosts([...getProfilePosts()])); }, [isSelf]);
   useEffect(() => {
+    if(!focused)return;
     let mounted = true;
     setPublicData(null);
     setLoading(true); setError("");
@@ -81,7 +88,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         .finally(() => { if (mounted) setLoading(false); });
     }
     return () => { mounted = false; };
-  }, [profileId, session?.user.id]);
+  }, [profileId, session?.user.id,focused]);
   useEffect(() => {
     let active = true;
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
@@ -194,13 +201,17 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         {loading && <Text style={s.loading}>Loading profile…</Text>}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
-        <View style={s.tabBar}>{tabs.map(item => <ProfileTab key={item.label} item={item} active={tab === item.label} onPress={() => setTab(item.label)} />)}</View>
-        {tab === "Posts" && <Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} composing={composing} draft={draft} setDraft={setDraft} activePostId={focused ? activePostId : null} onSectionLayout={y => { postsSectionY.current = y; updateActivePost(); }} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} onCancel={() => { setComposing(false); setDraft(""); }} onPublish={publish} />}
-        {tab === "Shop" && <ShopTab profileId={isSelf ? undefined : targetProfileId} />}
-        {tab === "Services" && <ServicesTab profileId={isSelf ? undefined : targetProfileId} />}
-        {tab === "Class" && <ClassesTab profileId={isSelf ? undefined : targetProfileId} />}
+        <View style={s.tabBar}>{tabs.map((item,i)=><ProfileTab key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
+        <ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
+        style={{height:Math.max(310,heights[pageIndex]||0),flexGrow:0}} contentContainerStyle={{alignItems:"flex-start"}}
+        onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
+        onScroll={e=>{const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
+        {tabs.map(({label},i)=><View key={label} style={{width}} onLayout={e=>{const h=Math.ceil(e.nativeEvent.layout.height);setHeights(old=>old[i]===h?old:{...old,[i]:h})}}>
+        {label==="Posts"?<Posts posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} composing={composing} draft={draft} setDraft={setDraft} activePostId={focused&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} onCancel={() => { setComposing(false); setDraft(""); }} onPublish={publish} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
+        </View>)}</ScrollView>
       </Animated.View>
     </ScrollView>
+    {isSelf&&session&&tab==="Posts"&&!composing&&<Pressable onPress={()=>router.push({pathname:"/community",params:{compose:"1"}})} accessibilityLabel="Create a community post" accessibilityRole="button" style={({pressed})=>({position:"absolute",right:18,bottom:32,width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable>}
   </SafeAreaView>;
 }
 
@@ -218,7 +229,7 @@ function Posts({ posts, profile, currentUserId, canCompose, composing, draft, se
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
     {canCompose && composing && <View style={s.composer}><TextInput autoFocus value={draft} onChangeText={setDraft} multiline style={s.postInput} placeholder="Share a repair, product, or lesson..." placeholderTextColor={colors.muted} /><View style={s.editorActions}><Pressable onPress={onCancel}><Text style={s.cancel}>Cancel</Text></Pressable><Pressable onPress={onPublish} style={s.publish}><Text style={s.publishText}>Publish</Text></Pressable></View></View>}
-    {posts.length === 0 && <View style={s.empty}><Ionicons name="images-outline" size={31} color={colors.blue} /><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
+    {posts.length === 0 && <View style={s.empty}><Scene name="saved"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
     {posts.map((post, index) => <PostCard onMediaOpen={mediaIndex=>setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
@@ -250,7 +261,7 @@ function ListTab({ title, copy, items }: { title: string; copy: string; items: A
 function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></View>; }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.card }, content: { paddingBottom: 45 }, header: { height: 50, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card }, headerTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" }, headerActions: { flexDirection: "row", gap: 19 }, cover: { height: 106, backgroundColor: "#d4dce1", overflow: "hidden" }, coverImage: { width: "100%", height: "100%", position: "absolute" }, coverOrb: { width: 210, height: 210, borderRadius: 105, backgroundColor: "rgba(255,255,255,.23)", position: "absolute", right: -45, top: -90 }, identityBlock: { paddingHorizontal: 17, paddingBottom: 17, backgroundColor: colors.card }, avatarWrap: { width: 82, height: 82, borderRadius: 41, padding: 4, backgroundColor: colors.card, position: "absolute", top: -41, left: 17 }, avatarStoryRing: { borderWidth: 2, borderColor: colors.blue }, avatar: { width: "100%", height: "100%", borderRadius: 38 }, avatarPlaceholder: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, avatarBadge: { position: "absolute", right: -1, bottom: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.card }, nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 47 },
+  safe: { flex: 1, backgroundColor: colors.card }, content: { paddingBottom: 100 }, header: { height: 50, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card }, headerTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" }, headerActions: { flexDirection: "row", gap: 19 }, cover: { height: 106, backgroundColor: "#d4dce1", overflow: "hidden" }, coverImage: { width: "100%", height: "100%", position: "absolute" }, coverOrb: { width: 210, height: 210, borderRadius: 105, backgroundColor: "rgba(255,255,255,.23)", position: "absolute", right: -45, top: -90 }, identityBlock: { paddingHorizontal: 17, paddingBottom: 17, backgroundColor: colors.card }, avatarWrap: { width: 82, height: 82, borderRadius: 41, padding: 4, backgroundColor: colors.card, position: "absolute", top: -41, left: 17 }, avatarStoryRing: { borderWidth: 2, borderColor: colors.blue }, avatar: { width: "100%", height: "100%", borderRadius: 38 }, avatarPlaceholder: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, avatarBadge: { position: "absolute", right: -1, bottom: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.card }, nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 47 },
   getVerified: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: "#cbd0d3", borderRadius: 18, paddingHorizontal: 8, paddingVertical: 4 },
   getVerifiedText: { color: colors.ink, fontSize: 12, fontWeight: "800" },
   connectionStat: { flexDirection: "row", alignItems: "baseline" }, name: { color: colors.ink, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 }, verified: { width: 18, height: 18, borderRadius: 10, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, handle: { color: colors.muted, fontSize: 13, marginTop: 3 }, bio: { color: colors.ink, fontSize: 14, lineHeight: 20, marginTop: 16, maxWidth: 370 }, infoLine: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 7 }, infoRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 7 }, infoText: { color: colors.muted, fontSize: 12 }, linkText: { color: "#2b9cca" }, following: { flexDirection: "row", gap:18, flexWrap:"wrap", alignItems: "baseline", marginTop: 15 }, followNumber: { color: colors.ink, fontSize: 14, fontWeight: "800" }, followLabel: { color: colors.muted, fontSize: 13 }, actions: { flexDirection: "row", gap: 9, marginTop: 13 }, secondaryButton: { flex: 1, height: 41, borderRadius: 24, borderWidth: 1, borderColor: "#cbd0d3", alignItems: "center", justifyContent: "center" }, secondaryText: { color: colors.ink, fontSize: 15, fontWeight: "800" }, publicFollow: { backgroundColor: colors.ink, borderColor: colors.ink }, publicFollowText: { color: "#fff" }, tabBar: { height: 51, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, flexDirection: "row", backgroundColor: colors.card }, tab: { flex: 1, flexDirection:"row", alignItems: "center", justifyContent: "center", gap: 5, borderBottomWidth: 3, borderBottomColor: "transparent" }, tabActive: { flex:1.55, borderBottomColor: colors.blue }, tabText: { flexShrink:1, color: colors.ink, fontSize: 12, fontFamily:"JakartaBold" }, section: { paddingHorizontal: 17, marginTop: 10 }, compose: { minHeight: 50, paddingHorizontal: 11, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 9 }, composeAvatar: { width: 30, height: 30, borderRadius: 17 }, composeText: { flex: 1, color: colors.muted, fontSize: 12 }, composer: { padding: 12, borderBottomWidth: 1, borderColor: colors.line }, postInput: { minHeight: 74, color: colors.ink, fontSize: 14, textAlignVertical: "top" }, editorActions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 15, marginTop: 10 }, cancel: { color: colors.muted, fontSize: 13, fontWeight: "700" }, publish: { paddingHorizontal: 15, paddingVertical: 9, backgroundColor: colors.ink, borderRadius: 17 }, publishText: { color: "#fff", fontSize: 12, fontWeight: "800" }, empty: { alignItems: "center", paddingVertical: 38, borderBottomWidth: 1, borderColor: colors.line }, emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: "800", marginTop: 11 }, emptyCopy: { color: colors.muted, fontSize: 13, marginTop: 5, textAlign: "center" }, post: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line }, postHead: { flexDirection: "row", alignItems: "center", gap: 9 }, postAvatar: { width: 34, height: 34, borderRadius: 19 }, postName: { color: colors.ink, fontSize: 13, fontWeight: "800" }, postMeta: { color: colors.muted, fontSize: 11, marginTop: 3 }, postText: { color: colors.ink, fontSize: 14, lineHeight: 20, marginTop: 10 }, postActions: { flexDirection: "row", justifyContent: "space-between", marginTop: 14, paddingRight: 16 }, sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }, sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: "800" }, sectionCopy: { color: colors.muted, fontSize: 12, marginTop: 3 }, shopGrid: { flexDirection: "row", gap: 11 }, product: { flex: 1 }, productImage: { width: "100%", height: 134, borderRadius: 13 }, productTitle: { color: colors.ink, fontSize: 13, fontWeight: "800", marginTop: 8 }, productMeta: { color: colors.muted, fontSize: 11, marginTop: 4 }, price: { color: colors.ink, fontSize: 12, fontWeight: "800", marginTop: 5 }, listItem: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 11, borderBottomWidth: 1, borderBottomColor: colors.line }, listIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, loading: { color: colors.muted, fontSize: 13, textAlign: "center", paddingVertical: 18 }, error: { color: "#D74747", fontSize: 12, padding: 12 }, signIn: { margin: 18, padding: 14, backgroundColor: colors.blue, borderRadius: 12 }, signInText: { color: "#fff", textAlign: "center", fontWeight: "800" },

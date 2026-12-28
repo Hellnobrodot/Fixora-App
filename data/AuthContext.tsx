@@ -435,6 +435,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         requireSupabaseConfig();
+        await import("./push").then(m=>m.unregisterPush()).catch(()=>{});
         const { error } = await supabase.auth.signOut();
         if (error) throw error;
       },

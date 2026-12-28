@@ -1,5 +1,5 @@
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
-import { Alert, Pressable, Text, View, StyleSheet } from "react-native";
+import { Image, Alert, Pressable, Text, View, StyleSheet } from "react-native";
 import { colors } from "../../constants/theme";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
 import { methods, usePreference } from "../../data/paymentPreference";
@@ -14,8 +14,50 @@ export default function Payments() {
       eyebrow="Checkout"
       subtitle="Choose a preferred method for checkout on this device."
     >
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: value === "Card" }}
+        onPress={() => select("Card")}
+        style={{
+          backgroundColor: colors.ink,
+          borderRadius: 24,
+          padding: 22,
+          marginTop: 18,
+          gap: 20,
+        }}
+      >
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text
+            style={{ fontFamily: "JakartaBold", fontSize: 18, color: "white" }}
+          >
+            Debit or credit card
+          </Text>
+          <Ionicons
+            name={value === "Card" ? "checkmark-circle" : "card"}
+            color="white"
+            size={25}
+          />
+        </View>
+        <View
+          style={{
+            width: 42,
+            height: 31,
+            backgroundColor: "#e5bf76",
+            borderRadius: 8,
+            justifyContent: "center",
+          }}
+        >
+          <View style={{ height: 1, backgroundColor: "#a87936" }} />
+        </View>
+        <Text
+          style={{ fontFamily: "JakartaSemi", color: "white", fontSize: 16 }}
+        >
+          Visa / Mastercard
+        </Text>
+      </Pressable>
+      <Text style={[s.name, { marginTop: 24 }]}>Mobile money</Text>
       <View style={s.panel}>
-        {methods.map((name, i) => (
+        {methods.slice(0, 3).map((name, i) => (
           <A.View entering={FadeInDown.duration(200).delay(i * 45)} key={name}>
             <Pressable
               onPress={() => select(name)}
@@ -24,16 +66,22 @@ export default function Payments() {
               style={[s.row, value === name && s.active]}
             >
               <View style={s.icon}>
-                <Ionicons
-                  name={i === 3 ? "card-outline" : "phone-portrait-outline"}
-                  size={22}
-                  color={colors.blue}
+                <Image
+                  resizeMode="contain"
+                  style={{ width: 58, height: 46, borderRadius: 8 }}
+                  source={
+                    [
+                      require("../../assets/payments/momo.png"),
+                      require("../../assets/payments/telecel.png"),
+                      require("../../assets/payments/at.png"),
+                    ][i]
+                  }
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{name}</Text>
                 <Text style={s.sub}>
-                  {i === 3 ? "Visa or Mastercard" : "Mobile money"}
+                  {i === 2 ? "AirtelTigo" : "Mobile money"}
                 </Text>
               </View>
               <Ionicons
@@ -71,9 +119,9 @@ const s = StyleSheet.create({
   active: { borderColor: colors.blue, backgroundColor: colors.soft },
   icon: {
     height: 44,
-    width: 44,
+    width: 64,
     borderRadius: 15,
-    backgroundColor: colors.soft,
+    backgroundColor: "white",
     justifyContent: "center",
     alignItems: "center",
   },

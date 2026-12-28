@@ -29,7 +29,18 @@ jobs:
           [[ "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* ]]
           node scripts/check-supabase-connection.mjs
           npm ci --include=dev
+      - name: Configure optional Android services
+        env:
+          FIREBASE_ANDROID_JSON: ${{ secrets.FIREBASE_ANDROID_JSON }}
+        run: |
+          if [[ -n "$FIREBASE_ANDROID_JSON" ]]; then
+            printf '%s' "$FIREBASE_ANDROID_JSON" > google-services.json
+            node -e 'const conf=require("./google-services.json");if(!conf.client.some(c=>c.client_info.android_client_info?.package_name==="com.fixora.standalone"))throw Error("Wrong Firebase Android package")'
+            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
+          fi
       - name: Generate isolated test app
+        env:
+          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
         run: |
           node scripts/standalone.cjs
           npx expo prebuild --platform android --no-install

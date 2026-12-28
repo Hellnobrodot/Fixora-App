@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { AppState, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import A, { FadeInDown, FadeOutUp } from "react-native-reanimated";
+import { supabase } from "../supabase";
+import { useAuth } from "../data/AuthContext";
+import {
+  getMySettings,
+  updateNotificationRead,
+} from "../data/fixoraRepository";
+import { type Notice, noticeTitle, target, showAlert } from "../data/alerts";
+import { registerPush, nativePush } from "../data/push";
+import { FilledIcon } from "./FilledIcon";
+export function Alerts() {
+  const { session } = useAuth(),
+    uid = session?.user.id,
+    router = useRouter(),
+    insets = useSafeAreaInsets();
+  const [notice, set] = useState<Notice | null>(null);
+  function open(n: Notice) {
+    set(null);
+    void updateNotificationRead(n.id, true).catch(() => {});
+    router.push(target(n) as never);
+  }
+  useEffect(() => {
+    set(null);
+    if (!uid) return;
+    let live = true;
+    const channel = supabase
+      .channel("activity-" + uid)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: "recipient_id=eq." + uid,
+        },
+        async (payload) => {
+          const n = payload.new as Notice;
+          if (
+            !live ||
+            n.recipient_id !== uid ||
+            AppState.currentState !== "active"
+          )
+            return;
+          const settings = await getMySettings().catch(() => null);
+          if (live && showAlert(n, settings)) set(n);
+        },
+      )
+      .subscribe();
+    const api = nativePush();
+    void registerPush(uid).catch(() => {});
+    let last = "";
+    const handle = async (
+      r: import("expo-notifications").NotificationResponse | null,
+    ) => {
+      const id = r?.notification.request.content.data.notificationId;
+      if (typeof id !== "string" || id === last) return;
+      last = id;
+      const { data } = await supabase
+        .from("notifications")
+        .select("*")
+        .eq("id", id)
+        .eq("recipient_id", uid)
+        .maybeSingle();
+      if (live && data) {
+        open(data);
+        void api?.clearLastNotificationResponseAsync();
+      }
+    };
+    const taps = api?.addNotificationResponseReceivedListener(handle);
+    const refresh = api?.addPushTokenListener(() => {
+      void registerPush(uid).catch(() => {});
+    });
+    if (api)
+      void api
+        .getLastNotificationResponseAsync()
+        .then(handle)
+        .catch(() => {});
+    return () => {
+      live = false;
+      taps?.remove();
+      refresh?.remove();
+      void supabase.removeChannel(channel);
+    };
+  }, [uid]);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => set(null), 4800);
+    return () => clearTimeout(id);
+  }, [notice]);
+  if (!notice || notice.recipient_id !== uid) return null;
+  return (
+    <A.View
+      entering={FadeInDown.duration(200)}
+      exiting={FadeOutUp.duration(180)}
+      style={{
+        position: "absolute",
+        zIndex: 100,
+        top: insets.top + 10,
+        left: 14,
+        right: 14,
+        backgroundColor: "#171717",
+        padding: 16,
+        borderRadius: 20,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+      }}
+    >
+      <FilledIcon name="notifications" color="white" size={24} />
+      <Pressable style={{ flex: 1 }} onPress={() => open(notice)}>
+        <Text style={{ color: "white", fontFamily: "JakartaBold" }}>
+          {noticeTitle(notice)}
+        </Text>
+        {!!notice.message && (
+          <Text numberOfLines={2} style={{ color: "white" }}>
+            {notice.message}
+          </Text>
+        )}
+      </Pressable>
+      <Pressable
+        onPress={() => set(null)}
+        hitSlop={12}
+        accessibilityLabel="Dismiss"
+      >
+        <FilledIcon name="close" color="white" />
+      </Pressable>
+    </A.View>
+  );
+}

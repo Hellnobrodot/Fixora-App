@@ -627,7 +627,7 @@ export async function updateNotificationRead(id: string, is_read: boolean) {
 
 export async function saveUserSettings(input: {
   repair_updates?: boolean; community_notifications?: boolean;
-  message_notifications?: boolean; nearby_recommendations?: boolean;
+  message_notifications?: boolean; commerce_notifications?:boolean; nearby_recommendations?: boolean;
 }) {
   const user_id = await currentUserId();
   const { data, error } = await supabase.from("user_settings")

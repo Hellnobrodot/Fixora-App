@@ -1,3 +1,4 @@
+import {Scene} from "./Scene"
 import {MediaPager} from "./MediaPager";
 import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
@@ -5,7 +6,7 @@ import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { colors, radius } from "../constants/theme";
@@ -157,7 +158,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={homeTileStyles.profileImage} /> : <View style={homeTileStyles.profileFallback}><Ionicons name="person-outline" size={18} color={colors.muted} /></View>}
       </Pressable>
-      <IconButton name="notifications-outline" />
+      <IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>
     </View>
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
@@ -412,7 +413,7 @@ function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSele
               <View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
-          {!loading && conversations.length === 0 && !error && <Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text>}
+          {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
         </>}
       </ScrollView>}
     </KeyboardAvoidingView>
@@ -462,7 +463,9 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [commenterAvatar, setCommenterAvatar] = useState(() => getStoredProfile().avatarUrl || "");
   const [messagesOpen, setMessagesOpen] = useState(false);
-  const [composeOpen, setComposeOpen] = useState(false);
+  const entry=useLocalSearchParams<{compose?:string;conversation?:string;post?:string}>()
+  const [composeOpen,setComposeOpen]=useState(entry.compose==="1");
+  useEffect(()=>{if(entry.conversation){setInitialMessageRecipient(entry.conversation);setMessagesOpen(true)}},[entry.conversation]);
   const [composeFabVisible, setComposeFabVisible] = useState(true);
   const composeFabVisibleRef = useRef(true);
   const composeFabOpacity = useRef(new Animated.Value(1)).current;
@@ -806,7 +809,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     initialComments: [] as string[],
   }));
   const query = searchText.trim().toLowerCase();
-  const visiblePosts = posts.filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
+  const visiblePosts = (entry.post?[...posts].sort((a,b)=>Number(b.id===entry.post)-Number(a.id===entry.post)):posts).filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
   const videoIds = new Set<string>(visiblePosts
     .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
     .map(post => post.id));

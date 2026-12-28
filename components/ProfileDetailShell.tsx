@@ -1,3 +1,4 @@
+import {Scene} from "./Scene"
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -93,7 +94,7 @@ export function DetailEmpty({
 }) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyEmoji}>{emoji}</Text>
+      <Scene name="saved"/>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyCopy}>{copy}</Text>
     </View>
