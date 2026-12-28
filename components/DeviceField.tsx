@@ -1,3 +1,45 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+const phones: Record<string, number> = {
+  "12": require("../assets/devices/12.png"),
+  "12mini": require("../assets/devices/12mini.png"),
+  "13": require("../assets/devices/13.png"),
+  "13mini": require("../assets/devices/13mini.png"),
+  "17": require("../assets/devices/17.png"),
+  Air: require("../assets/devices/Air.png"),
+  "Galaxy S24 Ultra": require("../assets/devices/GalaxyS24Ultra.png"),
+  "Pixel 8": require("../assets/devices/Pixel8.png"),
+  "Pixel 8 Pro": require("../assets/devices/Pixel8Pro.png"),
+  "11": require("../assets/devices/11.png"),
+  "14": require("../assets/devices/14.png"),
+  "14Plus": require("../assets/devices/14Plus.png"),
+  "14Pro": require("../assets/devices/14Pro.png"),
+  "14ProMax": require("../assets/devices/14ProMax.png"),
+  "15": require("../assets/devices/15.png"),
+  "15Plus": require("../assets/devices/15Plus.png"),
+  "15Pro": require("../assets/devices/15Pro.png"),
+  "15ProMax": require("../assets/devices/15ProMax.png"),
+  "16": require("../assets/devices/16.png"),
+  "16Plus": require("../assets/devices/16Plus.png"),
+  "16Pro": require("../assets/devices/16Pro.png"),
+  "16ProMax": require("../assets/devices/16ProMax.png"),
+  "16e": require("../assets/devices/16e.png"),
+  "17Pro": require("../assets/devices/17Pro.png"),
+  "17ProMax": require("../assets/devices/17ProMax.png"),
+};
+export const issueArt: Record<
+  string,
+  [keyof typeof MaterialCommunityIcons.glyphMap, string]
+> = {
+  "Broken screen": ["cellphone-off", "#7652db"],
+  Battery: ["battery-charging-80", "#129567"],
+  "Charging port": ["usb-port", "#ea841f"],
+  Camera: ["camera", "#1564ce"],
+  Speaker: ["volume-high", "#ba458b"],
+  "Water damage": ["water", "#00a2d0"],
+  Software: ["application-cog", "#4655cc"],
+  Motherboard: ["chip", "#12786e"],
+  "Other issue": ["tools", "#754e3b"],
+};
 import { useState } from "react";
 import { Pressable, Text, View, Image, StyleSheet } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
@@ -21,8 +63,119 @@ const png: Record<string, number> = {
   itel: require("../assets/brands/itel.png"),
   Microsoft: require("../assets/brands/Microsoft.png"),
 };
-function Logo({ label, image }: { label: string; image?: string }) {
+const symptomIcon: Record<
+  string,
+  keyof typeof MaterialCommunityIcons.glyphMap
+> = {
+  "Cracked glass": "glass-fragile",
+  "Shattered display": "cellphone-remove",
+  "Black display": "monitor-off",
+  "Lines on screen": "format-line-spacing",
+  Flickering: "brightness-6",
+  "Touch not working": "gesture-tap",
+  "Ghost touch": "gesture-double-tap",
+  "Dark spots or ink bleed": "water-opacity",
+  "Screen lifting": "layers-triple",
+  "Dim backlight": "brightness-4",
+  Discolouration: "palette",
+  "Drains quickly": "battery-arrow-down",
+  "Won't charge": "battery-off",
+  "Swollen battery": "battery-alert",
+  Overheating: "thermometer-high",
+  "Random shutdowns": "power",
+  "Stuck percentage": "battery-50",
+  "Battery not detected": "battery-unknown",
+  "Battery replacement": "battery-plus",
+  "Loose connection": "connection",
+  "Not charging": "power-plug-off",
+  "Port damaged": "usb",
+  "Slow charging": "flash-outline",
+  "Only charges at an angle": "angle-acute",
+  "Cable stuck": "cable-data",
+  "Moisture warning": "water-alert",
+  "USB data not working": "usb-flash-drive-outline",
+  "Blurry photos": "image-off",
+  "Camera won't open": "camera-off",
+  "Flash not working": "flash-off",
+  "Cracked lens": "camera-iris",
+  "Focus keeps shifting": "focus-field",
+  "Front camera failure": "camera-front",
+  "Rear camera failure": "camera-rear",
+  "Black preview": "camera-outline",
+  "No sound": "volume-off",
+  "Low volume": "volume-low",
+  "Distorted audio": "waveform",
+  "Microphone issue": "microphone-off",
+  "Earpiece failure": "ear-hearing-off",
+  "Sound cuts out": "volume-mute",
+  "Headphone mode stuck": "headphones",
+  "Phone got wet": "water-outline",
+  "Liquid spill": "cup-water",
+  "Liquid warning": "water-alert-outline",
+  Corrosion: "chemical-weapon",
+  "Screen fogging": "weather-fog",
+  "No power after spill": "power-off",
+  "Audio issues after spill": "speaker-off",
+  "Boot loop": "restart-alert",
+  "Frozen screen": "snowflake",
+  "Forgot passcode": "lock-reset",
+  "Apps crashing": "apps",
+  "Update failed": "update",
+  "Slow performance": "speedometer-slow",
+  "Storage issue": "harddisk",
+  "Backup or restore": "backup-restore",
+  "No power": "power-standby",
+  "Short circuit": "flash-alert",
+  "Intermittent fault": "pulse",
+  "No network": "signal-off",
+  "Wi-Fi or Bluetooth failure": "wifi-off",
+  "Random restarts": "restart",
+  "Damaged connector": "audio-input-rca",
+  "Needs diagnosis": "stethoscope",
+  "Physical damage": "hammer-wrench",
+  "Intermittent issue": "timer-alert",
+  "Buttons not working": "gesture-tap-button",
+  "Keyboard or trackpad": "keyboard",
+  "Back cover damage": "cellphone-cog",
+  "Broken hinge": "laptop",
+  "Display cable fault": "monitor-shimmer",
+  "External display only": "monitor",
+  "Webcam not detected": "webcam",
+  "Blurry video": "video-off",
+  "Not sure": "help-circle",
+};
+function Logo({
+  label,
+  image,
+  model,
+}: {
+  label: string;
+  image?: string;
+  model?: string;
+}) {
   const [failed, set] = useState(false);
+  const local = model?.startsWith("iPhone ")
+    ? phones[model.slice(7).replace(/ /g, "")]
+    : phones[model || ""];
+  if (local)
+    return (
+      <Image
+        source={local}
+        resizeMode="contain"
+        style={{ width: 48, height: 54 }}
+      />
+    );
+  if (symptomIcon[label])
+    return (
+      <MaterialCommunityIcons
+        name={symptomIcon[label]}
+        size={27}
+        color="#2874bc"
+      />
+    );
+  const art = issueArt[label];
+  if (art)
+    return <MaterialCommunityIcons name={art[0]} color={art[1]} size={30} />;
   const mark = marks[label.toLowerCase()];
   const Icon =
     label === "Phone"
@@ -89,7 +242,11 @@ export function DeviceField({
         }}
         style={s.trigger}
       >
-        <Logo label={brand || value || title} image={images[value]} />
+        <Logo
+          label={brand || value || title}
+          model={value}
+          image={images[value]}
+        />
         <Text style={s.label}>{value || "Choose " + title.toLowerCase()}</Text>
         <ChevronDown size={19} />
       </Pressable>
@@ -140,7 +297,7 @@ export function DeviceField({
               onPress={() => choose(v)}
             >
               <View style={{ width: 46, alignItems: "center" }}>
-                <Logo label={brand || v} image={images[v]} />
+                <Logo label={brand || v} model={v} image={images[v]} />
               </View>
               <Text style={s.label}>{v}</Text>
               {v === value && <Check color={colors.blue} />}

@@ -1,3 +1,4 @@
+import {Heartbeat} from "../components/Activity"
 import {Offline} from "../components/Offline"
 import {Alerts} from "../components/Alerts"
 import { useFonts } from "expo-font";
@@ -30,7 +31,7 @@ export default function Layout() {
                 animation: "slide_from_right",
               }}
             />
-          <Alerts/><Offline/>
+          <Heartbeat/><Alerts/><Offline/>
           </>
         </AuthProvider>
       </SafeAreaProvider>

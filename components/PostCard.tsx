@@ -1,3 +1,4 @@
+import {RelativeTime} from "./RelativeTime"
 import {identitySource} from "./identity"
 import { busy, persist } from "./writes";
 import { Insights } from "./Insights";
@@ -74,31 +75,6 @@ export type PostCardViewerMedia = {
   mediaIndex: number;
   onClose: () => void;
 };
-
-function formatPostTimestamp(value: string | undefined, now: number) {
-  if (!value) return "";
-  const timestamp = new Date(value).getTime();
-  if (Number.isNaN(timestamp)) return "";
-  const elapsed = Math.max(0, now - timestamp);
-  if (elapsed < 10_000) return "Just Now";
-  if (elapsed < 60_000) return `${Math.floor(elapsed / 1_000)} sec ago`;
-  if (elapsed < 3_600_000) {
-    const minutes = Math.floor(elapsed / 60_000);
-    return `${minutes} min ago`;
-  }
-  if (elapsed < 86_400_000) {
-    const hours = Math.floor(elapsed / 3_600_000);
-    return `${hours} hr ago`;
-  }
-  if (elapsed < 7 * 86_400_000) {
-    const days = Math.floor(elapsed / 86_400_000);
-    return `${days} day${days === 1 ? "" : "s"} ago`;
-  }
-  const date = new Date(timestamp);
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}/${month}/${date.getFullYear()}`;
-}
 
 export function PostCard({
   postId,
@@ -192,7 +168,7 @@ export function PostCard({
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentError, setCommentError] = useState("");
-  const [clockNow, setClockNow] = useState(() => Date.now());
+
   const [imageHeartIndex, setImageHeartIndex] = useState<number | null>(null);
   const fullscreenMedia = viewerMedia;
   const viewerMuted = !!viewerMedia?.muted;
@@ -239,13 +215,6 @@ export function PostCard({
     viewerCarouselUris.indexOf(fullscreenMedia?.uri || ""),
   );
   const replyInput = useRef<TextInput>(null);
-  useEffect(() => {
-    const timestamp = createdAt ? new Date(createdAt).getTime() : NaN;
-    if (!Number.isFinite(timestamp) || Date.now() - timestamp >= 7 * 86_400_000)
-      return;
-    const timer = setInterval(() => setClockNow(Date.now()), 5_000);
-    return () => clearInterval(timer);
-  }, [createdAt]);
   useEffect(
     () => () => {
       if (mediaTapTimer.current) clearTimeout(mediaTapTimer.current);
@@ -575,7 +544,7 @@ export function PostCard({
         .replace(/^-|-$/g, "");
     router.push({ pathname: "/profile/[id]", params: { id } } as never);
   };
-  const createdLabel = formatPostTimestamp(createdAt, clockNow);
+
   const topLevelComments = localComments.filter(
     (comment) =>
       !comment || typeof comment === "string" || !comment.parent_comment_id,
@@ -728,7 +697,7 @@ export function PostCard({
         </View>
         <Text style={styles.commentMeta}>
           {comment?.created_at
-            ? new Date(comment.created_at).toLocaleDateString()
+            ? <RelativeTime value={comment.created_at}/>
             : ""}{" "}
           ·{" "}
           <Text
@@ -837,7 +806,7 @@ export function PostCard({
                 </View>
                 <Text style={styles.handle}>
                   {handle}
-                  {createdLabel ? " · " + createdLabel : ""}
+                  <RelativeTime value={createdAt} prefix=" · "/>
                 </Text>
               </View>
             </Pressable>
@@ -1041,7 +1010,7 @@ export function PostCard({
                   </Text>
                   <Text style={styles.mediaViewerMeta} numberOfLines={1}>
                     {handle}
-                    {createdLabel ? " · " + createdLabel : ""}
+                    <RelativeTime value={createdAt} prefix=" · "/>
                   </Text>
                 </View>
               </View>

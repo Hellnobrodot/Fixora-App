@@ -1,3 +1,5 @@
+import { closest } from "../data/nearby";
+import { useEffect } from "react";
 import { useMemo, useState, useDeferredValue } from "react";
 import {
   Modal,
@@ -28,14 +30,19 @@ const normalize = (v: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 let catalog: { row: Row; term: string }[] | undefined;
+let directory: Row[] | undefined;
+function places() {
+  return (directory ??= [
+    ...require("../assets/places.json"),
+    ...require("../assets/ghana-places.json"),
+  ]);
+}
 function find(q: string) {
   if (!q) return nations;
-  catalog ??= [...nations, ...(require("../assets/places.json") as Row[])].map(
-    (row) => ({
-      row,
-      term: normalize(row[0] + ", " + (countries[row[1]]?.[0] || row[1])),
-    }),
-  );
+  catalog ??= [...nations, ...places()].map((row) => ({
+    row,
+    term: normalize(row[0] + ", " + (countries[row[1]]?.[0] || row[1])),
+  }));
   const words = normalize(q).split(/[, ]+/).filter(Boolean);
   return catalog
     .filter((c) => words.every((w) => c.term.includes(w)))
@@ -58,7 +65,51 @@ export function Places({
     [query, type] = useState(""),
     [busy, lock] = useState(false);
   const q = useDeferredValue(query.trim());
-  const rows = useMemo(() => find(q), [q]);
+  const [near, setNear] = useState<Row[]>([]),
+    [finding, locating] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    locating(true);
+    setNear([]);
+    async function locate() {
+      if (
+        !(await Location.requestForegroundPermissionsAsync()).granted ||
+        !current
+      )
+        return;
+      const pos =
+        (await Location.getLastKnownPositionAsync({
+          maxAge: 60000,
+          requiredAccuracy: 500,
+        })) ||
+        (await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        }));
+      if (!current) return;
+      const { latitude, longitude } = pos.coords;
+      const list = closest(places(), latitude, longitude);
+      setNear(list);
+      const [r] = await Location.reverseGeocodeAsync({ latitude, longitude });
+      const area = [
+        ...new Set([r?.district || r?.subregion, r?.city].filter(Boolean)),
+      ].join(", ");
+      if (current && area)
+        setNear([
+          [area, r.isoCountryCode || r.country || "", latitude, longitude],
+          ...list.filter((v) => normalize(v[0]) !== normalize(area)),
+        ]);
+    }
+    locate()
+      .catch(() => {})
+      .finally(() => {
+        if (current) locating(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [open]);
+  const rows = useMemo(() => (q ? find(q) : near), [q, near]);
   function done(name: string, p: Point) {
     show(false);
     type("");
@@ -108,6 +159,7 @@ export function Places({
       <Pressable
         onPress={() => {
           Keyboard.dismiss();
+          type("");
           show(true);
         }}
         style={{
@@ -182,7 +234,7 @@ export function Places({
             <Text
               style={{ fontWeight: "800", fontSize: 19, marginVertical: 10 }}
             >
-              {q ? "Suggestions" : "Countries and territories"}
+              {q ? "Suggestions" : "Near you"}
             </Text>
             <FlatList
               key={q}
@@ -190,11 +242,17 @@ export function Places({
               data={rows}
               keyExtractor={(r, i) => r[0] + i}
               ListEmptyComponent={
-                <Text>Try another spelling or use device maps.</Text>
+                <Text>
+                  {q
+                    ? "Try another spelling or use device maps."
+                    : finding
+                      ? "Finding nearby places…"
+                      : "Search by city, area or country, or enable location for nearby places."}
+                </Text>
               }
               ListFooterComponent={
                 <Text style={{ padding: 16 }}>
-                  Places by GeoNames · Countries by mledoze
+                  Places by GeoNames (CC BY 4.0) · Countries by mledoze
                 </Text>
               }
               renderItem={({ item: [city, code, latitude, longitude] }) => {

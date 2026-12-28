@@ -1,3 +1,5 @@
+import {Safety} from "../components/PurchaseSupport"
+import {KeyboardDock} from "../components/Composer"
 import {Places} from "../components/Places"
 import {usePreference} from "../data/paymentPreference";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
@@ -83,6 +85,7 @@ export default function Checkout() {
   };
 
   const placeOrder = async () => {
+ if(!preference)return router.push("/profile/payments");
     const deliveryAddress = address.trim();
     if (!cart.length) {
       setCheckoutError("Your basket is empty.");
@@ -106,7 +109,7 @@ export default function Checkout() {
   };
 
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-    <ScrollView
+    <KeyboardDock style={{flex:1}}><ScrollView
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
@@ -138,7 +141,7 @@ export default function Checkout() {
           {locating ? <ActivityIndicator size="small" color={colors.blue} /> : <Ionicons name="navigate-outline" size={17} color={colors.blue} />}
           <Text style={styles.locationButtonText}>{locating ? "Finding location…" : "Use my current location"}</Text>
         </Pressable>
-        <Places title="Search cities worldwide" select={name=>{setAddress(name);setLocationsOpen(false);setLocationMessage("Add the street and building number before checkout.")}}/>
+        <Places title="Find nearby places or search" select={name=>{setAddress(name);setLocationsOpen(false);setLocationMessage("Add the street and building number before checkout.")}}/>
         {!!locationMessage && <Text style={styles.helper}>{locationMessage}</Text>}
       </View>
 
@@ -175,10 +178,7 @@ export default function Checkout() {
       </View>
 
       <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{preference||"Choose"}</Text></Pressable>
-      <View style={styles.paymentNote}>
-        <Ionicons name="information-circle-outline" size={19} color={colors.blue} />
-        <Text style={styles.paymentCopy}>This places a pending order in your account. Payment and delivery fees are not collected here yet.</Text>
-      </View>
+      <Safety/>
       {!!checkoutError && <Text accessibilityRole="alert" style={styles.error}>{checkoutError}</Text>}
       <Pressable
         testID="confirm-delivery-button"
@@ -186,13 +186,13 @@ export default function Checkout() {
         onPress={() => void placeOrder()}
         style={({ pressed }) => [styles.placeOrderButton, pressed && styles.pressed, (cartLoading || !cart.length || submitting) && styles.disabled]}
       >
-        {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>Place order</Text>}
+        {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>{preference?"Place unpaid order":"Choose payment preference"}</Text>}
 
       </Pressable>
       <Pressable onPress={() => router.push("/cart" as never)} style={styles.editCart}>
         <Text style={styles.editCartText}>Edit basket</Text>
       </Pressable>
-    </ScrollView>
+    </ScrollView></KeyboardDock>
   </SafeAreaView>;
 }
 

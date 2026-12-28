@@ -1,3 +1,9 @@
+import {reportMessage} from "./PurchaseSupport"
+import {issueArt} from "./DeviceField"
+import {MaterialCommunityIcons} from "@expo/vector-icons"
+import {Presence} from "./Activity"
+import {identitySource} from "./identity"
+import {RelativeTime} from "./RelativeTime"
 import {LiveRooms} from "./LiveRooms"
 import {ChatWallpaper} from "./ChatWallpaper"
 import Store from "@react-native-async-storage/async-storage"
@@ -197,8 +203,7 @@ function RepairPage({ onScroll }: PageProps) {
   const [repairSlide, setRepairSlide] = useState(0);
   const slideWidth = Math.max(width - 36, 280);
   const issues = ["Broken screen", "Battery", "Charging port", "Camera", "Speaker", "Water damage", "Software", "Motherboard"];
-  const icons = ["phone-portrait-outline", "battery-half-outline", "flash-outline", "camera-outline", "volume-medium-outline", "water-outline", "code-slash-outline", "hardware-chip-outline"];
-  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
+  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={[repairStyles.issueIcon,{backgroundColor:issueArt[item][1]}]}><MaterialCommunityIcons name={issueArt[item][0]} size={26} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
 }
 
 type CommunityStory = {
@@ -347,38 +352,29 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       setSending(false);
     }
   };
-  const formatMessageTime = (value?: string) => {
-    if (!value) return "";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  };
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
       <KeyboardDock style={feedStyles.messageKeyboard}>
       <View style={feedStyles.messageHeader}>
         <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? direct?onClose:() => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
-        <View style={feedStyles.messageTitleWrap}><Text style={feedStyles.messageTitle}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{(selected || assistantOpen) && <Text style={feedStyles.messageSubtitle}>{assistantOpen ? "Safe device repair advice" : "Conversation"}</Text>}</View>
+        {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
+            {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
+          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:17}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {!assistantOpen && !selected && !newMessageMode && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/>
-        <View style={feedStyles.chatIntro}>
-          <Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
-            {active?.other_user?.avatar_url ? <Image source={{ uri: active.other_user.avatar_url }} style={feedStyles.chatAvatar} /> : <View style={[feedStyles.chatAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
-            <Text style={feedStyles.chatName}>{activeName}</Text>
-          </Pressable>
-        </View>
-        <ScrollView ref={messagesScroll} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
+        <ScrollView ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           {messages.map(message => {
             const storyReply = storyReplyParts(message.body);
-            return <View key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble]}>
+            return <Pressable onLongPress={message.is_mine?undefined:()=>reportMessage(message.id)} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
             <Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text>
-            <Text style={[feedStyles.messageTime, !message.is_mine && feedStyles.receivedTime]}>{formatMessageTime(message.created_at)}</Text>
-          </View>;
+            <Text style={[feedStyles.messageTime, !message.is_mine && feedStyles.receivedTime]}><RelativeTime value={message.created_at}/></Text>
+          </Pressable>;
           })}
           {!messages.length && <Text style={feedStyles.chatIntroText}>Start the conversation with a message.</Text>}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
-        <View style={feedStyles.chatComposer}><TextInput value={draft} onChangeText={setDraft} submitBehavior="submit" onSubmitEditing={sendMessage} returnKeyType="send" placeholder="Message..." placeholderTextColor={colors.muted} style={feedStyles.messageInput} /><Pressable onPress={sendMessage} disabled={sending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="arrow-up-circle" size={30} color={draft.trim() && !sending ? colors.blue : colors.line} /></Pressable></View>
+        <View style={feedStyles.chatComposer}><TextInput value={draft} onChangeText={setDraft} submitBehavior="submit" onSubmitEditing={sendMessage} returnKeyType="send" placeholder="Message..." placeholderTextColor={colors.muted} style={feedStyles.messageInput} /><Pressable onPress={sendMessage} disabled={sending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="arrow-up-circle" size={44} color={draft.trim() && !sending ? colors.blue : colors.line} /></Pressable></View>
       </View> : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
@@ -862,7 +858,7 @@ const feedStyles = StyleSheet.create({
   messageTime: { color: colors.muted, fontSize: 11 },
   unread: { minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
   unreadText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-  chatBody: { flex: 1 },
+  chatBody: { flex: 1,marginHorizontal:-18 },
   chatIntro: { alignItems: "center", paddingTop: 35, paddingBottom: 20 },
   chatAvatar: { width: 66, height: 66, borderRadius: 33 },
   chatName: { color: colors.ink, fontSize: 17, fontWeight: "800", marginTop: 10 },
@@ -877,6 +873,6 @@ const feedStyles = StyleSheet.create({
   sentText: { color: "#fff", fontSize: 14 },
   receivedText: { color: colors.ink },
   receivedTime: { color: colors.muted, textAlign: "left" },
-  chatComposer: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  chatComposer: { paddingHorizontal:12,backgroundColor:"white",flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
   messageInput: { flex: 1, height: 42, borderRadius: 21, backgroundColor: colors.soft, paddingHorizontal: 15, color: colors.ink, fontSize: 14 },
 });

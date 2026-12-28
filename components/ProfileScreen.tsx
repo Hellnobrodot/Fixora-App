@@ -210,7 +210,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
 {targetProfileId&&<LiveRooms profile={targetProfileId}/>}
-        <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
+        <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab x={x} i={i} width={width} key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
         <Animated.ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
         style={{height:x.interpolate({inputRange:tabs.map((_,i)=>i*width),outputRange:tabs.map((_,i)=>Math.max(310,heights[i]||0)),extrapolate:"clamp"}),flexGrow:0}} contentContainerStyle={{alignItems:"flex-start"}}
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
@@ -228,10 +228,11 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   </SafeAreaView>;
 }
 
-function ProfileTab({ item, active, onPress }: { item: typeof tabs[number]; active: boolean; onPress: () => void }) {
- return <Pressable accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{selected:active}} onPress={onPress} style={[s.tab,active&&s.tabActive]}>
- <Ionicons name={item.icon} size={20} color={active?colors.blue:colors.muted}/>
- {active&&<Text numberOfLines={1} adjustsFontSizeToFit style={s.tabText}>{item.label}</Text>}
+function ProfileTab({ x,width,i,item, active, onPress }: { x:Animated.Value;width:number;i:number;item: typeof tabs[number]; active: boolean; onPress: () => void }) {
+ const fade=x.interpolate({inputRange:[(i-1)*width,i*width,(i+1)*width],outputRange:[0,1,0],extrapolate:"clamp"})
+ return <Pressable accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{selected:active}} onPress={onPress} style={s.tab}>
+ <View><Ionicons name={item.icon} size={20} color={colors.muted}/><Animated.View style={{position:"absolute",opacity:fade}}><Ionicons name={item.icon} size={20} color={colors.blue}/></Animated.View></View>
+ <Animated.View style={{overflow:"hidden",width:Animated.multiply(fade,Math.max(30,width/tabs.length-31)),opacity:fade}}><Text numberOfLines={1} adjustsFontSizeToFit style={[s.tabText,{width:Math.max(30,width/tabs.length-31)}]}>{item.label}</Text></Animated.View>
  </Pressable>
 }
 function InfoRow({ icon, text, linked }: { icon: keyof typeof Ionicons.glyphMap; text: string; linked?: boolean }) { if (!text?.trim()) return null; return <View style={s.infoRow}><Ionicons name={icon} size={16} color={colors.muted} /><Text style={[s.infoText, linked && s.linkText]}>{text}</Text></View>; }

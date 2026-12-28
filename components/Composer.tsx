@@ -2,6 +2,8 @@ import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEffect, useRef } from "react";
 import {
+  Dimensions,
+  type KeyboardEvent,
   Animated,
   Keyboard,
   Modal,
@@ -21,14 +23,20 @@ export function KeyboardDock({ children, ...props }: ViewProps) {
     pad = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let frame = 0;
-    const update = () => {
+    const update = (event?: KeyboardEvent, hide = false) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() =>
         ref.current?.measureInWindow((_, y, w, h) => {
-          const top = Keyboard.metrics()?.screenY;
+          const coords = event?.endCoordinates ?? Keyboard.metrics();
+          const top =
+            hide || !coords
+              ? undefined
+              : Platform.OS === "android"
+                ? Dimensions.get("screen").height - coords.height
+                : coords.screenY;
           Animated.timing(pad, {
             toValue: top ? Math.max(0, y + h - top) : 0,
-            duration: 220,
+            duration: event?.duration || 180,
             useNativeDriver: false,
           }).start();
         }),
@@ -42,9 +50,15 @@ export function KeyboardDock({ children, ...props }: ViewProps) {
             "keyboardDidHide",
           ] as const)
         : (["keyboardDidShow", "keyboardDidHide"] as const);
-    const listeners = events.map((e) => Keyboard.addListener(e, update));
+    const listeners = events.map((e) =>
+      Keyboard.addListener(e, (event) =>
+        update(event, e === "keyboardDidHide"),
+      ),
+    );
+    const resize = Dimensions.addEventListener("change", () => update());
     update();
     return () => {
+      resize.remove();
       listeners.forEach((l) => l.remove());
       cancelAnimationFrame(frame);
     };

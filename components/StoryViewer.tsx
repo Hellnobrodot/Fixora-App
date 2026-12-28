@@ -1,3 +1,5 @@
+import { Audience } from "./Activity";
+import { formatPostTimestamp } from "../data/time";
 import { authorIndex } from "./storyFlow";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -150,7 +152,25 @@ function Frame({
     ended = useRef(false),
     pending = useRef(false),
     done = useRef(false);
-  const paused = !active || held || typing || away || sending;
+  const [audience, showAudience] = useState(false);
+  const bars = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const anim = Animated.timing(bars, {
+      toValue: held ? 0 : 1,
+      delay: held ? 400 : 0,
+      duration: 130,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [held, bars]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => tick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  const paused = audience || !active || held || typing || away || sending;
   const video = item.media_type === "video",
     pos = group.findIndex((s) => s.id === item.id);
   useEffect(() => {
@@ -159,7 +179,7 @@ function Frame({
       reveal();
       return;
     }
-    if(paused)return;
+    if (paused) return;
     const timeout = setTimeout(() => move(1), 15000);
     return () => clearTimeout(timeout);
   }, [active, loaded, paused]);
@@ -363,7 +383,9 @@ function Frame({
       <SafeAreaView pointerEvents="box-none" style={{ flex: 1 }}>
         <KeyboardDock pointerEvents="box-none" style={{ flex: 1 }}>
           <View style={{ padding: 12 }}>
-            <View style={{ flexDirection: "row", gap: 4 }}>
+            <Animated.View
+              style={{ opacity: bars, flexDirection: "row", gap: 4 }}
+            >
               {group.map((g, i) => (
                 <View
                   key={g.id}
@@ -391,7 +413,7 @@ function Frame({
                   />
                 </View>
               ))}
-            </View>
+            </Animated.View>
             <View style={s.row}>
               <Pressable
                 onPress={() => {
@@ -417,10 +439,7 @@ function Frame({
                 </Text>
                 {!!item.created_at && (
                   <Text style={{ color: "white" }}>
-                    {new Date(item.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatPostTimestamp(item.created_at)}
                   </Text>
                 )}
               </Pressable>
@@ -475,9 +494,23 @@ function Frame({
               </View>
             ) : (
               session && (
-                <Text style={s.label}>
-                  {views} {views === 1 ? "view" : "views"}
-                </Text>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={14}
+                    onPress={() => showAudience(true)}
+                  >
+                    <Text style={s.label}>
+                      {views} {views === 1 ? "view" : "views"}
+                    </Text>
+                  </Pressable>
+                  {audience && (
+                    <Audience
+                      story={item.id}
+                      close={() => showAudience(false)}
+                    />
+                  )}
+                </>
               )
             )}
           </View>

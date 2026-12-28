@@ -12,7 +12,7 @@ export default function Payments() {
     <ProfileDetailShell
       title="Payment methods"
       eyebrow="Checkout"
-      subtitle="Choose a preferred method for checkout on this device."
+      subtitle="This saves a preference only. Online payments are unavailable. Never share your PIN, card number or verification code in chat."
     >
       <Pressable
         accessibilityRole="radio"

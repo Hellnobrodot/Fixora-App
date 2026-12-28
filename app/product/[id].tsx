@@ -1,3 +1,6 @@
+import {AcceptBid} from "../../components/PurchaseSupport"
+import {usePreference} from "../../data/paymentPreference"
+import {KeyboardDock} from "../../components/Composer"
 import {useAuth} from "../../data/AuthContext";
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
@@ -40,7 +43,7 @@ export default function ProductDetails() {
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState(false);
-  const {session}=useAuth();
+  const {session}=useAuth();const {value:preference}=usePreference();
   const [bids, setBids] = useState<any[]>([]);
   const [bidInput, setBidInput] = useState("");
   const [placingBid, setPlacingBid] = useState(false);
@@ -114,6 +117,7 @@ export default function ProductDetails() {
     finally { setAdding(false); }
   };
   const placeBid = async () => { if(!session)return router.push("/sign-in" as never);
+    if(!preference)return router.push("/profile/payments");
     const amount = Number(bidInput);
     if (!Number.isFinite(amount) || amount <= currentBid) {
       setActionError(`Enter a bid higher than ${formatPrice(currentBid)}.`);
@@ -133,7 +137,7 @@ export default function ProductDetails() {
   if (loading) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} /></SafeAreaView>;
   if (!product) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><View style={styles.content}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.heading}>Product unavailable</Text><Text style={styles.body}>{actionError || "This listing may have been removed."}</Text></View></SafeAreaView>;
 
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
+  return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><KeyboardDock style={{flex:1}}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <View style={styles.imageWrap}>
         {imageUrls.length ? <ScrollView horizontal pagingEnabled scrollEnabled={imageUrls.length > 1} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setActiveImageIndex(width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0)}>{imageUrls.map((uri, index) => <Image key={`${uri}-${index}`} source={{ uri }} style={[styles.image, { width }]} resizeMode="cover" />)}</ScrollView> : <View style={[styles.image, styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44} color={colors.muted} /></View>}
@@ -145,6 +149,7 @@ export default function ProductDetails() {
         <View style={styles.titleRow}><View style={styles.titleCopy}><Text style={styles.name}>{product.name}</Text><Text style={styles.price}>{formattedPrice}</Text></View></View>
         <View style={styles.verified}><Ionicons name={isAuction ? "hammer-outline" : "storefront-outline"} size={16} color={colors.blue} /><Text style={styles.verifiedText}>{isAuction ? "Live auction" : product.stock_quantity === 0 ? "Out of stock" : "Listed by a Fixora vendor"}</Text></View>
         {isAuction && <View style={styles.auctionCard}>
+          {session&&product.seller_profile?.id===session.user.id&&bids.length>0?<AcceptBid listing={product.id} amount={currentBid} label={formatPrice(currentBid)} done={()=>router.back()}/>:<Text style={{marginBottom:12}}>Bids are unpaid. Never send money directly to a seller.</Text>}
           <View style={styles.auctionTop}><View><Text style={styles.auctionEyebrow}>CURRENT BID</Text><Text style={styles.auctionPrice}>{formatPrice(currentBid)}</Text></View><View style={styles.bidCount}><Ionicons name="people-outline" size={16} color={colors.blue} /><Text style={styles.bidCountText}>{(product.bid_count||0)} {(product.bid_count||0) === 1 ? "bid" : "bids"}</Text></View></View>
           <View style={styles.auctionFooter}><View style={styles.countdownIcon}><Ionicons name="time-outline" size={16} color={auctionEnded ? colors.accent : colors.blue} /></View><View style={{ flex: 1 }}><Text style={styles.countdownLabel}>{auctionEnded ? "Auction ended" : hasAuctionEnd ? "Time remaining" : "Auction end unavailable"}</Text><Text style={[styles.countdownValue, auctionEnded && { color: colors.accent }]}>{hasAuctionEnd ? formatCountdown(remainingMs) : "—"}</Text></View><Text style={styles.startingBid}>Starts at {formatPrice(startingPrice)}</Text></View>
         </View>}
@@ -163,7 +168,7 @@ export default function ProductDetails() {
     {product.seller_profile?.id===session?.user.id&&session?<Pressable onPress={()=>router.push(("/product/create?edit="+product.id) as never)} style={{padding:18,backgroundColor:colors.blue,margin:15,borderRadius:26}}><Text style={{textAlign:"center",color:"white",fontSize:17,fontWeight:"700"}}>Edit listing and stock</Text></Pressable>:isAuction
       ? <View style={styles.auctionBidFooter}><TextInput value={bidInput} onChangeText={setBidInput} placeholder={`More than ${formatPrice(currentBid)}`} placeholderTextColor={colors.muted} keyboardType="decimal-pad" style={styles.bidInput} editable={!placingBid && !auctionEnded && hasAuctionEnd} accessibilityLabel="Your bid amount in Ghana cedis" /><Pressable disabled={placingBid || auctionEnded || !hasAuctionEnd} onPress={() => void placeBid()} style={[styles.placeBidButton, (placingBid || auctionEnded || !hasAuctionEnd) && styles.disabled]}><Ionicons name="hammer" size={17} color="#fff" /><Text style={styles.placeBidText}>{placingBid ? "Placing…" : auctionEnded ? "Auction ended" : "Place bid"}</Text></Pressable></View>
       : <View style={styles.footer}><Pressable disabled={adding || product.stock_quantity === 0} testID="buy-now-button" onPress={()=>addToBasket(true)} style={styles.buyButton}><Text style={styles.buyText}>{product.stock_quantity === 0 ? "Out of stock" : adding ? "Adding…" : "Checkout"}</Text><Text style={styles.buyPrice}>{formattedPrice}</Text></Pressable><Pressable disabled={adding || product.stock_quantity === 0} testID="add-to-cart-button" onPress={()=>addToBasket()} style={styles.cartButton}><Ionicons name="bag-handle-outline" size={18} color="#fff" /><Text style={styles.cartText}>{product.stock_quantity===0?"Sold out":adding?"Adding…":"Add to cart"}</Text></Pressable></View>}
-  </SafeAreaView>;
+  </KeyboardDock></SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
