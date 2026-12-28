@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import { saveReels } from "./ReelSaving";
 import { LiveRooms } from "./LiveRooms";
 import { Places } from "./Places";
@@ -8,7 +9,7 @@ import {
   Text,
   TextInput,
   Modal,
-  Alert,
+
   StyleSheet,
   Image,
   Switch,

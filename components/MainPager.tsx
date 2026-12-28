@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import {MessageMenu} from "./MessageMenu"
 import {Vibration,Keyboard} from "react-native"
 import {usePreventRemove} from "@react-navigation/native"
@@ -27,7 +28,7 @@ import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
 import { FilledIcon as Ionicons } from "./FilledIcon";
@@ -99,7 +100,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
       return next;
     });
     pageProgress.stopAnimation();
-    Animated.timing(pageProgress,{toValue:selectedIndex,duration:155,useNativeDriver:false}).start();
+    pageProgress.setValue(selectedIndex);
     trackPosition.setValue(-selectedIndex*pageWidth)
     pageFade.setValue(.65)
     Animated.timing(pageFade,{toValue:1,duration:160,useNativeDriver:true}).start()
@@ -273,10 +274,20 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
   const currentThread=useRef(selected);
   currentThread.current=selected;
   const [newMessageMode, setNewMessageMode] = useState(false);
+  const [mode,filterChat]=useState(""),[findText,queryChat]=useState("")
+  useEffect(()=>{filterChat("");queryChat("")},[selected])
+  function matchesChat(body:string){
+    if(mode==="Search")return !body.startsWith("fx")&&body.toLowerCase().includes(findText.trim().toLowerCase())
+    if(mode==="Voice notes")return body.startsWith("fxmedia:voice:")
+    if(mode==="Stickers")return /^fx(sticker:|media:sticker:)/.test(body)
+    if(mode==="Photos and links")return body.startsWith("fxmedia:photo:")||/https?:\/\//i.test(body)
+    return true
+  }
   const [menu,showMenu]=useState<any>(null)
   function returnToInbox(){
     Keyboard.dismiss()
     if(menu)showMenu(null)
+    else if(mode)filterChat("")
     else if(assistantOpen)setAssistantOpen(false)
     else if(selected){setSelected(null);setNewMessageMode(false);setError("");void loadConversations()}
     else if(newMessageMode)setNewMessageMode(false)
@@ -360,7 +371,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
           if(!tail)return [];
           const pending=prev.filter(m=>m.conversation_id===selected&&m.is_mine&&m.created_at>tail.created_at);
           const history=expanded.current?prev.filter(m=>m.conversation_id===selected&&m.created_at<rows[0].created_at):[];
-          return [...history,...rows,...pending]
+          const merged=[...history,...rows,...pending];return prev.length===merged.length&&prev.every((m,i)=>m===merged[i])?prev:merged
         });
         const last=rows.filter(m=>!m.is_mine).pop();
         if(last?.body&&latestReceipt.current!==last.id&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
@@ -419,23 +430,26 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
           </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
-        {selected&&!assistantOpen&&<ChatActions peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
+        {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
+        {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
+        {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
+        <Pressable hitSlop={10} onPress={()=>{Keyboard.dismiss();filterChat("")}}><Ionicons name="close" size={21}/></Pressable></View>}
         <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
             <Text style={{backgroundColor:"white",padding:6,borderRadius:7,fontSize:12}}>{new Date(messages[0]?.created_at||Date.now()).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</Text>
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
           </View>
           {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
-          {messages.filter(m=>m.conversation_id===selected).map(message => {
+          {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).map(message => {
             const storyReply = storyReplyParts(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
             return <Pressable delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
-            <ContentBoundary label="this message"><ChatContent body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>
+            <ContentBoundary label="this message"><ChatContent mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>
             <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
           </Pressable>;
           })}

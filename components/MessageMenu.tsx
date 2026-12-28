@@ -1,11 +1,7 @@
-import {
-  Text,
-  Pressable,
-  View,
-  Share,
-  DeviceEventEmitter,
-  Alert,
-} from "react-native";
+import { Dialog as Alert } from "./Dialogs";
+import { MessageInfo } from "./MessageInfo";
+import { useState } from "react";
+import { Text, Pressable, View, Share, DeviceEventEmitter } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Composer } from "./Composer";
@@ -20,6 +16,7 @@ export function MessageMenu({
   user: string;
   close: () => void;
 }) {
+  const [info, details] = useState(false);
   const sticker =
     /^fxsticker:\d+$/.test(row.body) ||
     row.body.startsWith("fxmedia:sticker:" + row.conversation_id + "/");
@@ -98,31 +95,40 @@ export function MessageMenu({
           </Text>
           <Text numberOfLines={2}>{text}</Text>
         </View>
-        {action("arrow-undo-outline", "Reply", () => {
-          close();
-          DeviceEventEmitter.emit("fixora-quote", [row.conversation_id, text]);
-        })}
-        {sticker && action("star-outline", "Add to favourites", favorite)}
-        {!row.body.startsWith("fx") &&
-          action("share-outline", "Share text", () => {
-            close();
-            void Share.share({ message: text }).catch(() => {});
-          })}
-        {mine
-          ? action("information-circle-outline", "Message details", () => {
+        {!info && (
+          <>
+            {action("arrow-undo-outline", "Reply", () => {
               close();
-              Alert.alert("Sent", new Date(row.created_at).toLocaleString());
-            })
-          : action(
-              "flag-outline",
-              "Report message",
-              () => {
+              DeviceEventEmitter.emit("fixora-quote", [
+                row.conversation_id,
+                text,
+              ]);
+            })}
+            {sticker && action("star-outline", "Add to favourites", favorite)}
+            {!row.body.startsWith("fx") &&
+              action("share-outline", "Share text", () => {
                 close();
-                setTimeout(() => reportMessage(row.id), 300);
-              },
-              true,
-            )}
-        {action("close-outline", "Cancel", close)}
+                void Share.share({ message: text }).catch(() => {});
+              })}
+          </>
+        )}
+        {info ? (
+          <MessageInfo id={row.id} mine={mine} />
+        ) : (
+          action("information-circle-outline", "Info", () => details(true))
+        )}
+        {!info &&
+          !mine &&
+          action(
+            "flag-outline",
+            "Report message",
+            () => {
+              close();
+              setTimeout(() => reportMessage(row.id), 300);
+            },
+            true,
+          )}
+        {action("close-outline", info ? "Done" : "Cancel", close)}
       </Composer>
     </>
   );

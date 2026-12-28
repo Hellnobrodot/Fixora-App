@@ -1,7 +1,8 @@
+import { Dialog as Alert } from "./Dialogs";
+import { encodePeaks } from "../data/waveform";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   GestureResponderEvent,
   Pressable,
@@ -20,7 +21,7 @@ import {
 import { colors } from "../constants/theme";
 
 type Props = {
-  onSend: (uri: string) => Promise<void>;
+  onSend: (uri: string, peaks: string) => Promise<void>;
   busy: boolean;
   children: React.ReactNode;
   typing: boolean;
@@ -43,7 +44,9 @@ const CANCEL = 90;
 
 function Levels({
   recorder,
+  levels,
 }: {
+  levels: React.MutableRefObject<number[]>;
   recorder: ReturnType<typeof useAudioRecorder>;
 }) {
   const [samples, setSamples] = useState<number[]>([]);
@@ -58,6 +61,7 @@ function Levels({
       const height =
         3 +
         Math.round(23 * Math.max(0, Math.min(1, (status.metering + 60) / 60)));
+      levels.current.push(height);
       setSamples((prev) => [height, ...prev.slice(0, 69)]);
     }, 80);
     return () => clearInterval(id);
@@ -86,6 +90,7 @@ export function VoiceBar({
   onStart,
   onSubmit,
 }: Props) {
+  const levels = useRef<number[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [drag, setDrag] = useState({ up: 0, left: 0 });
   const [recording, setRecording] = useState(false);
@@ -142,7 +147,7 @@ export function VoiceBar({
           await setAudioModeAsync({ allowsRecording: false });
       }
       if (send && !session.cancelled && mounted.current) {
-        if (uri) await onSend(uri);
+        if (uri) await onSend(uri, encodePeaks(levels.current));
         else
           Alert.alert(
             "Recording too short",
@@ -173,6 +178,7 @@ export function VoiceBar({
       finishing: false,
       cancelled: false,
     };
+    levels.current = [];
     current.current = session;
     setDrag({ up: 0, left: 0 });
     setPhase(mode);
@@ -298,7 +304,7 @@ export function VoiceBar({
             <Ionicons name="trash-outline" size={22} color={colors.accent} />
           </Pressable>
           {recording ? (
-            <Levels recorder={recorder} />
+            <Levels recorder={recorder} levels={levels} />
           ) : (
             <ActivityIndicator color={colors.blue} />
           )}

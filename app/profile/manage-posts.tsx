@@ -1,6 +1,7 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import { Scene } from "../../components/Scene";
 import { useEffect, useState } from "react";
-import { Alert, Text, View, ActivityIndicator } from "react-native";
+import {  Text, View, ActivityIndicator } from "react-native";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
 import { Option } from "../../components/PostOptions";
 import { supabase } from "../../supabase";

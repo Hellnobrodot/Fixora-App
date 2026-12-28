@@ -1,9 +1,10 @@
+import {Dialog as Alert} from "./Dialogs"
 import {Keyboard} from "react-native";
 import { useRef,useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import {
   View,
-  Alert,
+
   Text,
   TextInput,
   StyleSheet,

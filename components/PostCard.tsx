@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import {RelativeTime} from "./RelativeTime"
 import {identitySource} from "./identity"
 import { busy, persist } from "./writes";
@@ -20,7 +21,7 @@ import { FilledIcon as Ionicons } from "./FilledIcon";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   Share,
-  Alert,
+
   Animated,
   Easing,
   Image,

@@ -1,8 +1,9 @@
+import {Dialog as Alert} from "./Dialogs"
 import { StreetMap } from "./StreetMap";
 import Constants from "expo-constants";
 import { useRef, useState, useEffect } from "react";
 import { Pressable } from "./TouchFeedback";
-import { View, Platform, Text, Linking, Alert } from "react-native";
+import { View, Platform, Text, Linking, } from "react-native";
 import { type Point, inBounds } from "./geography";
 import { colors } from "../constants/theme";
 import { FilledIcon } from "./FilledIcon";

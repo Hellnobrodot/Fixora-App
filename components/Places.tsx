@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import { closest } from "../data/nearby";
 import { useEffect } from "react";
 import { useMemo, useState, useDeferredValue } from "react";
@@ -8,7 +9,7 @@ import {
   Text,
   TextInput,
   FlatList,
-  Alert,
+
   Keyboard,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

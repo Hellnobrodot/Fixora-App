@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import React, {
   createContext,
   useCallback,
@@ -7,7 +8,6 @@ import React, {
   useState,
 } from "react";
 import {
-  Alert,
   AppState,
   Image,
   Modal,

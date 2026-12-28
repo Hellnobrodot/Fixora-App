@@ -1,10 +1,11 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import Storage from "@react-native-async-storage/async-storage";
 import {soundKey} from "../../data/chatSound";
 import {ReelSaving} from "../../components/ReelSaving"
 import {LiveRooms} from "../../components/LiveRooms"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable } from "../../components/TouchFeedback";
-import { Alert, StyleSheet, Switch, Text, View } from "react-native";
+import {  StyleSheet, Switch, Text, View } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { colors } from "../../constants/theme";

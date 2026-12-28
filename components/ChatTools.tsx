@@ -1,11 +1,18 @@
+import { Dialog as Alert } from "./Dialogs";
+import {
+  Menu,
+  MenuTrigger,
+  MenuOptions,
+  MenuOption,
+} from "react-native-popup-menu";
+import { clock, decodePeaks } from "../data/waveform";
 import { DeviceEventEmitter } from "react-native";
 import { useDial } from "./Calls";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import { VoiceBar } from "./VoiceBar";
-import { FixoraSticker, stickerNames } from "./FixoraStickers";
+import { FixoraSticker as StickerArt, stickerNames } from "./FixoraStickers";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Image,
   Keyboard,
@@ -118,6 +125,7 @@ function icon(
 }
 export function ChatActions({
   peer,
+  filter,
   profile,
 }: {
   peer?: {
@@ -127,6 +135,7 @@ export function ChatActions({
     avatar_url?: string;
   } | null;
   profile: () => void;
+  filter: (kind: string) => void;
 }) {
   const dial = useDial();
   function invite(audio: boolean) {
@@ -137,19 +146,70 @@ export function ChatActions({
     <View style={[s.row, { gap: 21, paddingRight: 12 }]}>
       {icon("videocam-outline", () => invite(false), "Video call")}
       {icon("call-outline", () => invite(true), "Voice call")}
-      {icon(
-        "ellipsis-vertical",
-        () =>
-          Alert.alert(
-            "Conversation",
-            "Long press a received message to report it.",
-            [{ text: "View profile", onPress: profile }, { text: "Close" }],
-          ),
-        "Conversation options",
-      )}
+      <Menu>
+        <MenuTrigger customStyles={{ triggerWrapper: { padding: 5 } }}>
+          <Ionicons
+            accessibilityLabel="Conversation options"
+            name="ellipsis-vertical"
+            size={22}
+            color="#303844"
+          />
+        </MenuTrigger>
+        <MenuOptions
+          customStyles={{
+            optionsContainer: {
+              width: 244,
+              paddingVertical: 7,
+              borderRadius: 18,
+              elevation: 9,
+              backgroundColor: "white",
+              overflow: "hidden",
+            },
+          }}
+        >
+          {(
+            [
+              "View contact",
+              "Search",
+              "Photos and links",
+              "Voice notes",
+              "Stickers",
+              "Report a message",
+            ] as const
+          ).map((label, i) => (
+            <MenuOption
+              key={label}
+              onSelect={() => {
+                if (i === 0) profile();
+                else if (i === 5)
+                  Alert.alert(
+                    "Report a message",
+                    "Hold a received message and choose Report message. Never pay a seller outside Fixora.",
+                  );
+                else filter(label);
+              }}
+              customStyles={{
+                optionWrapper: {
+                  paddingVertical: 15,
+                  paddingHorizontal: 20,
+                  borderTopWidth: i === 5 ? 0.5 : 0,
+                  borderColor: "#ddd",
+                },
+              }}
+            >
+              <Text
+                style={{ fontSize: 16, color: i === 5 ? "#c82746" : "#181a20" }}
+              >
+                {label}
+              </Text>
+            </MenuOption>
+          ))}
+        </MenuOptions>
+      </Menu>
     </View>
   );
 }
+const FixoraSticker = React.memo(StickerArt);
 const stickers = [
   "🔧",
   "🔋",
@@ -219,7 +279,7 @@ function Motion({ symbol, size = 36 }: { symbol: string; size?: number }) {
     </Animated.Text>
   );
 }
-function Sticker({ i }: { i: number }) {
+const Sticker = React.memo(function Sticker({ i }: { i: number }) {
   return (
     <View style={{ alignItems: "center", paddingVertical: 5 }}>
       <Motion symbol={stickers[i]} />
@@ -237,36 +297,105 @@ function Sticker({ i }: { i: number }) {
       </Text>
     </View>
   );
-}
-function Voice({ uri }: { uri: string }) {
+});
+function Voice({
+  uri,
+  peaks,
+  mine,
+}: {
+  uri: string;
+  peaks?: string;
+  mine?: boolean;
+}) {
   const player = useAudioPlayer(uri),
     status = useAudioPlayerStatus(player);
+  const progress = status.didJustFinish
+    ? 1
+    : status.duration
+      ? Math.min(1, status.currentTime / status.duration)
+      : 0;
+  const ink = mine ? "#fff" : "#2164bd";
+  const bars = React.useMemo(() => decodePeaks(peaks), [peaks]);
   return (
-    <View style={s.row}>
-      {icon(
-        status.playing ? "pause-circle" : "play-circle",
-        async () => {
-          if (status.playing) player.pause();
-          else {
-            if (status.didJustFinish) await player.seekTo(0);
-            player.play();
-          }
-        },
-        "Play or pause voice message",
-        "#17386e",
-      )}
-      <Text>Voice · {Math.round(status.duration || 0)}s</Text>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 9,
+        paddingVertical: 5,
+        maxWidth: "100%",
+      }}
+    >
+      <Pressable
+        accessibilityLabel={
+          status.playing ? "Pause voice note" : "Play voice note"
+        }
+        hitSlop={6}
+        onPress={async () => {
+          if (status.playing) return player.pause();
+          if (status.didJustFinish || progress >= 0.999) await player.seekTo(0);
+          player.play();
+        }}
+      >
+        <Ionicons
+          name={status.playing ? "pause-circle" : "play-circle"}
+          size={35}
+          color={ink}
+        />
+      </Pressable>
+      <View style={{ width: 150, flexShrink: 1, gap: 2 }}>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{
+            min: 0,
+            max: 100,
+            now: Math.floor(progress * 100),
+          }}
+          style={{
+            height: 30,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          {bars.map((h, i) => (
+            <View
+              key={i}
+              style={{
+                width: "1.7%",
+                height: h,
+                borderRadius: 3,
+                backgroundColor:
+                  i < progress * bars.length
+                    ? ink
+                    : mine
+                      ? "#ffffff66"
+                      : "#b1c2da",
+              }}
+            />
+          ))}
+        </View>
+        <Text
+          style={{ fontSize: 11, color: ink, fontVariant: ["tabular-nums"] }}
+        >
+          {clock(status.currentTime || status.duration)}
+        </Text>
+      </View>
     </View>
   );
 }
 function Attachment({
   thread,
+  peaks,
+  mine,
   type,
   path,
 }: {
   thread: string;
   type: string;
   path: string;
+  peaks?: string;
+  mine?: boolean;
 }) {
   const [uri, set] = useState(""),
     [error, fail] = useState(false);
@@ -291,7 +420,7 @@ function Attachment({
   const size = type === "sticker" ? 96 : 190;
   if (!uri) return <Text>{error ? "Media unavailable" : "•••"}</Text>;
   return type === "voice" ? (
-    <Voice uri={uri} />
+    <Voice uri={uri} peaks={peaks} mine={mine} />
   ) : (
     <Image
       source={{ uri }}
@@ -303,16 +432,18 @@ function Attachment({
     />
   );
 }
-export function ChatContent({
+function Content({
   body,
+  mine,
   thread,
   children,
 }: {
   body: string;
+  mine?: boolean;
   thread: string;
   children: React.ReactNode;
 }) {
-  const [kind, value, path] = body?.split(":") || [];
+  const [kind, value, path, peaks] = body?.split(":") || [];
   if (kind === "fxcall" && /^fx[a-f0-9-]{36}$/.test(value))
     return (
       <Text style={s.link}>
@@ -324,9 +455,25 @@ export function ChatContent({
   if (kind === "fxsticker" && stickers[Number(value)])
     return <Sticker i={Number(value)} />;
   if (kind === "fxmedia" && path)
-    return <Attachment thread={thread} type={value} path={path} />;
+    return (
+      <Attachment
+        thread={thread}
+        type={value}
+        path={path}
+        peaks={peaks}
+        mine={mine}
+      />
+    );
   return <>{children}</>;
 }
+export const ChatContent = React.memo(
+  Content,
+  (a, b) =>
+    a.thread === b.thread &&
+    a.body === b.body &&
+    a.mine === b.mine &&
+    a.body?.startsWith("fx"),
+);
 export function ChatBar({
   thread,
   user,
@@ -342,6 +489,16 @@ export function ChatBar({
     [panel, show] = useState(false),
     [tab, choose] = useState(2),
     [working, work] = useState(false);
+  const [limit, expand] = useState(15);
+  useEffect(() => {
+    if (!panel) {
+      expand(15);
+      return;
+    }
+    if (limit >= stickers.length + stickerNames.length) return;
+    const id = setTimeout(() => expand((n) => n + 10), 60);
+    return () => clearTimeout(id);
+  }, [panel, limit]);
   const [manage, edit] = useState(false),
     [favorites, fav] = useState<number[]>([]);
   const input = useRef<TextInput>(null),
@@ -464,8 +621,12 @@ export function ChatBar({
           Keyboard.dismiss();
           show(false);
         }}
-        onSend={async (uri) => {
-          if (!(await send(await upload(thread, uri, "voice"))))
+        onSend={async (uri, peaks) => {
+          if (
+            !(await send(
+              (await upload(thread, uri, "voice")) + (peaks ? ":" + peaks : ""),
+            ))
+          )
             throw Error("Recording not sent");
         }}
         onSubmit={() =>
@@ -672,6 +833,7 @@ export function ChatBar({
                       .filter(
                         (i) => tab === 2 || i >= stickers.length || i % 2 === 0,
                       )
+                      .slice(0, limit)
                       .map(tile)}
                   </View>
                 </>

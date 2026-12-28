@@ -1,9 +1,9 @@
+import {Dialog as Alert} from "../components/Dialogs"
 import { Places } from "../components/Places";
 import { Scene } from "../components/Scene";
 import { useCallback, useRef, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
 import {
-  Alert,
   Keyboard,
   Linking,
   ScrollView,

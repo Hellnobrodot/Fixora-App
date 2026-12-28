@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "../../../components/Dialogs"
 import { Ink } from "../../../components/Swipe";
 import { Animated } from "react-native";
 import { Scene } from "../../../components/Scene";
@@ -8,7 +9,7 @@ import { Pressable, ScrollView } from "../../../components/TouchFeedback";
 import {
   useWindowDimensions,
   ActivityIndicator,
-  Alert,
+
   Image,
   StyleSheet,
   Text,

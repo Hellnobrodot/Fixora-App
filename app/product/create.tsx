@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import { DeviceField } from "../../components/DeviceField";
 import A, {
   FadeInDown,
@@ -12,7 +13,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
-  Alert,
+
   Image,
   StyleSheet,
   Text,

@@ -94,7 +94,7 @@ export function BottomNav({
       levels.map((level, i) =>
         Animated.timing(level, {
           toValue: routes[i].key === active ? 1 : 0,
-          duration: 155,
+          duration: 105,
           useNativeDriver: false,
         }),
       ),
@@ -104,21 +104,16 @@ export function BottomNav({
   }, [levels, active]);
   const select = (index: number) =>
     onSelect ? onSelect(index) : router.replace(routes[index].path as never);
+  const step = Math.max(0, barWidth - 14) / 4;
   const highlightLeft = progress.interpolate({
-    inputRange: [0, 1, 2, 3],
-    outputRange: [
-      7,
-      7 + Math.max(0, barWidth - 14) / 4,
-      7 + Math.max(0, barWidth - 14) / 2,
-      7 + (Math.max(0, barWidth - 14) * 3) / 4,
-    ],
+    inputRange: [0, 3],
+    outputRange: [0, step * 3],
     extrapolate: "clamp",
   });
-  const highlightWidth = progress.interpolate({
-    inputRange: [0, 0.5, 1, 1.5, 2, 2.5, 3],
-    outputRange: [82, 94, 82, 94, 82, 94, 82],
-    extrapolate: "clamp",
-  });
+  function touch(index: number) {
+    progress.setValue(index);
+    select(index);
+  }
   return (
     <Animated.View
       style={[
@@ -146,7 +141,7 @@ export function BottomNav({
           pointerEvents="none"
           style={[
             styles.highlight,
-            { left: highlightLeft, width: highlightWidth },
+            { left: 7, width: 82, transform: [{ translateX: highlightLeft }] },
           ]}
         />
         {routes.map((route, index) => {
@@ -161,7 +156,7 @@ export function BottomNav({
               key={route.key}
               testID={"nav-" + route.key}
               quiet
-              onPressIn={() => select(index)}
+              onPressIn={() => touch(index)}
               onPress={() => {
                 if (active !== route.key) select(index);
               }}

@@ -1,3 +1,5 @@
+import {MenuProvider} from "react-native-popup-menu"
+import {DialogHost} from "../components/Dialogs"
 import {Calls} from "../components/Calls";
 import {Heartbeat} from "../components/Activity"
 import {Offline} from "../components/Offline"
@@ -22,7 +24,7 @@ export default function Layout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AuthProvider><Calls>
+        <MenuProvider backHandler><AuthProvider><Calls>
           <>
             <StatusBar style="dark" />
             <Stack
@@ -34,7 +36,7 @@ export default function Layout() {
             />
           <Heartbeat/><Alerts/><Offline/>
           </>
-        </Calls></AuthProvider>
+        </Calls></AuthProvider><DialogHost/></MenuProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

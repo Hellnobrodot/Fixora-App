@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import {identitySource} from "../../components/identity"
 import {Places} from "../../components/Places"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
@@ -6,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
-  Alert,
+
   Image,
   KeyboardAvoidingView,
   Platform,

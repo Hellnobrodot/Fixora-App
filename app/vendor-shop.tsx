@@ -1,10 +1,11 @@
+import {Dialog as Alert} from "../components/Dialogs"
 import {SellerBalance} from "../components/SellerBalance"
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator,  Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "../components/IconButton";
 import { colors } from "../constants/theme";

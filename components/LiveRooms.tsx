@@ -1,10 +1,11 @@
+import {Dialog as Alert} from "./Dialogs"
 import { useState, useEffect, useCallback } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   View,
   Text,
   Modal,
-  Alert,
+
   Linking,
   Switch,
   TextInput,

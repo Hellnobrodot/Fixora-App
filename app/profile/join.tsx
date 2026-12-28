@@ -1,10 +1,10 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import {Places} from "../../components/Places"
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { Pressable } from "../../components/TouchFeedback";
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,

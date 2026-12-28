@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import { Audience } from "./Activity";
 import { formatPostTimestamp } from "../data/time";
 import { authorIndex } from "./storyFlow";
@@ -10,7 +11,7 @@ import {
   StyleSheet,
   TextInput,
   Animated,
-  Alert,
+
   AppState,
   Keyboard,
   Image,

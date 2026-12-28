@@ -785,9 +785,14 @@ export async function listConversationMessages(conversationId:string,before?:str
  if(before)query=query.lt("created_at",before);
  const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(40);
  if(error)throw error;
- const rows=await Promise.all(data.reverse().map(async m=>({...m,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user})));
+ const previous=new Map((threads.get(user+conversationId)||[]).map(m=>[m.id,m]))
+ const rows=await Promise.all(data.reverse().map(async m=>{
+   const cached=previous.get(m.id)
+   if(cached&&cached.sender_id===m.sender_id&&cached.envelope===m.body&&cached.edited_at===m.edited_at&&!cached.body?.startsWith("🔒"))return cached
+   return {...m,envelope:m.body,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user}
+ }));
  if(before)return rows;
- if(threads.size>=12)threads.delete(threads.keys().next().value!);
+ if(!threads.has(user+conversationId)&&threads.size>=12)threads.delete(threads.keys().next().value!);
  threads.set(user+conversationId,rows);
  return rows;
 }

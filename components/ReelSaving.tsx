@@ -1,6 +1,7 @@
+import {Dialog as Alert} from "./Dialogs"
 import Store from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Alert, Platform, Switch, Text, View } from "react-native";
+import {  Platform, Switch, Text, View } from "react-native";
 import { useAuth } from "../data/AuthContext";
 import type { ImagePickerAsset } from "expo-image-picker";
 const key = (id: string) => "video-export:" + id;

@@ -1,3 +1,4 @@
+import {Dialog as Alert} from "./Dialogs"
 import {profiles as profileCache} from "../data/chat"
 import {identitySource} from "./identity"
 import {LiveRooms} from "./LiveRooms"
@@ -20,7 +21,7 @@ import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
-import { Modal,useWindowDimensions, Alert, Share, Animated, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal,useWindowDimensions,  Share, Animated, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";

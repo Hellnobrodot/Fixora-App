@@ -1,8 +1,9 @@
+import {Dialog as Alert} from "../../components/Dialogs"
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+
   BackHandler,
   StyleSheet,
   Text,

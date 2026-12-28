@@ -1,6 +1,6 @@
+import {Dialog as Alert} from "./Dialogs"
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
-  Alert,
   BackHandler,
   PermissionsAndroid,
   Platform,
