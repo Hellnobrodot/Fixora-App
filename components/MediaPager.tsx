@@ -59,7 +59,7 @@ export function MediaPager({
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       >
         {height > 0 && (
-          <FlatList
+          <FlatList keyboardShouldPersistTaps="handled"
             key={height}
             data={items}
             pagingEnabled

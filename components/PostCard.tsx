@@ -17,18 +17,17 @@ import {
 } from "lucide-react-native";
 import Svg, { Rect } from "react-native-svg";
 import { FilledIcon as Ionicons } from "./FilledIcon";
+import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   Share,
   Alert,
   Animated,
   Easing,
   Image,
-  Pressable,
   Text,
   TextInput,
   View,
   StyleSheet,
-  ScrollView,
   Modal,
   Keyboard,
   KeyboardAvoidingView,
@@ -844,7 +843,7 @@ export function PostCard({
             </Pressable>
           )}
           {imageUris.length === 1 ? (
-            <Pressable
+            <Pressable quiet
               onLayout={measureMedia}
               onPress={() => handleMediaTap(0)}
               accessibilityRole="button"
@@ -906,7 +905,7 @@ export function PostCard({
               }
             >
               {imageUris.map((uri, index) => (
-                <Pressable
+                <Pressable quiet
                   key={uri + "-" + index}
                   onPress={() => handleMediaTap(index)}
                   accessibilityRole="button"
@@ -1065,7 +1064,7 @@ export function PostCard({
                 />
               ) : null}
               <>
-                <Pressable
+                <Pressable quiet
                   collapsable={false}
                   style={StyleSheet.absoluteFillObject}
                   onPress={handleFullscreenMediaTap}

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { Pressable } from "../../components/TouchFeedback";
+import { ActivityIndicator, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { useAuth } from "../../data/AuthContext";

@@ -1,11 +1,11 @@
 import { Places } from "../components/Places";
 import { Scene } from "../components/Scene";
 import { useCallback, useRef, useState } from "react";
+import { Pressable } from "../components/TouchFeedback";
 import {
   Alert,
   Keyboard,
   Linking,
-  Pressable,
   ScrollView,
   Text,
   TextInput,

@@ -1,13 +1,12 @@
 import { Scene } from "../components/Scene";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
+import { Pressable, ScrollView } from "../components/TouchFeedback";
 import {
   Alert,
   ActivityIndicator,
-  ScrollView,
   Text,
   View,
   StyleSheet,
-  Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { target, noticeTitle } from "../data/alerts";

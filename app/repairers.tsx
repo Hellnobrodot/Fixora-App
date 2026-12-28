@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
-import { ActivityIndicator, Image, SafeAreaView, ScrollView, Text, View, StyleSheet, Pressable } from "react-native";
+import { Pressable, ScrollView } from "../components/TouchFeedback";
+import { ActivityIndicator, Image, SafeAreaView, Text, View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, radius } from "../constants/theme";
 import { IconButton } from "../components/IconButton";

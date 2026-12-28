@@ -1,10 +1,10 @@
 
 import { useState, useEffect, ReactNode } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
   Image,
   View,
   Text,
-  Pressable,
   KeyboardAvoidingView,
   Platform,
   ScrollView,

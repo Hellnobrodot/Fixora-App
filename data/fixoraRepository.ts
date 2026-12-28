@@ -1,3 +1,4 @@
+import {sentSound} from "./chatSound";
 import {encodeBody,decodeBody,inbox,threads,receipt} from "./chat"
 import { isSupabaseConfigured, requireSupabaseConfig, supabase } from "../supabase";
 
@@ -23,6 +24,7 @@ export async function testSupabaseConnection() {
 }
 
 // Public reads use only tables/view already present in the supplied schema.
+export let productCache:any[]=[];
 export async function listProducts(category?: string) {
   requireSupabaseConfig();
   let query = supabase.from("products").select("*").eq("is_active", true).order("created_at", { ascending: false });
@@ -38,7 +40,9 @@ export async function listProducts(category?: string) {
   if (sellerError || shopError) throw sellerError || shopError;
   const sellersById = new Map((sellers || []).map(seller => [seller.id, seller]));
   const shopsByOwner = new Map((shops || []).map(shop => [shop.user_id, shop]));
-  return products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
+  const enriched=products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
+  if(!category)productCache=enriched;
+  return enriched;
 }
 
 export async function getProduct(productId: string) {
@@ -47,11 +51,11 @@ export async function getProduct(productId: string) {
     .eq("id", productId).eq("is_active", true).maybeSingle();
   if (error) throw error;
   if (!data?.seller_id) return data;
-  const { data: seller, error: sellerError } = await supabase.from("profiles")
-    .select("id,username,full_name,avatar_url,is_verified").eq("id", data.seller_id).maybeSingle();
-  if (sellerError) throw sellerError;
-  const { data: shop, error: shopError } = await supabase.from("shop_profiles")
-    .select("*").eq("user_id", data.seller_id).maybeSingle();
+  const [{data:seller,error:sellerError},{data:shop,error:shopError}]=await Promise.all([
+    supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").eq("id",data.seller_id).maybeSingle(),
+    supabase.from("shop_profiles").select("*").eq("user_id",data.seller_id).maybeSingle()
+  ]);
+  if(sellerError)throw sellerError;
   if (shopError) throw shopError;
   return { ...data, seller_profile: seller || null, shop_profile: shop || null };
 }
@@ -90,8 +94,8 @@ export async function listCommunityFeed(){return (await feedPage(0)).rows}
 export async function feedPage(offset:number) {
   requireSupabaseConfig();
   const { data, error } = await supabase.from("posts_feed").select("*")
-    .order("created_at", { ascending: false }).order("id",{ascending:false}).range(offset,offset+49);
-  return {rows:await visibleMembers(fail(error,data) as any[],"author_id"),more:data?.length===50};
+    .order("created_at", { ascending: false }).order("id",{ascending:false}).range(offset,offset+11);
+  return {rows:await visibleMembers(fail(error,data) as any[],"author_id"),more:data?.length===12};
 }
 
 export async function listComments(postId: string) {
@@ -798,33 +802,16 @@ export async function sendConversationMessage(conversationId: string, body: stri
   const { data, error } = await supabase.from("messages").insert({
     conversation_id: conversationId, sender_id, body: await encodeBody(conversationId,sender_id,body.trim()), message_type: "text",
   }).select().single();
-  return {...fail(error,data),body:body.trim()};
+  const inserted=fail(error,data);
+  void sentSound(sender_id);
+  return {...inserted,body:body.trim()};
 }
 
 export async function getOrCreateConversation(otherUserId: string) {
   const user_id = await currentUserId();
   if (!otherUserId || otherUserId === user_id) throw new Error("Choose another Fixora member.");
-  const [mine, theirs] = await Promise.all([
-    supabase.from("conversation_members").select("conversation_id").eq("user_id", user_id),
-    supabase.from("conversation_members").select("conversation_id").eq("user_id", otherUserId),
-  ]);
-  if (mine.error || theirs.error) throw mine.error || theirs.error;
-  const otherIds = new Set((theirs.data || []).map(row => row.conversation_id));
-  const existingId = (mine.data || []).find(row => otherIds.has(row.conversation_id))?.conversation_id;
-  if (existingId) return existingId;
-
-  const { data: conversation, error: conversationError } = await supabase.from("conversations")
-    .insert({ created_by: user_id }).select().single();
-  if (conversationError) throw conversationError;
-  const { error: membersError } = await supabase.from("conversation_members").insert([
-    { conversation_id: conversation.id, user_id },
-    { conversation_id: conversation.id, user_id: otherUserId },
-  ]);
-  if (membersError) {
-    await supabase.from("conversations").delete().eq("id", conversation.id);
-    throw membersError;
-  }
-  return conversation.id as string;
+  const {data,error}=await supabase.rpc("fixora_open_chat",{peer:otherUserId});
+  return fail(error,data) as string;
 }
 
 export async function listMessageRecipients(search = "") {

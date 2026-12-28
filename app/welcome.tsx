@@ -1,10 +1,10 @@
 import Storage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
+import { Pressable } from "../components/TouchFeedback";
 import {
   Text,
   View,
   Image,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
 } from "react-native";

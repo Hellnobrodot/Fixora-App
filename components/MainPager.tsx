@@ -1,3 +1,6 @@
+import {ContentBoundary} from "./ContentBoundary";
+import {Pressable,ScrollView} from "./TouchFeedback";
+import {ChatDock} from "./ChatDock";
 import {reportMessage} from "./PurchaseSupport"
 import {ChatActions,ChatBar,ChatContent,Receipts,Ticks,useReceipts} from "./ChatTools"
 import {inbox,threads,receipt} from "../data/chat"
@@ -21,7 +24,7 @@ import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Alert, Animated, AppState, BackHandler, Easing, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
 import { FilledIcon as Ionicons } from "./FilledIcon";
@@ -76,7 +79,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
   const [pageWidth, setPageWidth] = useState(0);
   const [activePageIndex, setActivePageIndex] = useState(initialIndex);
   const [visitedPages, setVisitedPages] = useState<Set<number>>(() => new Set([initialIndex]));
-  useEffect(()=>{const warm=setTimeout(()=>setVisitedPages(new Set([0,1,2,3])),400);return ()=>clearTimeout(warm)},[])
+  useEffect(()=>{const warm=[1,3,2].map((i,n)=>setTimeout(()=>setVisitedPages(prev=>prev.has(i)?prev:new Set([...prev,i])),500+n*550));return ()=>warm.forEach(clearTimeout)},[])
   const pageProgress = useRef(new Animated.Value(initialIndex)).current;
   const pageIndex = useRef(initialIndex);
   const trackPosition = useRef(new Animated.Value(0)).current;
@@ -91,8 +94,8 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
       return next;
     });
     pageProgress.stopAnimation();
-    Animated.timing(pageProgress,{toValue:selectedIndex,duration:300,useNativeDriver:false}).start();
-    Animated.timing(trackPosition,{toValue:-selectedIndex*pageWidth,duration:300,easing:Easing.out(Easing.cubic),useNativeDriver:true}).start();
+    Animated.timing(pageProgress,{toValue:selectedIndex,duration:195,useNativeDriver:false}).start();
+    Animated.timing(trackPosition,{toValue:-selectedIndex*pageWidth,duration:195,easing:Easing.out(Easing.cubic),useNativeDriver:true}).start();
   }, [pageProgress, pageWidth, trackPosition]);
 
   useEffect(() => {
@@ -110,7 +113,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
   return <SafeAreaView edges={["top"]} style={styles.safe}>
     <View style={styles.root}>
       {/* Main menu navigation is button-only; keep horizontal paging gestures out of this container. */}
-      <View style={styles.viewport} onLayout={event => { const width = event.nativeEvent.layout.width; setPageWidth(width); trackPosition.setValue(-pageIndex.current * width); }}>
+      <View style={styles.viewport} onLayout={event => { const width = event.nativeEvent.layout.width; if(width>0&&width!==pageWidth){setPageWidth(width); trackPosition.setValue(-pageIndex.current * width);} }}>
         <Animated.View style={[styles.track, { width: pageWidth ? pageWidth * menuRoutes.length : "400%", transform: [{ translateX: trackPosition }] }]}>
           <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(0) && <HomePage onScroll={onScroll} />}</View>
           <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(1) && <RepairPage onScroll={onScroll} />}</View>
@@ -285,7 +288,7 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       setLoading(false);
     }
   };
-  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [slide]);
+  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [slide]);
   useEffect(() => {
     if (initialSelected) {
       setSelected(initialSelected);
@@ -302,7 +305,8 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     return () => cancelAnimationFrame(frame);
   }, [messages.length, selected]);
   useEffect(() => {
-    setMessages(threads.get(user+selected)||[]);
+    if(!selected)setMessages([]);
+    else if(threads.has(user+selected))setMessages(threads.get(user+selected)!);
     setError("");
     if(!selected||!foreground||!focused)return;
     let live=true,version=0;
@@ -311,9 +315,9 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       try{
         const rows=await listConversationMessages(selected!);
         if(!live||request!==version)return;
-        setMessages(rows);
+        setMessages(prev=>{const tail=rows[rows.length-1];const pending=prev.filter(m=>m.conversation_id===selected&&m.is_mine&&tail&&m.created_at>tail.created_at);return [...rows,...pending]});
         const last=rows.filter(m=>!m.is_mine).pop();
-        if(last&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
+        if(last?.body&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
           await receipt(selected!,last.created_at,true);
           if(live)void loadConversations();
         }
@@ -337,15 +341,15 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     try {
       setError("");
       const conversationId = await getOrCreateConversation(recipient.id);
-      await loadConversations();
       setSelected(conversationId);
+      void loadConversations();
       setNewMessageMode(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not start this conversation.");
     }
   };
   const sendMessage = async (body:string) => {
-    if(!selected||!body||sending)return false;
+    if(!selected||!body||sending||currentThread.current!==selected)return false;
     setSending(true);setError("");
     try{
       const sent=await sendConversationMessage(selected,body);
@@ -355,7 +359,7 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     finally{setSending(false)}
   };
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
-      <KeyboardDock style={feedStyles.messageKeyboard}>
+      <ChatDock>
       <View style={feedStyles.messageHeader}>
         <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? direct?onClose:() => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
@@ -366,16 +370,18 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       </View>
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
         <ScrollView ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
-          <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto"}}>
+          <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
             <Text style={{backgroundColor:"white",padding:6,borderRadius:7,fontSize:12}}>{new Date(messages[0]?.created_at||Date.now()).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</Text>
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
           </View>
           {messages.filter(m=>m.conversation_id===selected).map(message => {
             const storyReply = storyReplyParts(message.body);
-            return <Pressable onLongPress={message.is_mine?undefined:()=>reportMessage(message.id)} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble]}>
+            const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
+            const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
+            return <Pressable onLongPress={message.is_mine?undefined:()=>reportMessage(message.id)} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
-            <ChatContent body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent>
-            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:4}}><Text style={{fontSize:11,color:message.is_mine?"#ffffffcf":colors.muted}}>{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
+            <ContentBoundary label="this message"><ChatContent body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
           </Pressable>;
           })}
         </ScrollView>
@@ -409,7 +415,7 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
           {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
         </>}
       </ScrollView>}
-    </KeyboardDock>
+    </ChatDock>
   </Animated.View>;
 }
 function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive = true }: PageProps) {
@@ -434,13 +440,13 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     try{
       const {rows,more}=await feedPage(offset)
       if(epoch.current!==ticket)return
-      cursor.current=more?offset+50:-1
+      cursor.current=more?offset+12:-1
       setFeedRows(old=>reset?rows:[...old,...rows.filter(r=>!old.some(x=>x.id===r.id))])
       markOffline(false)
     }catch{if(ticket===epoch.current)markOffline(true)}
     finally{if(ticket===epoch.current)fetching.current=false}
   },[cacheKey])
-  useEffect(()=>{let active=true;setFeedRows([]);Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data)}}).catch(()=>{})
+  useEffect(()=>{let active=true;setFeedRows([]);Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.slice(0,12))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
   useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
   const [story, setStory] = useState<CommunityStory | null>(null);
@@ -647,7 +653,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
         <LiveRooms/>
-        {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => setStory(group[0])} />)}
+        {storyGroups.map(group => <ContentBoundary label="this story" key={group[0].author_id || group[0].id}><StoryTile story={group[0]} count={group.length} onPress={() => setStory(group[0])} /></ContentBoundary>)}
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
@@ -667,7 +673,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
     {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
     {messagesOpen && <MessagesPage onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
-    {storyPickerOpen&&<CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/>}
+    {storyPickerOpen&&<ContentBoundary label="story editor" close={()=>setStoryPickerOpen(false)}><CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/></ContentBoundary>}
     {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});void loadPage(true);listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
   </View>;
 }
@@ -870,12 +876,12 @@ const feedStyles = StyleSheet.create({
   chatIntroText: { color: colors.muted, fontSize: 12, marginTop: 5 },
   sentMessages: { flex: 1,paddingHorizontal:9 },
   chatMessages: { flexGrow: 1, justifyContent: "flex-end", gap: 8, paddingBottom: 12 },
-  sentBubble: { alignSelf: "flex-end", maxWidth: "82%", backgroundColor: colors.blue, borderRadius: 18, borderBottomRightRadius: 5, paddingHorizontal: 14, paddingVertical: 10 },
+  sentBubble: { alignSelf: "flex-end", maxWidth: "82%", backgroundColor: colors.blue, borderRadius: 11, borderBottomRightRadius: 4, paddingHorizontal: 9, paddingVertical: 5 },
   receivedBubble: { alignSelf: "flex-start", backgroundColor: "white", borderBottomRightRadius: 18, borderBottomLeftRadius: 5 },
   storyReplyMessage: { minWidth: 170, borderTopLeftRadius: 10 },
   storyReplyMessageHeader: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 6, paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,.28)" },
   storyReplyMessageLabel: { flex: 1, color: "#fff", fontSize: 10, fontWeight: "800" },
-  sentText: { color: "#fff", fontSize: 16 },
+  sentText: { color: "#fff", fontSize: 15, flexShrink:1 },
   receivedText: { color: colors.ink },
   receivedTime: { color: colors.muted, textAlign: "left" },
   chatComposer: { paddingHorizontal:12,backgroundColor:"white",flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },

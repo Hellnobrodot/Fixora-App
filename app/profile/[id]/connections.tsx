@@ -4,13 +4,12 @@ import { Scene } from "../../../components/Scene";
 import { useRef, useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../../components/FilledIcon";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Pressable, ScrollView } from "../../../components/TouchFeedback";
 import {
   useWindowDimensions,
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,

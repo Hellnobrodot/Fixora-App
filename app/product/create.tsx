@@ -2,7 +2,8 @@ import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
+import { ActivityIndicator, Alert, Image, Modal, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "../../components/IconButton";
 import { colors } from "../../constants/theme";
@@ -132,7 +133,7 @@ export default function CreateProduct() {
     </ScrollView>
     <Modal visible={picker !== null} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setPicker(null)}>
       <View style={styles.pickerRoot}>
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setPicker(null)} accessibilityLabel="Close product selector" />
+        <Pressable quiet style={StyleSheet.absoluteFillObject} onPress={() => setPicker(null)} accessibilityLabel="Close product selector" />
         <View style={[styles.pickerSheet, { height: Math.min(screenHeight * 0.78, 680) }]} >
           <View style={styles.pickerInner}>
           <View style={styles.pickerHandle} />

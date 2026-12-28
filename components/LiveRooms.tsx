@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
+import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   View,
   Text,
-  Pressable,
-  ScrollView,
   Modal,
   Alert,
   Linking,

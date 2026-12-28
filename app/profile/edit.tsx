@@ -3,14 +3,13 @@ import {Places} from "../../components/Places"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
-  ScrollView,
   Modal,
   StyleSheet,
   Text,

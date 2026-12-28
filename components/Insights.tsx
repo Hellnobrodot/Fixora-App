@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
+import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   ActivityIndicator,
   Modal,
-  Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,

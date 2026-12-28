@@ -19,7 +19,8 @@ import { useIsFocused } from "@react-navigation/native";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Modal,useWindowDimensions, Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { Modal,useWindowDimensions, Alert, Share, Animated, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
@@ -215,7 +216,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
 {targetProfileId&&<LiveRooms profile={targetProfileId}/>}
         <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab x={x} i={i} width={width} key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
-        <Animated.ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
+        <Animated.ScrollView keyboardShouldPersistTaps="handled" ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
         style={{height:x.interpolate({inputRange:tabs.map((_,i)=>i*width),outputRange:tabs.map((_,i)=>Math.max(310,heights[i]||0)),extrapolate:"clamp"}),flexGrow:0}} contentContainerStyle={{alignItems:"flex-start"}}
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
         onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
@@ -224,7 +225,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
-    {!!photo&&<Modal visible animationType="fade" onRequestClose={()=>viewPhoto("")}><Pressable onPress={()=>viewPhoto("")} style={{flex:1,backgroundColor:"#09090c"}}><Image source={identitySource(photo)} style={{flex:1}} resizeMode="contain"/><Text style={{position:"absolute",top:54,right:24,color:"white",fontSize:30}}>×</Text></Pressable></Modal>}
+    {!!photo&&<Modal visible animationType="fade" onRequestClose={()=>viewPhoto("")}><Pressable quiet onPress={()=>viewPhoto("")} style={{flex:1,backgroundColor:"#09090c"}}><Image source={identitySource(photo)} style={{flex:1}} resizeMode="contain"/><Text style={{position:"absolute",top:54,right:24,color:"white",fontSize:30}}>×</Text></Pressable></Modal>}
     {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {watching&&focused&&activeStories[0]&&<StoryViewer profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}

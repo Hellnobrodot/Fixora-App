@@ -2,14 +2,13 @@ import { saveReels } from "./ReelSaving";
 import { LiveRooms } from "./LiveRooms";
 import { Places } from "./Places";
 import { useState, useEffect, useRef } from "react";
+import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   View,
   Text,
   TextInput,
   Modal,
   Alert,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Image,
   Switch,

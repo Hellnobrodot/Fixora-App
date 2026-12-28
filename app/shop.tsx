@@ -5,6 +5,7 @@ import { useFocusEffect } from "expo-router";
 import { useAuth } from "../data/AuthContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
+import { Pressable } from "../components/TouchFeedback";
 import {
   TextInput,
   ActivityIndicator,
@@ -14,7 +15,6 @@ import {
   View,
   StyleSheet,
   Image,
-  Pressable,
   useWindowDimensions,
 } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, Path } from "react-native-svg";
@@ -25,7 +25,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   getMyShopProfile,
   listMyVendorApplications,
-  listProducts,
+  listProducts,productCache,
 } from "../data/fixoraRepository";
 
 type Product = {
@@ -209,8 +209,8 @@ export default function Shop() {
     (item) => item.id === requestedCategory,
   );
   const { width } = useWindowDimensions();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(()=>productCache);
+  const [loading, setLoading] = useState(!productCache.length);
   const [loadError, setLoadError] = useState("");
   const [activeCategory, setActiveCategory] = useState(() =>
     Math.max(0, initialCategoryIndex),
@@ -326,7 +326,7 @@ export default function Shop() {
           </View>
         </View>
         <Search value={query} change={search} placeholder="Search products" />
-        <Animated.ScrollView
+        <Animated.ScrollView keyboardShouldPersistTaps="handled"
           ref={bannerRef}
           horizontal
           decelerationRate="fast"

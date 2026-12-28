@@ -1,7 +1,10 @@
+import Storage from "@react-native-async-storage/async-storage";
+import {soundKey} from "../../data/chatSound";
 import {ReelSaving} from "../../components/ReelSaving"
 import {LiveRooms} from "../../components/LiveRooms"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable } from "../../components/TouchFeedback";
+import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { colors } from "../../constants/theme";
@@ -16,6 +19,9 @@ type ToggleKey = "push" | "tips" | "location" | "activity" | "messages";
 export default function Settings() {
   const router = useRouter();
   const { session, signOut } = useAuth();
+  const [sound,setSound]=useState(true);
+  const key=soundKey(session?.user.id||"");
+  useEffect(()=>{let live=true;Storage.getItem(key).then(v=>{if(live)setSound(v!=="off")}).catch(()=>{});return ()=>{live=false}},[key]);
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
     push: true,
     tips: true,
@@ -98,6 +104,7 @@ export default function Settings() {
       subtitle="Manage alerts, privacy and account access."
     >
       <DetailSection title="Notifications">
+        <ToggleRow icon="volume-medium" label="Message sent sound" meta="Play a soft pop after sending a message on this device." value={sound} disabled={!session} onPress={()=>{setSound(!sound);Storage.setItem(key,sound?"off":"on").catch(()=>{setSound(sound);Alert.alert("Could not save sound setting")})}}/>
         <ToggleRow
           disabled={pending || settingsLoading}
           icon="chatbubble"

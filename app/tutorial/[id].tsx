@@ -1,5 +1,6 @@
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
-import { SafeAreaView, ScrollView, Text, View, StyleSheet, Image, Pressable } from "react-native";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
+import { SafeAreaView, Text, View, StyleSheet, Image } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";

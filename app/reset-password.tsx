@@ -4,9 +4,9 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
+import { Pressable } from "../components/TouchFeedback";
 import {
   ActivityIndicator,
-  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,

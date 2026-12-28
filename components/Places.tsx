@@ -1,10 +1,10 @@
 import { closest } from "../data/nearby";
 import { useEffect } from "react";
 import { useMemo, useState, useDeferredValue } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
   Modal,
   View,
-  Pressable,
   Text,
   TextInput,
   FlatList,

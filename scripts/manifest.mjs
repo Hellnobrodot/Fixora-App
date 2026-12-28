@@ -13,6 +13,7 @@ const base =
 const { bundle, assets } = JSON.parse(readFileSync("dist/metadata.json"))
   .fileMetadata.android;
 const mime = {
+  wav: "audio/wav",
   ttf: "font/ttf",
   otf: "font/otf",
   png: "image/png",

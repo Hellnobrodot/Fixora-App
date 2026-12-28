@@ -1,6 +1,7 @@
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "../constants/theme";
 import { askRepairAssistant, listRepairers } from "../data/fixoraRepository";
 

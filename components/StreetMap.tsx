@@ -1,9 +1,9 @@
+import { Pressable } from "./TouchFeedback";
 import {
   Image,
   PanResponder,
   View,
   Text,
-  Pressable,
   Alert,
   Animated,
 } from "react-native";

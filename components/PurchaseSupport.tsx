@@ -1,4 +1,5 @@
-import { Alert, View, Text, Pressable } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { Alert, View, Text } from "react-native";
 import { useState } from "react";
 import { Scene } from "./Scene";
 import { Composer } from "./Composer";

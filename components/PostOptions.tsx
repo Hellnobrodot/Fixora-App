@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
   View,
   Text,
   Alert,
-  Pressable,
   Share,
   TextInput,
   StyleSheet,

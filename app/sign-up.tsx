@@ -1,3 +1,4 @@
+import {Pressable,ScrollView} from "../components/TouchFeedback";
 
 import { cleanCode, validEmail } from "../data/authValidation";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -6,10 +7,8 @@ import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
+  Modal,FlatList,ActivityIndicator,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +20,8 @@ import { useAuth } from "../data/AuthContext";
 import { isValidUsername, normalizeUsername } from "../data/authValidation";
 import { PasswordField } from "../components/PasswordField";
 
+const nations:Record<string,[string,number,number]>=require("../assets/nations.json");
+const codes=Object.keys(nations).sort((a,b)=>nations[a][0].localeCompare(nations[b][0]));
 export default function SignUp() {
   const router = useRouter();
   const { verify, email: initialEmail } = useLocalSearchParams<{
@@ -45,6 +46,7 @@ export default function SignUp() {
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState(initialEmail || "");
+  const [country,choose]=useState(""),[picker,open]=useState(false),[search,find]=useState("");
   const [location, setLocation] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -111,6 +113,7 @@ export default function SignUp() {
       );
       return;
     }
+    if(!country){setError("Choose your country.");return;}
     if (password.length < 8) {
       setError("Choose a password with at least 8 characters.");
       return;
@@ -127,7 +130,7 @@ export default function SignUp() {
         lastName,
         username: normalizeUsername(username),
         email,
-        location,
+        location,country,
         password,
       });
       if (result.needsEmailConfirmation) {
@@ -381,6 +384,14 @@ export default function SignUp() {
             {field("Email address", email, setEmail, "you@example.com", {
               email: true,
             })}
+            <Pressable onPress={()=>open(true)} style={{padding:15,borderRadius:16,backgroundColor:colors.soft,flexDirection:"row",justifyContent:"space-between"}}><Text style={{fontWeight:"600"}}>{country?nations[country][0]:"Choose your country"}</Text><Ionicons name="chevron-down" size={18}/></Pressable>
+            <Modal visible={picker} animationType="slide" onRequestClose={()=>open(false)}>
+            <SafeAreaView style={{flex:1,paddingTop:24}}><View style={{padding:20,flex:1}}>
+            <Pressable onPress={()=>open(false)}><Text style={{color:colors.blue,fontSize:16}}>Cancel</Text></Pressable>
+            <Text style={{fontSize:26,fontWeight:"700",marginVertical:16}}>Your country</Text>
+            <TextInput placeholder="Search countries" value={search} onChangeText={find} style={{backgroundColor:colors.soft,padding:14,borderRadius:15}}/>
+            <FlatList keyboardShouldPersistTaps="handled" data={codes.filter(c=>nations[c][0].toLowerCase().includes(search.trim().toLowerCase()))} keyExtractor={c=>c} renderItem={({item})=><Pressable style={{paddingVertical:15}} onPress={()=>{choose(item);open(false);find("")}}><Text style={{fontSize:16}}>{nations[item][0]}</Text></Pressable>}/>
+            </View></SafeAreaView></Modal>
             <Pressable
               accessibilityState={{ expanded }}
               onPress={() => setExpanded(!expanded)}

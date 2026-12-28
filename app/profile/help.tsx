@@ -1,5 +1,6 @@
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable } from "../../components/TouchFeedback";
+import { StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
 import { colors, radius } from "../../constants/theme";
 import { DetailSection, ProfileDetailShell } from "../../components/ProfileDetailShell";

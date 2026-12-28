@@ -2,11 +2,10 @@ import { supabase } from "../../supabase";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   Alert,
   ActivityIndicator,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,

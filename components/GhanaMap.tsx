@@ -1,7 +1,7 @@
 import { draw } from "./mapProjection";
 import { useEffect, useState } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
-  Pressable,
   Text,
   View,
   Linking,

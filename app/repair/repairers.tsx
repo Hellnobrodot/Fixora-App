@@ -4,11 +4,10 @@ import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
   Image,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,

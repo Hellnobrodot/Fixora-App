@@ -1,7 +1,8 @@
-import { useState } from "react";
+import {Keyboard} from "react-native";
+import { useRef,useState } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
   View,
-  Pressable,
   Alert,
   Text,
   TextInput,
@@ -40,9 +41,10 @@ export function CreateStory({
       Alert.alert("Could not select media", e.message);
     }
   }
+  const publishing=useRef(false);
   async function share() {
-    if (busy || (!file && !draft.trim())) return;
-    lock(true);
+    if (busy || publishing.current || (!file && !draft.trim())) return;
+    publishing.current=true;Keyboard.dismiss();lock(true);
     try {
       if (file) {
         const kind = file.type === "video" ? "video" : "image";
@@ -60,10 +62,10 @@ export function CreateStory({
         );
       } else await createStory("", draft, "text");
       close();
-      refresh();
+      requestAnimationFrame(()=>refresh());
     } catch (e: any) {
       Alert.alert("Story not published", e.message || "Please try again.");
-      lock(false);
+      publishing.current=false;lock(false);
     }
   }
   return (

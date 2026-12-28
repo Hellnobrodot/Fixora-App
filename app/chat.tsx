@@ -1,7 +1,8 @@
+import {Pressable} from "../components/TouchFeedback";
 import { useState, useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Text, Pressable, View } from "react-native";
+import { Text, View } from "react-native";
 import { MessagesPage } from "../components/MainPager";
 import { getOrCreateConversation } from "../data/fixoraRepository";
 import { ChatWallpaper } from "../components/ChatWallpaper";
@@ -27,7 +28,7 @@ export default function Chat() {
     };
   }, [messageTo, attempt]);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+    <SafeAreaView edges={["top","left","right"]} style={{ flex: 1, backgroundColor: "white" }}>
       <View style={{ flex: 1 }}>
         {id ? (
           <MessagesPage

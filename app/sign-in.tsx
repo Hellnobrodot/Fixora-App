@@ -5,9 +5,9 @@ import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { AuthScene, Help, useCooldown } from "../components/AuthScene";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState, useRef } from "react";
+import { Pressable } from "../components/TouchFeedback";
 import {
   ActivityIndicator,
-  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,

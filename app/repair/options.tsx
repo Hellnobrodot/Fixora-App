@@ -1,8 +1,8 @@
 import { DeviceField } from "../../components/DeviceField";
 import { useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { Pressable } from "../../components/TouchFeedback";
 import {
-  Pressable,
   ScrollView,
   Text,
   TextInput,

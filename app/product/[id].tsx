@@ -4,13 +4,14 @@ import {KeyboardDock} from "../../components/Composer"
 import {useAuth} from "../../data/AuthContext";
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
-import { ActivityIndicator, ScrollView, Text, View, StyleSheet, Image, Pressable, TextInput, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView } from "../../components/TouchFeedback";
+import { ActivityIndicator, Text, View, StyleSheet, Image, TextInput, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { colors, radius } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";
 import { CarouselIndicator } from "../../components/CarouselIndicator";
-import { addCartItem, getProduct, listProductBids, placeProductBid, subscribeProductBids } from "../../data/fixoraRepository";
+import { productCache,addCartItem, getProduct, listProductBids, placeProductBid, subscribeProductBids } from "../../data/fixoraRepository";
 
 type Product = {
   id: string;
@@ -39,7 +40,7 @@ type Product = {
 export default function ProductDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const [product, setProduct] = useState<Product | null>(null);
+  const [product, setProduct] = useState<Product | null>(()=>productCache.find(p=>p.id===id)||null);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -56,7 +57,7 @@ export default function ProductDetails() {
     let active = true;
     if (!id) { setLoading(false); return () => { active = false; }; }
     setLoading(true);
-    setProduct(null);
+    setProduct(productCache.find(p=>p.id===id)||null);
     setActionError("");
     setActiveImageIndex(0);
     getProduct(String(id))
@@ -134,7 +135,7 @@ export default function ProductDetails() {
     } finally { setPlacingBid(false); }
   };
 
-  if (loading) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} /></SafeAreaView>;
+  if (loading&&!product) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} /></SafeAreaView>;
   if (!product) return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><View style={styles.content}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.heading}>Product unavailable</Text><Text style={styles.body}>{actionError || "This listing may have been removed."}</Text></View></SafeAreaView>;
 
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}><KeyboardDock style={{flex:1}}>

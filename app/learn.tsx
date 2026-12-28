@@ -1,13 +1,12 @@
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
+import { Pressable, ScrollView } from "../components/TouchFeedback";
 import {
   ActivityIndicator,
-  ScrollView,
   Text,
   View,
   StyleSheet,
   Image,
-  Pressable,
   type ImageStyle,
 } from "react-native";
 import { useEffect, useState } from "react";

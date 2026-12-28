@@ -41,7 +41,8 @@ export const issueArt: Record<
   "Other issue": ["tools", "#754e3b"],
 };
 import { useState } from "react";
-import { Pressable, Text, View, Image, StyleSheet } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { Text, View, Image, StyleSheet } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { BlurView } from "expo-blur";
 import Svg, { Path } from "react-native-svg";

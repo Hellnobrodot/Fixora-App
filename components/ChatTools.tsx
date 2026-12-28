@@ -1,54 +1,39 @@
+import {Pressable,ScrollView} from "./TouchFeedback";
+import {VoiceBar} from "./VoiceBar";
+import {FixoraSticker,stickerNames} from "./FixoraStickers";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
   Image,
   Keyboard,
-  Linking,
-  Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Check, CheckCheck } from "lucide-react-native";
+
 import * as Picker from "expo-image-picker";
 import {
-  AudioModule,
-  RecordingPresets,
-  useAudioRecorder,
   useAudioPlayer,
   useAudioPlayerStatus,
-  setAudioModeAsync,
 } from "expo-audio";
-import { randomUUID } from "expo-crypto";
+
 import { download, upload } from "../data/chat";
 import { colors } from "../constants/theme";
 import Store from "@react-native-async-storage/async-storage";
 import { supabase } from "../supabase";
 import type { File } from "expo-file-system";
-import { useIsFocused } from "@react-navigation/native";
+
 
 export function Ticks({ at }: { at: string }) {
   const state = React.useContext(Receipts);
-  const read = Date.parse(state.read) >= Date.parse(at),
-    Double = read || Date.parse(state.delivered) >= Date.parse(at) ? CheckCheck : Check;
-  return (
-    <View
-      accessible
-      accessibilityLabel={
-        read ? "Read" : Double === Check ? "Sent" : "Delivered"
-      }
-    >
-      <Double
-        size={17}
-        color={read ? "white" : "#ffffffaa"}
-        strokeWidth={read ? 3 : 1.35}
-      />
-    </View>
-  );
+  const read=Date.parse(state.read)>=Date.parse(at);
+  const delivered=read||Date.parse(state.delivered)>=Date.parse(at);
+  return <View accessible accessibilityLabel={read?"Read":delivered?"Delivered":"Sent"}>
+    <Ionicons name={read?"checkmark-done":delivered?"checkmark-done-outline":"checkmark-outline"} size={16} color={read?"#fff":"rgba(255,255,255,.68)"}/>
+  </View>
 }
 export const Receipts = React.createContext({ read: "", delivered: "" });
 export function useReceipts(thread: string | null, user: string) {
@@ -112,12 +97,6 @@ function icon(
     </Pressable>
   );
 }
-function join(room: string,audio:boolean) {
-  if (!/^fx[a-f0-9-]{36}$/.test(room)) return;
-  Linking.openURL("https://meet.jit.si/" + room + (audio?"#config.startWithVideoMuted=true&config.startAudioOnly=true":"")).catch(() =>
-    Alert.alert("Cannot open call"),
-  );
-}
 export function ChatActions({
   send,
   profile,
@@ -125,25 +104,7 @@ export function ChatActions({
   send: Send;
   profile: () => void;
 }) {
-  function invite(audio: boolean) {
-    const room = "fx" + randomUUID();
-    Alert.alert(
-      audio ? "Voice call" : "Video call",
-      "Send a private invitation and open Jitsi Meet? Anyone with the link can join. Hosting may require sign-in.",
-      [
-        { text: "Cancel" },
-        {
-          text: "Invite",
-          onPress: async () => {
-            if (
-              await send("fxcall:" + room + ":" + (audio ? "Voice" : "Video"))
-            )
-              join(room,audio);
-          },
-        },
-      ],
-    );
-  }
+  function invite(audio:boolean){Alert.alert(audio?"Voice call":"Video call","Calling needs the Fixora version with native call support.")}
   return (
     <View style={[s.row, { gap: 21, paddingRight: 12 }]}>
       {icon("videocam-outline", () => invite(false), "Video call")}
@@ -326,12 +287,9 @@ export function ChatContent({
   const [kind, value, path] = body?.split(":") || [];
   if (kind === "fxcall" && /^fx[a-f0-9-]{36}$/.test(value))
     return (
-      <Pressable onPress={() => join(value,path==="Voice")}>
-        <Text style={s.link}>
-          Join {path === "Voice" ? "voice" : "video"} call · Jitsi
-        </Text>
-      </Pressable>
+      <Text style={s.link}>Previous {path==="Voice"?"voice":"video"} invitation</Text>
     );
+  if(kind==="fxsticker" && stickerNames[Number(value)-stickers.length])return <FixoraSticker index={Number(value)-stickers.length}/>;
   if (kind === "fxsticker" && stickers[Number(value)])
     return <Sticker i={Number(value)} />;
   if (kind === "fxmedia" && path)
@@ -352,13 +310,12 @@ export function ChatBar({
   const [text, set] = useState(""),
     [panel, show] = useState(false),
     [tab, choose] = useState(2),
-    [recording, record] = useState(false),
     [working, work] = useState(false);
   const [manage, edit] = useState(false),
     [favorites, fav] = useState<number[]>([]);
   const input = useRef<TextInput>(null),
     slide = useRef(new Animated.Value(0)).current;
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+
   const key = "stickers:" + user;
   useEffect(() => {
     Store.getItem(key)
@@ -374,14 +331,6 @@ export function ChatBar({
       useNativeDriver: false,
     }).start();
   }, [panel]);
-  const focused = useIsFocused();
-  useEffect(
-    () => () => {
-      if (recorder.isRecording) void recorder.stop().catch(() => {});
-      void setAudioModeAsync({ allowsRecording: false });
-    },
-    [recorder],
-  );
   async function run(fn: () => Promise<void>) {
     if (busy || working) return;
     work(true);
@@ -416,34 +365,6 @@ export function ChatBar({
         );
     });
   }
-  async function stop(cancel = false) {
-    record(false);
-    try {
-      await recorder.stop();
-    } finally {
-      await setAudioModeAsync({ allowsRecording: false });
-    }
-    if (!cancel && recorder.uri)
-      await send(await upload(thread, recorder.uri, "voice"));
-  }
-  useEffect(() => {
-    if (!focused && recording) void run(() => stop(true));
-  }, [focused, recording]);
-  async function action() {
-    if (recording) return stop();
-    if (text.trim()) {
-      if (await send(text.trim())) set((old) => (old === text ? "" : old));
-      return;
-    }
-    if (!(await AudioModule.requestRecordingPermissionsAsync()).granted)
-      throw Error("Microphone permission required");
-    Keyboard.dismiss();
-    show(false);
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
-    record(true);
-  }
   function tile(i: number) {
     return (
       <Pressable
@@ -463,26 +384,17 @@ export function ChatBar({
           void Store.setItem(key, JSON.stringify(next));
         }}
       >
-        <Sticker i={i} />
+        {i>=stickers.length?<FixoraSticker small index={i-stickers.length}/>:<Sticker i={i} />}
         {manage && <Text>{favorites.includes(i) ? "★" : "☆"}</Text>}
       </Pressable>
     );
   }
   return (
     <View>
-      <View style={[s.row, { padding: 8 }]}>
-        <View style={[s.row, s.pill]}>
-          {recording ? (
-            <>
-              {icon(
-                "trash-outline",
-                () => run(() => stop(true)),
-                "Discard recording",
-              )}
-              <Text style={{ flex: 1, color: "#b22032" }}>Recording…</Text>
-            </>
-          ) : (
-            <>
+      <VoiceBar busy={busy||working} typing={!!text.trim()} onStart={()=>{Keyboard.dismiss();show(false)}}
+        onSend={async uri=>{if(!await send(await upload(thread,uri,"voice")))throw Error("Recording not sent")}}
+        onSubmit={()=>run(async()=>{const body=text.trim();if(body&&await send(body))set(old=>old===text?"":old)})}>
+        <View style={[s.row,s.pill]}>
               <Pressable
                 accessibilityLabel="Emoji and stickers"
                 onPress={() => {
@@ -519,28 +431,8 @@ export function ChatBar({
               {icon("attach", () => photo(), "Attach image")}
               {!text.trim() &&
                 icon("camera-outline", () => photo(true), "Camera")}
-            </>
-          )}
         </View>
-        <Pressable
-          disabled={busy || working}
-          accessibilityLabel={
-            recording
-              ? "Send recording"
-              : text.trim()
-                ? "Send message"
-                : "Record voice message"
-          }
-          onPress={() => run(action)}
-          style={[s.button, { opacity: busy || working ? 0.5 : 1 }]}
-        >
-          <Ionicons
-            name={recording || text.trim() ? "send" : "mic"}
-            size={22}
-            color="white"
-          />
-        </Pressable>
-      </View>
+      </VoiceBar>
       <Animated.View
         style={{
           height: slide.interpolate({
@@ -647,9 +539,8 @@ export function ChatBar({
                         </Text>
                       </Pressable>
                     )}
-                    {stickers
-                      .map((_, i) => i)
-                      .filter((i) => tab === 2 || i % 2 === 0)
+                    {[...stickerNames.map((_,i)=>i+stickers.length),...stickers.map((_,i)=>i)]
+                      .filter((i) => tab === 2 || i>=stickers.length || i % 2 === 0)
                       .map(tile)}
                   </View>
                 </>

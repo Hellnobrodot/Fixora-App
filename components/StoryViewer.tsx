@@ -2,12 +2,12 @@ import { Audience } from "./Activity";
 import { formatPostTimestamp } from "../data/time";
 import { authorIndex } from "./storyFlow";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { Pressable } from "./TouchFeedback";
 import {
   View,
   Text,
   Modal,
   StyleSheet,
-  Pressable,
   TextInput,
   Animated,
   Alert,

@@ -1,5 +1,6 @@
 import { FilledIcon as Ionicons } from "./FilledIcon";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { StyleSheet } from "react-native";
 import { colors } from "../constants/theme";
 
 export function IconButton({name, onPress, filled=false}: {name: keyof typeof Ionicons.glyphMap; onPress?:()=>void; filled?:boolean}) {

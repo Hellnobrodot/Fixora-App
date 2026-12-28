@@ -3,12 +3,11 @@ import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView } from "../components/TouchFeedback";
 import {
   ActivityIndicator,
   Animated,
   Image,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -147,7 +146,7 @@ export default function Cart() {
         {loading ? (
           <ActivityIndicator color={colors.blue} style={{ marginTop: 32 }} />
         ) : hasItem ? (
-          <Animated.ScrollView
+          <Animated.ScrollView keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 32 }}
             style={{

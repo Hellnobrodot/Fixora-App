@@ -1,10 +1,9 @@
 import { useState, useCallback } from "react";
+import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   Alert,
-  Pressable,
   Text,
   View,
-  ScrollView,
   Image,
   StyleSheet,
   useWindowDimensions,

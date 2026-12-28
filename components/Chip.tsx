@@ -1,4 +1,5 @@
-import { Pressable, Text, StyleSheet } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { Text, StyleSheet } from "react-native";
 import { colors } from "../constants/theme";
 
 export function Chip({label, active=false, onPress}:{label:string;active?:boolean;onPress?:()=>void}) {

@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import { View, Pressable, TextInput, Animated } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { View, TextInput, Animated } from "react-native";
 import Motion, {
   useSharedValue,
   useAnimatedStyle,

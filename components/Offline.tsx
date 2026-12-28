@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { AppState, Pressable, Text, View } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { AppState, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Scene } from "./Scene";
 import { supabaseConfig } from "../supabase";

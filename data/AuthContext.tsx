@@ -26,6 +26,7 @@ export type SignUpInput = {
   username: string;
   email: string;
   location: string;
+  country:string;
   password: string;
 };
 
@@ -334,6 +335,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               last_name: input.lastName.trim(),
               username,
               location: input.location.trim(),
+              country: input.country,
             },
           },
         });
