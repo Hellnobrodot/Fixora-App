@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Modal,
   TextInput,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RTCView } from "react-native-webrtc";
@@ -185,6 +186,12 @@ export function GroupStage({
   const [open, set] = useState(false);
   const safe = useSafeAreaInsets();
   const group = remotes.length > 1;
+  const { width, height } = useWindowDimensions();
+  const wide = width > height;
+  const columns = wide && remotes.length >= 4 ? 3 : 2;
+  const rows = Math.ceil((remotes.length + 1) / columns);
+  const cellWidth = 100 / columns - 1.5;
+  const cellHeight = 100 / rows - 1.5;
   const self: Remote = {
     person: me,
     url: local,
@@ -221,7 +228,13 @@ export function GroupStage({
               style={[
                 s.tile,
                 group
-                  ? s.cell
+                  ? [
+                      s.cell,
+                      {
+                        width: `${cellWidth}%` as const,
+                        height: `${cellHeight}%` as const,
+                      },
+                    ]
                   : pip
                     ? [s.pip, { top: safe.top + 90 }]
                     : StyleSheet.absoluteFill,
@@ -280,7 +293,7 @@ export function GroupStage({
         >
           <Ionicons name="happy-outline" size={24} color="white" />
         </Pressable>
-        {canInvite && excluded.length < 4 && (
+        {canInvite && excluded.length < 6 && (
           <Pressable
             style={s.button}
             accessibilityLabel="Add guest"
@@ -327,7 +340,7 @@ const s = StyleSheet.create({
     backgroundColor: "#211f34",
     overflow: "hidden",
   },
-  cell: { width: "48.5%", height: "48.5%", borderRadius: 22 },
+  cell: { borderRadius: 22 },
   pip: {
     position: "absolute",
     right: 16,
@@ -338,7 +351,13 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#ffffffaa",
   },
-  face: { width: "72%", aspectRatio: 1, maxWidth: 270, borderRadius: 140 },
+  face: {
+    width: "72%",
+    maxHeight: "72%",
+    aspectRatio: 1,
+    maxWidth: 270,
+    borderRadius: 140,
+  },
   initial: { color: "white", fontSize: 36, fontWeight: "700" },
   emoji: {
     position: "absolute",

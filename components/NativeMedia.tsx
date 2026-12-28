@@ -17,7 +17,7 @@ import {
   mediaDevices,
   RTCPeerConnection,
   RTCIceCandidate,
-  RTCView,
+  type MediaStreamTrack,
 } from "react-native-webrtc";
 import { supabase } from "../supabase";
 import { GroupStage, type Person, type Link, type Remote } from "./GroupStage";
@@ -29,6 +29,7 @@ type Props = {
   uid: string;
   caller: boolean;
   video: boolean;
+  audioOnly: boolean;
   finish: () => void;
 };
 type Candidate = ReturnType<RTCIceCandidate["toJSON"]>;
@@ -36,7 +37,7 @@ type Candidate = ReturnType<RTCIceCandidate["toJSON"]>;
 // bundler resolution cannot see. Describe only the native events used here.
 type PeerEvents = {
   icecandidate: { candidate: RTCIceCandidate | null };
-  track: { track: { kind: string } | null; streams: MediaStream[] };
+  track: { track: MediaStreamTrack | null; streams: MediaStream[] };
   connectionstatechange: unknown;
 };
 type NativePeer = RTCPeerConnection & {
@@ -48,6 +49,7 @@ type NativePeer = RTCPeerConnection & {
 type Signal =
   | { type: "offer" | "answer"; sdp: string }
   | { type: "ice"; candidate: Candidate }
+  | { type: "receiveVideo"; enabled: boolean }
   | { type: "bye" }
   | { type: "mute"; enabled: boolean }
   | { type: "reaction"; emoji: string }
@@ -149,10 +151,12 @@ function Action({
   );
 }
 
+const capture = { facingMode: "user", width: 360, height: 640, frameRate: 18 };
 function connect(
   room: string,
   caller: boolean,
   media: MediaStream,
+  video: boolean,
   iceServers: Server[],
   patch: (state: Partial<Remote>) => void,
   finish: (failed: boolean) => void,
@@ -160,6 +164,40 @@ function connect(
   let closed = false,
     connected = false;
   let pc: NativePeer;
+  let fallback: MediaStream | undefined;
+  let restart: ReturnType<typeof setTimeout> | undefined;
+  let count = 1,
+    allowVideo = true;
+  let changes = Promise.resolve();
+  // Keep the combined uplink bounded as each guest adds another encoder.
+  function tune(size = count) {
+    count = size;
+    changes = changes
+      .then(async () => {
+        if (closed || !video) return;
+        const tx = pc
+          .getTransceivers()
+          .find((t) => t.receiver.track?.kind === "video");
+        if (!tx) return;
+        const sender = tx.sender;
+        const track = media.getVideoTracks()[0] ?? null;
+        if (sender.track !== track) await sender.replaceTrack(track);
+        if (closed || !track) return;
+        const params = sender.getParameters();
+        if (!params.encodings.length) return;
+        for (const enc of params.encodings) {
+          enc.active = allowVideo && track.enabled;
+          enc.maxBitrate = Math.min(520000, Math.floor(720000 / count));
+          enc.maxFramerate = count >= 4 ? 12 : count > 1 ? 15 : 18;
+          enc.scaleResolutionDownBy = count >= 4 ? 2 : count > 1 ? 1.5 : 1;
+        }
+        await sender.setParameters(params);
+      })
+      .catch(() => {
+        /* Native encoders may only support their default limits. */
+      });
+    return changes;
+  }
   let poll: ReturnType<typeof setTimeout> | undefined,
     deadline: ReturnType<typeof setTimeout> | undefined;
   let cursor = 0,
@@ -190,6 +228,8 @@ function connect(
     closed = true;
     clearTimeout(poll);
     clearTimeout(deadline);
+    clearTimeout(restart);
+    fallback?.release(false);
     pending?.abort();
     if (notify) void exchange({ type: "bye" }).catch(() => {});
     try {
@@ -214,7 +254,9 @@ function connect(
   }
   async function describe(peer: RTCPeerConnection, type: "offer" | "answer") {
     const description =
-      type === "offer" ? await peer.createOffer() : await peer.createAnswer();
+      type === "offer"
+        ? await peer.createOffer({ iceRestart: !!peer.remoteDescription })
+        : await peer.createAnswer();
     if (closed) return;
     await peer.setLocalDescription(description);
     if (!closed) enqueue({ type, sdp: description.sdp });
@@ -222,6 +264,11 @@ function connect(
   async function receive(peer: RTCPeerConnection, msg: Signal) {
     if (msg.type === "bye") {
       stop(false, true);
+      return;
+    }
+    if (msg.type === "receiveVideo") {
+      allowVideo = msg.enabled;
+      tune();
       return;
     }
     if (msg.type === "camera") {
@@ -241,19 +288,34 @@ function connect(
       if (observed.has(key)) return;
       observed.add(key);
       if (!peer.remoteDescription) early.push(msg.candidate);
-      else await peer.addIceCandidate(new RTCIceCandidate(msg.candidate));
+      else
+        await peer
+          .addIceCandidate(new RTCIceCandidate(msg.candidate))
+          .catch(() => {});
       return;
     }
-    if (peer.remoteDescription || msg.type !== (caller ? "answer" : "offer"))
+    if (
+      peer.remoteDescription?.sdp === msg.sdp ||
+      (caller && peer.signalingState !== "have-local-offer") ||
+      msg.type !== (caller ? "answer" : "offer")
+    )
       return;
     await peer.setRemoteDescription({ type: msg.type, sdp: msg.sdp });
     if (closed) return;
+    if (video && !caller) {
+      // An audio-only answer still needs a negotiated sender for later camera use.
+      const tx = peer
+        .getTransceivers()
+        .find((t) => t.receiver.track?.kind === "video");
+      if (tx) tx.direction = "sendrecv";
+    }
     for (const ice of early) {
       if (closed) return;
-      await peer.addIceCandidate(new RTCIceCandidate(ice));
+      await peer.addIceCandidate(new RTCIceCandidate(ice)).catch(() => {});
     }
     early.length = 0;
     if (!caller && !closed) await describe(peer, "answer");
+    tune();
   }
   // A send also returns incoming rows. Only this worker advances the cursor.
   async function pump() {
@@ -266,7 +328,7 @@ function connect(
       try {
         rows = await exchange(payload);
       } catch {
-        if (!closed && ++failures >= 5) fail();
+        if (!closed && ++failures >= 8 && !connected) fail();
         delay = Math.min(4000, 400 * 2 ** failures);
         return;
       }
@@ -279,7 +341,8 @@ function connect(
         await receive(pc, row.payload_out);
         cursor = row.id;
       }
-      delay = rows.length >= 100 ? 0 : connected ? 1300 : 400;
+      delay =
+        rows.length >= 100 ? 0 : connected ? 1850 + Math.random() * 300 : 400;
     } catch {
       fail();
     } finally {
@@ -298,32 +361,52 @@ function connect(
         enqueue({ type: "ice", candidate: event.candidate.toJSON() });
     });
     peer.addEventListener("track", (event) => {
-      if (!closed && event.track?.kind === "video" && event.streams[0])
-        patch({ url: event.streams[0].toURL() });
+      if (!closed && event.track?.kind === "video") {
+        const source =
+          event.streams[0] ?? (fallback ??= new MediaStream([event.track]));
+        patch({ url: source.toURL() });
+      }
     });
     peer.addEventListener("connectionstatechange", () => {
       if (closed) return;
       switch (peer.connectionState) {
         case "connected": {
           connected = true;
+          clearTimeout(restart);
+          restart = undefined;
+          tune();
           clearTimeout(deadline);
 
           patch({ status: "" });
           break;
         }
+        case "failed":
         case "disconnected":
           connected = false;
           patch({ status: "Reconnecting…" });
-          clearTimeout(deadline);
-          deadline = setTimeout(fail, 20000);
+          if (!restart) {
+            clearTimeout(deadline);
+            deadline = setTimeout(fail, 35000);
+            // Only the original offerer restarts ICE, avoiding simultaneous offers.
+            restart = setTimeout(() => {
+              if (
+                caller &&
+                !closed &&
+                !connected &&
+                peer.signalingState === "stable"
+              )
+                void describe(peer, "offer").catch(() => {});
+            }, 3500);
+          }
           break;
-        case "failed":
         case "closed":
           fail();
           break;
       }
     });
     media.getTracks().forEach((track) => peer.addTrack(track, media));
+    if (caller && video && !media.getVideoTracks().length)
+      peer.addTransceiver("video", { direction: "sendrecv", streams: [media] });
     if (caller) await describe(peer, "offer");
     if (!closed && !running) {
       clearTimeout(poll);
@@ -332,7 +415,11 @@ function connect(
   }
 
   void start().catch(fail);
-  return { send: enqueue, close: (notify: boolean) => stop(notify, false) };
+  return {
+    tune,
+    send: enqueue,
+    close: (notify: boolean) => stop(notify, false),
+  };
 }
 const reactions = ["❤️", "👍", "😂", "👏", "🔥", "🎉"];
 
@@ -343,11 +430,15 @@ export function NativeMedia({
   uid,
   caller,
   video,
+  audioOnly,
   finish,
 }: Props) {
   const insets = useSafeAreaInsets();
   const done = useRef(finish);
   done.current = finish;
+  const initiallyOn = video && !audioOnly;
+  const alive = useRef(false);
+  const [switching, setSwitching] = useState(false);
   const hang = useRef(() => done.current());
   const links = useRef(new Map<string, ReturnType<typeof connect>>());
   const [remotes, setRemotes] = useState<Record<string, Remote>>({});
@@ -356,9 +447,9 @@ export function NativeMedia({
   const [me, setMe] = useState<Person>({ id: uid });
   const [muted, setMuted] = useState(false),
     [speaker, setSpeaker] = useState(video),
-    [camera, setCamera] = useState(video),
+    [camera, setCamera] = useState(initiallyOn),
     [front, setFront] = useState(true);
-  const flags = useRef({ muted: false, camera: video });
+  const flags = useRef({ muted: false, camera: initiallyOn, audioOnly });
   const [elapsed, setElapsed] = useState(0);
   const [mine, react] = useState("");
   const [picker, pick] = useState(false);
@@ -380,10 +471,12 @@ export function NativeMedia({
       clock: ReturnType<typeof setInterval> | undefined,
       poll: ReturnType<typeof setTimeout> | undefined;
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    alive.current = true;
     const peers = links.current;
     function stop(notify: boolean, leave: boolean, message?: string) {
       if (closed) return;
       closed = true;
+      alive.current = false;
       clearInterval(clock);
       clearTimeout(poll);
       timers.forEach(clearTimeout);
@@ -419,13 +512,13 @@ export function NativeMedia({
     });
 
     async function start() {
-      if (!(await permissions(video))) {
+      if (!(await permissions(initiallyOn))) {
         if (!closed)
           stop(
             true,
             true,
             "Allow microphone" +
-              (video ? " and camera" : "") +
+              (initiallyOn ? " and camera" : "") +
               " access in Settings to make calls.",
           );
         return;
@@ -434,9 +527,7 @@ export function NativeMedia({
       const ice = servers();
       const media = await mediaDevices.getUserMedia({
         audio: true,
-        video: video
-          ? { facingMode: "user", width: 540, height: 960, frameRate: 24 }
-          : false,
+        video: initiallyOn ? capture : false,
       });
       if (closed) {
         release(media);
@@ -445,7 +536,7 @@ export function NativeMedia({
       stream = media;
       if (
         !media.getAudioTracks().length ||
-        (video && !media.getVideoTracks().length)
+        (initiallyOn && !media.getVideoTracks().length)
       )
         throw Error("Missing media");
       started = true;
@@ -489,6 +580,7 @@ export function NativeMedia({
           link,
           initiator,
           media,
+          video,
           iceServers,
           patch,
           (failed) => {
@@ -506,6 +598,8 @@ export function NativeMedia({
           },
         );
         peers.set(link, connection);
+        if (flags.current.audioOnly)
+          connection.send({ type: "receiveVideo", enabled: false });
         if (flags.current.muted)
           connection.send({ type: "mute", enabled: true });
         if (video && !flags.current.camera)
@@ -523,6 +617,7 @@ export function NativeMedia({
           });
           if (closed || error || !data) return;
           const rows = data as Link[];
+          const previous = peers.size;
           if (!rows.some((r) => r.link === room)) {
             stop(false, true);
             return;
@@ -541,6 +636,8 @@ export function NativeMedia({
               return next;
             });
           });
+          if (previous !== peers.size)
+            peers.forEach((link) => link.tune(peers.size));
         } finally {
           busy = false;
           if (!closed) poll = setTimeout(check, 2200);
@@ -566,13 +663,57 @@ export function NativeMedia({
       back.remove();
       stop(mounted, false);
     };
-  }, [room, caller, video]);
+  }, [room, caller, video, initiallyOn]);
 
   const duration = [Math.floor(elapsed / 60), elapsed % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 
   const status = remotes[room]?.status ?? "Preparing call…";
+  async function toggleVideo() {
+    if (!local || switching) return;
+    setSwitching(true);
+    try {
+      if (!camera && !local.getVideoTracks().length) {
+        if (!(await permissions(true))) throw Error("permission");
+        if (!alive.current) return;
+        const extra = await mediaDevices.getUserMedia({
+          audio: false,
+          video: capture,
+        });
+        if (!alive.current) {
+          release(extra);
+          return;
+        }
+        const track = extra.getVideoTracks()[0];
+        if (!track) {
+          release(extra);
+          throw Error("camera");
+        }
+        local.addTrack(track);
+        extra.release(false);
+      }
+      local.getVideoTracks().forEach((t) => {
+        t.enabled = !camera;
+      });
+      flags.current.camera = !camera;
+      setCamera(!camera);
+      links.current.forEach((link) => link.tune());
+      if (flags.current.audioOnly) {
+        flags.current.audioOnly = false;
+        broadcast({ type: "receiveVideo", enabled: true });
+      }
+      broadcast({ type: "camera", enabled: !camera });
+    } catch {
+      if (alive.current)
+        Alert.alert(
+          "Camera unavailable",
+          "Check camera permission. Audio will continue.",
+        );
+    } finally {
+      if (alive.current) setSwitching(false);
+    }
+  }
   const toggleSpeaker = () => {
     try {
       InCallManager.setForceSpeakerphoneOn(!speaker);
@@ -589,7 +730,9 @@ export function NativeMedia({
         local={camera ? local?.toURL() : undefined}
         front={front}
         muted={muted}
-        remotes={Object.values(remotes)}
+        remotes={Object.values(remotes).map((r) =>
+          flags.current.audioOnly ? { ...r, camera: false } : r,
+        )}
         peer={peer}
         video={video}
         duration={status || duration}
@@ -645,15 +788,8 @@ export function NativeMedia({
               icon={camera ? "videocam" : "videocam-off"}
               label={camera ? "Video off" : "Video on"}
               active={!camera}
-              disabled={!local}
-              press={() => {
-                local?.getVideoTracks().forEach((t) => {
-                  t.enabled = !camera;
-                });
-                setCamera(!camera);
-                flags.current.camera = !camera;
-                broadcast({ type: "camera", enabled: !camera });
-              }}
+              disabled={!local || switching}
+              press={toggleVideo}
             />
             <Action
               icon="camera-reverse"

@@ -497,26 +497,10 @@ export function subscribeProductBids(productId: string, onChange: () => void) {
 export async function getMyVendorDashboardData() {
   const seller_id = await currentUserId();
   const products = await listMyProducts() as any[];
-  const productById = new Map(products.map(product => [product.id, product]));
-  const productIds = products.map(product => product.id).filter(Boolean);
-  if (!productIds.length) return { products, orders: [], orderCount: 0 };
-  const { data: items, error: itemError } = await supabase.from("order_items")
-    .select("id,order_id,product_id,quantity,unit_price").in("product_id", productIds);
-  if (itemError) throw itemError;
-  const orderIds = [...new Set((items || []).map(item => item.order_id).filter(Boolean))];
-  if (!orderIds.length) return { products, orders: [], orderCount: 0 };
-  const { data: orderRows, error: orderError } = await supabase.from("orders")
-    .select("id,order_number,status,total,currency,created_at").in("id", orderIds)
-    .order("created_at", { ascending: false });
-  if (orderError) throw orderError;
-  const itemsByOrder = new Map<string, any[]>();
-  for (const item of items || []) {
-    const rows = itemsByOrder.get(item.order_id) || [];
-    rows.push({ ...item, product_name: productById.get(item.product_id)?.name || "Product" });
-    itemsByOrder.set(item.order_id, rows);
-  }
-  const orders = (orderRows || []).map(order => ({ ...order, items: itemsByOrder.get(order.id) || [] }));
-  return { products, orders, orderCount: new Set(orders.map(order => order.id)).size, seller_id };
+  const {data,error}=await supabase.rpc("fixora_parcels");
+  if(error) throw error;
+  const orders=(data||[]).map((x:any)=>({...x,id:x.order_id,order_number:x.number,items:x.items.map((i:any)=>({...i,product_name:i.name}))}));
+  return {products,orders,orderCount:orders.length,seller_id};
 }
 
 export async function setMyProductActive(productId: string, is_active: boolean) {

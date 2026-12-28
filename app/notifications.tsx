@@ -1,3 +1,4 @@
+import {Image} from "../components/DeviceImage";
 import {Dialog as Alert} from "../components/Dialogs"
 import {useCachedRows} from "../data/screenCache";
 import { Scene } from "../components/Scene";
@@ -181,9 +182,10 @@ export default function Notifications() {
             </View>
             <View style={styles.copy}>
               <Text style={styles.itemTitle}>{noticeTitle(item)}</Text>
-              <Text style={styles.body}>{item.message}</Text>
+              <Text numberOfLines={3} style={styles.body}>{item.message}</Text>
               <Text style={styles.time}>{relativeTime(item.created_at)}</Text>
             </View>
+            {!!item.item_image&&<Image source={{uri:item.item_image}} style={{width:56,height:56,borderRadius:12,backgroundColor:"white"}} resizeMode="contain"/>}
           </Pressable>
         ))}
       </ScrollView>

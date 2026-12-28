@@ -52,3 +52,8 @@ test("notification categories respect independent preferences", () => {
     assert.equal(showAlert({ type }, { [key]: false }), false);
   }
 });
+test("in-app package and live alerts open the resource directly",()=>{
+ for(const entity_type of ["sale","parcel","order"])assert.equal(target({entity_type,entity_id:"a"}),"/parcel?id=a");
+ assert.equal(target({entity_type:"live",entity_id:"b"}),"/community?live=b");
+ assert.equal(showAlert({type:"system",entity_type:"live"},{community_notifications:false}),false);
+});

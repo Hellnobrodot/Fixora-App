@@ -6,6 +6,7 @@ export type Notice = {
   type: string;
   entity_type?: string;
   message?: string;
+  item_image?: string;
   is_read: boolean;
 };
 export function target(n: Notice) {
@@ -19,10 +20,14 @@ export function target(n: Notice) {
         : "/tracking?requestId=" + id;
     case "delivery":
       return "/delivery";
+    case "live":
+      return "/community?live=" + id;
+    case "parcel":
     case "order":
+      if (id) return "/parcel?id=" + id;
       return "/profile/orders";
     case "sale":
-      return "/vendor-shop?section=orders";
+      return id ? "/parcel?id=" + id : "/vendor-shop?section=orders";
     case "product":
       return "/product/" + id;
     case "profile":
@@ -40,6 +45,8 @@ export function target(n: Notice) {
   }
 }
 export function noticeTitle(n: Notice) {
+  if (n.entity_type === "live") return "Live now";
+  if (n.entity_type === "parcel") return "Package update";
   return (
     (
       {
@@ -57,6 +64,8 @@ export function noticeTitle(n: Notice) {
   );
 }
 export function showAlert(n: Notice, settings: any) {
+  if (n.entity_type === "live")
+    return settings?.community_notifications !== false;
   if (n.type === "message") return settings?.message_notifications !== false;
   if (n.type === "repair_update" || n.entity_type === "delivery")
     return settings?.repair_updates !== false;

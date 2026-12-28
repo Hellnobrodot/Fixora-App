@@ -67,7 +67,7 @@ function Button({
     </Pressable>
   );
 }
-function Heart() {
+function Heart({ point }: { point?: { x: number; y: number } }) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(progress, {
@@ -81,16 +81,17 @@ function Heart() {
       pointerEvents="none"
       style={{
         position: "absolute",
-        right: 24,
-        bottom: 90,
+        ...(point
+          ? { left: point.x - 32, top: point.y - 32 }
+          : { right: 24, bottom: 90 }),
         opacity: Animated.subtract(1, progress),
         transform: [
-          { translateY: Animated.multiply(progress, -205) },
+          { translateY: Animated.multiply(progress, point ? -105 : -205) },
           { translateX: Animated.multiply(progress, -24) },
         ],
       }}
     >
-      <Ionicons name="heart" color="#ff3262" size={38} />
+      <Ionicons name="heart" color="#ff3262" size={point ? 64 : 38} />
     </Animated.View>
   );
 }
@@ -121,6 +122,16 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     joining = useRef(false),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     audio = useRef(false);
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  const lastHeart = useRef(0);
+  const [burst, setBurst] = useState<{ x: number; y: number; at: number }>();
+  function sendHeart(point?: { x: number; y: number; at: number }) {
+    const now = Date.now();
+    if (!room || busy || now - lastHeart.current < 300) return;
+    lastHeart.current = now;
+    if (point) setBurst(point);
+    void act("heart");
+  }
   const me = room?.people.find((p) => p.id === self.current);
   const stage = room?.people.filter((p) => p.stage === "publishing") || [];
   const requests =
@@ -176,11 +187,14 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     report("Connecting…");
     try {
       const servers = iceServers();
-      const { data, error } = await supabase.rpc("fixora_live_ticket", {
-        room_id: roomId ?? null,
-        caption: title,
-        scheduled: null,
-      });
+      const { data, error } =
+        !host && roomId
+          ? await supabase.rpc("fixora_watch_live", { broadcast_id: roomId })
+          : await supabase.rpc("fixora_live_ticket", {
+              room_id: roomId ?? null,
+              caption: title,
+              scheduled: null,
+            });
       if (error || !data)
         throw Error(error?.message || "Live video unavailable");
       if (!alive.current) return;
@@ -219,6 +233,8 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           const snapshot: Snapshot = next;
           const mine = snapshot.people.find((p) => p.id === self.current);
           if (!mine) return exit("Session expired.");
+          if (!host && mine.host)
+            return exit("Open your own Live from your profile.");
           if (media.current && mine.stage === "watching" && !host) stopCamera();
           mesh.current?.sync(snapshot, media.current);
           setRoom(snapshot);
@@ -373,7 +389,26 @@ export function LiveStage({ roomId, host, title, close }: Props) {
         <SafeAreaView
           style={{ flex: 1, padding: 14, justifyContent: "space-between" }}
         >
-          <View style={{ gap: 10 }}>
+          {room && !menu && (
+            <Pressable
+              accessible={false}
+              style={StyleSheet.absoluteFill}
+              onPress={({ nativeEvent: { locationX: x, locationY: y } }) => {
+                const prev = lastTap.current,
+                  at = Date.now();
+                if (
+                  prev &&
+                  at - prev.at <= 310 &&
+                  Math.hypot(x - prev.x, y - prev.y) <= 48
+                ) {
+                  lastTap.current = null;
+                  sendHeart({ x, y, at });
+                } else lastTap.current = { x, y, at };
+              }}
+            />
+          )}
+          {burst && <Heart key={burst.at} point={burst} />}
+          <View pointerEvents="box-none" style={{ gap: 10 }}>
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Button icon="arrow-back" label="Leave" press={leave} />
               <View style={[s.row, { gap: 4 }]}>
@@ -488,7 +523,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
               </ScrollView>
             )}
           </View>
-          <View style={{ gap: 10, flexShrink: 1 }}>
+          <View pointerEvents="box-none" style={{ gap: 10, flexShrink: 1 }}>
             <View style={{ alignSelf: "flex-end" }}>{tools}</View>
             {!room ? (
               <View style={{ gap: 12 }}>
@@ -535,7 +570,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                   <Button
                     label="Send heart"
                     icon="heart"
-                    press={() => void act("heart")}
+                    press={() => sendHeart()}
                   />
                   {room.commenting ? (
                     <>

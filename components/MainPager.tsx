@@ -31,7 +31,9 @@ import {MediaPager} from "./MediaPager";
 import { visibleVideo } from "./playback";
 import { BlurView } from "expo-blur";
 import Motion, { FadeInDown } from "react-native-reanimated";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forYou, type FeedSignal } from "../data/feedRanking";
+import { supabase } from "../supabase";
+import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { Animated, AppState, BackHandler, Easing,  KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams,useFocusEffect, useRouter } from "expo-router";
@@ -149,6 +151,19 @@ function HomePage({ onScroll }: PageProps) {
 
   const [products, setProducts] = useState<any[]>([]);
   const [avatarUrl, setAvatarUrl] = useState(() => getStoredProfile().avatarUrl);
+  const [unread, setUnread] = useState(false)
+  useFocusEffect(useCallback(()=>{
+    const uid=session?.user.id;
+    if(!uid){setUnread(false);return}
+    let active=true;
+    const refresh=async()=>{
+      const {data}=await supabase.from("notifications").select("id").eq("recipient_id",uid).eq("is_read",false).limit(1)
+      if(active&&data)setUnread(data.length>0)
+    };
+    void refresh()
+    const channel=supabase.channel("home-bell-"+uid).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},()=>void refresh()).subscribe()
+    return ()=>{active=false;void supabase.removeChannel(channel)}
+  },[session?.user.id]))
   const smallTileWidth = Math.floor((width - 36 - 16) / 3);
   useEffect(() => {
     let active = true;
@@ -192,7 +207,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={homeTileStyles.profileImage} /> : <View style={homeTileStyles.profileFallback}><Ionicons name="person-outline" size={18} color={colors.muted} /></View>}
       </Pressable>
-      <IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>
+      <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread&&<View pointerEvents="none" style={{position:"absolute",right:7,top:6,width:11,height:11,backgroundColor:colors.blue,borderColor:"white",borderWidth:2,borderRadius:6}}/>}</View>
     </View>
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
@@ -524,6 +539,20 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     fetching.current=true
     try{
       const {rows,more}=await feedPage(offset)
+      // Only enrich IDs already returned by the RLS-filtered feed. Older
+      // backends and slow connections retain local recency and personalization.
+      if (rows.length && epoch.current === ticket) {
+        void (async()=>{
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 900)
+        try {
+          const {data} = await supabase.rpc("feed_signals", {ids: rows.map(r => r.id)}).abortSignal(controller.signal)
+          const signals = new Map((data as FeedSignal[] | null)?.map(s => [s.post_id, s]))
+          if(epoch.current===ticket&&signals.size)setFeedRows(old=>old.map(row=>signals.has(row.id)?{...row,feedSignal:signals.get(row.id)}:row))
+        } catch { /* optional enrichment */ }
+        finally { clearTimeout(timer) }
+        })()
+      }
       if(epoch.current!==ticket)return
       cursor.current=more?offset+12:-1
       setFeedRows(old=>{
@@ -701,7 +730,16 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     });
     return () => subscription.remove();
   }, [screenFocused, story, messagesOpen, composeOpen, storyPickerOpen, searchOpen]);
-  const posts = feedRows.map(post => ({
+  const recommended = useMemo(() => forYou(feedRows, following), [feedRows, following]);
+  // A page containing only fixtures cannot generate a scroll event.
+  useEffect(() => {
+    if (communityIsActive && !offline && !followingOnly && !searchText.trim() &&
+        !recommended.length && cursor.current > 0) void loadPage()
+  }, [communityIsActive, offline, followingOnly, searchText, recommended, loadPage])
+  const timeline = followingOnly || searchText.trim() ? feedRows : recommended;
+  const linked = entry.post && !timeline.some(row => row.id === entry.post)
+    ? feedRows.find(row => row.id === entry.post) : null;
+  const posts = (linked ? [linked, ...timeline] : timeline).map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
     name: post.full_name || post.username || "Fixora member",

@@ -1,3 +1,4 @@
+import {Link} from "expo-router";
 import {read,save as saveSnapshot,currentAccount} from "../data/device"
 import {Image} from "./DeviceImage"
 import { useEffect, useState } from "react";
@@ -35,6 +36,7 @@ export function SellerBalance({ shop }: { shop: string }) {
     [failed, fail] = useState(false),
     [reload, retry] = useState(0),
     [payouts, select] = useState(false);
+  const [tests,setTests]=useState<any[]>([]);
   const currency =
     markets[registrationCountry(meta?.country || meta?.country_code || "")]
       ?.currency || "GHS";
@@ -48,6 +50,7 @@ export function SellerBalance({ shop }: { shop: string }) {
       else {saveSnapshot("shop-statement",data,session?.user.id);set(data)}
     }
     void load();
+    void supabase.rpc("fixora_parcels").then(({data})=>{if(active)setTests((data||[]).filter((x:any)=>x.payment==="test"))});
     return () => {
       active = false;
     };
@@ -56,6 +59,7 @@ export function SellerBalance({ shop }: { shop: string }) {
     statement?.history.filter((e) => (e.kind === "payout") === payouts) || [];
   return (
     <A.View entering={FadeInDown.duration(210)} style={{ gap: 16 }}>
+      {tests.map(x=><Link key={x.id} href={("/parcel?id="+x.order_id) as never} style={{backgroundColor:"#e6efff",padding:16,borderRadius:16,fontFamily:"JakartaBold",color:"#154893",lineHeight:22}}>Test balance · {money(x.total,x.currency)}{"\n"}{x.number} · Simulated payment, no payout →</Link>)}
       <View style={s.card}>
         <Wash dark />
         <Text style={s.white}>Shop balance</Text>

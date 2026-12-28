@@ -17,6 +17,7 @@ import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 import { listMessageRecipients } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { LiveStage } from "./LiveStage";
 type Room = {
   id: string;
@@ -41,11 +42,33 @@ export function LiveRooms({
     [open, show] = useState(false),
     [privacy, hide] = useState(false),
     [title, type] = useState(""),
-    [stage, setStage] = useState<{ room?: Room }>(),
+    [stage, setStage] = useState<{ room?: Room; watchId?: string }>(),
     [date, when] = useState(""),
     [later, schedule] = useState(false),
     [busy, lock] = useState(false),
     [failed, fail] = useState(false);
+  const router = useRouter();
+  const { live } = useLocalSearchParams<{ live?: string }>();
+  // Only the feed instance consumes notification links. Never open a camera
+  // from a deep link. The ticket issuer validates audience and room freshness.
+  useEffect(() => {
+    if (
+      !uid ||
+      profile ||
+      composer ||
+      settings ||
+      !live ||
+      Platform.OS !== "android"
+    )
+      return;
+    router.setParams({ live: undefined });
+    if (
+      typeof live === "string" &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(live)
+    ) {
+      setStage((current) => current ?? { watchId: live });
+    }
+  }, [uid, profile, composer, settings, live, router]);
   const reload = useCallback(async () => {
     if (!uid) return;
     const { data, error } = await supabase.rpc("fixora_rooms", {
@@ -143,8 +166,8 @@ export function LiveRooms({
   if (stage)
     return (
       <LiveStage
-        roomId={stage.room?.id}
-        host={!stage.room || stage.room.host === uid}
+        roomId={stage.watchId ?? stage.room?.id}
+        host={!stage.watchId && (!stage.room || stage.room.host === uid)}
         title={stage.room?.title || title.trim() || "Live on Fixora"}
         close={() => {
           setStage(undefined);

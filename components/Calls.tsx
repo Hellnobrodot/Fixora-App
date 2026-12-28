@@ -48,6 +48,7 @@ export function Calls({ children }: React.PropsWithChildren) {
   const [call, set] = useState<Call | null>(null),
     [peer, identify] = useState<Peer>(),
     [pending, wait] = useState(false);
+  const audioJoin = useRef<string | null>(null);
   const active = useRef<Call | null>(null),
     answering = useRef<string | null>(null),
     starting = useRef(false);
@@ -194,9 +195,12 @@ export function Calls({ children }: React.PropsWithChildren) {
       if (!outgoing) Vibration.cancel();
     };
   }, [call, outgoing, update, sync]);
-  async function answer(accept: boolean) {
+  async function answer(accept: boolean, audioOnly = false) {
     if (!call || pending || answering.current) return;
-    if (accept) answering.current = call.id;
+    if (accept) {
+      answering.current = call.id;
+      audioJoin.current = audioOnly ? call.id : null;
+    }
     wait(true);
     const { data, error } = await supabase.rpc("fixora_answer", {
       call_id: call.id,
@@ -234,6 +238,7 @@ export function Calls({ children }: React.PropsWithChildren) {
               uid={uid!}
               peer={peer || { id: outgoing ? call.callee : call.caller }}
               caller={outgoing}
+              audioOnly={audioJoin.current === call.id}
               video={call.video}
               finish={() => sync(null)}
             />
@@ -267,8 +272,28 @@ export function Calls({ children }: React.PropsWithChildren) {
                     ? call.video
                       ? "Video call"
                       : "Voice call"
-                    : "The caller can invite up to two guests"}
+                    : "The caller can invite up to four guests"}
               </Text>
+              {!outgoing && call.video && (
+                <Pressable
+                  disabled={pending}
+                  accessibilityRole="button"
+                  onPress={() => answer(true, true)}
+                  style={{
+                    flexDirection: "row",
+                    gap: 8,
+                    alignItems: "center",
+                    padding: 10,
+                  }}
+                >
+                  <Ionicons
+                    name="videocam-off-outline"
+                    size={20}
+                    color="white"
+                  />
+                  <Text style={s.decline}>Join audio only</Text>
+                </Pressable>
+              )}
               {!outgoing && (
                 <Slide
                   pending={pending}

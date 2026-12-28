@@ -1,3 +1,4 @@
+import {Image} from "./DeviceImage";
 import { useEffect, useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import { AppState, Text, View } from "react-native";
@@ -122,6 +123,7 @@ export function Alerts() {
           </Text>
         )}
       </Pressable>
+      {!!notice.item_image&&<Pressable onPress={()=>open(notice)}><Image source={{uri:notice.item_image}} style={{width:46,height:46,borderRadius:10,backgroundColor:"white"}} resizeMode="contain"/></Pressable>}
       <Pressable
         onPress={() => set(null)}
         hitSlop={12}

@@ -1,3 +1,4 @@
+import {Link} from "expo-router";
 import {useCachedRows} from "../../data/screenCache";
 import {OrderHelp} from "../../components/PurchaseSupport"
 import {Scene} from "../../components/Scene"
@@ -39,7 +40,7 @@ export default function Orders() {
           <Text style={s.date}>{order.created_at ? new Date(order.created_at).toLocaleString() : "Date unavailable"}</Text>
           {order.delivery_address ? <Text style={s.date}>{order.delivery_address}</Text> : null}
           <View style={s.status}><View style={[s.dot, completed && s.done]} /><Text style={s.statusText}>{order.status || "Pending"}</Text><Text style={s.total}>{formatPrice(Number(order.total || 0), order.currency || "GHS")}</Text></View>
-        <OrderHelp id={order.id}/></View></View>;
+        <Link style={{color:colors.blue,fontWeight:"700",paddingVertical:12}} href={("/parcel?id="+order.id) as never}>Track package →</Link><OrderHelp id={order.id}/></View></View>;
       })}
     </DetailSection>
     {!loading && !error && orders.length === 0 ? <View style={detailStyles.empty}><Scene name="orders"/><Text style={detailStyles.emptyTitle}>No orders yet</Text><Text style={detailStyles.emptyCopy}>Your shop purchases will appear here.</Text></View> : null}

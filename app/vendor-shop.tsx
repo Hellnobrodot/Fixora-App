@@ -120,11 +120,11 @@ export default function VendorShop() {
   if (loading) return <SafeAreaView style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 50 }} /></SafeAreaView>;
   if (!approved) return <SafeAreaView style={styles.safe}><View style={styles.content}><View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>Shop</Text><View style={styles.spacer} /></View><View style={styles.notice}><Ionicons name="time-outline" size={30} color={colors.blue} /><Text style={styles.heading}>{error ? "Shop details unavailable" : "Vendor approval required"}</Text><Text style={styles.copy}>{error || (application?.status || application?.application_status ? "Your application is still being reviewed." : "You can set up your shop after Fixora approves your vendor application.")}</Text><Pressable onPress={() => router.push("/profile/join" as never)} style={styles.primary}><Text style={styles.primaryText}>View application</Text></Pressable></View></View></SafeAreaView>;
 
-  const orderRows = orders.map(order => <View key={order.id} style={styles.orderRow}>
+  const orderRows = orders.map(order => <Pressable onPress={()=>router.push(("/parcel?id="+order.id) as never)} key={order.id} style={styles.orderRow}>
     <View style={styles.orderIcon}><Ionicons name="bag-check-outline" size={17} color={colors.ink} /></View>
     <View style={{ flex: 1 }}><Text style={styles.productName}>{order.order_number || "Order"}</Text><Text style={styles.copy} numberOfLines={1}>{order.items?.map((item: any) => item.product_name).join(", ") || "Product order"}</Text></View>
     <Text style={styles.orderStatus}>{String(order.status || "new").replace(/_/g, " ")}</Text>
-  </View>);
+  </Pressable>);
   const addProductButton = <Pressable onPress={addProduct} style={({ pressed }) => [styles.addProductHero, pressed && styles.pressed]}>
     <View style={styles.addProductIcon}><Ionicons name="add" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={styles.addProductTitle}>Add product</Text><Text style={styles.addProductCopy}>{shop?.id ? "Create a fixed-price or auction listing" : "Save your shop profile to start listing"}</Text></View>
   </Pressable>;
