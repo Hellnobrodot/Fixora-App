@@ -12,6 +12,15 @@ const base =
   "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/android-ota/assets/";
 const { bundle, assets } = JSON.parse(readFileSync("dist/metadata.json"))
   .fileMetadata.android;
+// Reject incomplete standalone exports before publishing a login-breaking update.
+const projectUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const publicKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if (!projectUrl || projectUrl + "/functions/v1/fixora-updates" !== expo.updates.url ||
+    !publicKey?.startsWith("sb_publishable_") || publicKey !== expo.updates.requestHeaders.apikey)
+  throw Error("Missing or mismatched mobile project settings");
+const binary = readFileSync("dist/" + bundle);
+if (!binary.includes(projectUrl) || !binary.includes(publicKey))
+  throw Error("Android bundle is missing mobile project settings");
 const mime = {
   wav: "audio/wav",
   ttf: "font/ttf",

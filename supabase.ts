@@ -19,7 +19,7 @@ export const supabaseConfig = Object.freeze({
 });
 
 export const isSupabaseConfigured =
-  Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL) &&
+  Boolean(projectUrl) &&
   Boolean(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
 /**
