@@ -1,3 +1,4 @@
+import { DeviceField } from "../../components/DeviceField";
 import { useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -22,35 +23,6 @@ import {
   symptoms,
 } from "../../constants/repairChoices";
 
-function Choices({
-  items,
-  value,
-  select,
-}: {
-  items: string[];
-  value: string;
-  select: (v: string) => void;
-}) {
-  return (
-    <View style={s.choices}>
-      {items.map((item) => (
-        <Pressable
-          accessibilityRole="radio"
-          accessibilityState={{ checked: value === item }}
-          key={item}
-          onPress={() => select(item)}
-          style={({ pressed }) => [
-            s.chip,
-            value === item && s.on,
-            pressed && { opacity: 0.72 },
-          ]}
-        >
-          <Text style={[s.chipText, value === item && s.white]}>{item}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
 export default function RepairOptions() {
   const router = useRouter();
   const q = useLocalSearchParams<{
@@ -77,25 +49,14 @@ export default function RepairOptions() {
   );
   const [choice, setChoice] = useState("");
   const [notes, setNotes] = useState("");
-  const [expanded, expand] = useState(false);
-  const [showModels, show] = useState(!q.model);
-  const available =
-    category === "Phone" &&
-    !["Apple", "Samsung", "Tecno", "Google"].includes(brand)
-      ? []
-      : getProductCatalogModels(
-          category === "Phone"
-            ? "phones"
-            : category === "Tablet"
-              ? "tablets"
-              : "computers",
-          brand,
-        );
-  const matches = available.filter(
-    (m) =>
-      !m.name.startsWith("Other") &&
-      m.name.toLowerCase().includes(model.trim().toLowerCase()),
-  );
+  const available = getProductCatalogModels(
+    category === "Phone"
+      ? "phones"
+      : category === "Tablet"
+        ? "tablets"
+        : "computers",
+    brand,
+  ).filter((m) => !m.name.startsWith("Other"));
   const params = repairDetails(
     category,
     brand === "Other" ? other : brand,
@@ -106,8 +67,7 @@ export default function RepairOptions() {
   );
   const reset = () => {
     setModel("");
-    show(true);
-    expand(false);
+
     setOther("");
   };
   return (
@@ -128,7 +88,8 @@ export default function RepairOptions() {
           contentContainerStyle={s.body}
         >
           <Text style={s.label}>Device</Text>
-          <Choices
+          <DeviceField
+            title="Device"
             items={Object.keys(brands)}
             value={category}
             select={(v) => {
@@ -140,7 +101,8 @@ export default function RepairOptions() {
             }}
           />
           <Text style={s.label}>Brand</Text>
-          <Choices
+          <DeviceField
+            title="Brand"
             items={brands[category]}
             value={brand}
             select={(v) => {
@@ -163,71 +125,37 @@ export default function RepairOptions() {
           {!!brand && (
             <>
               <Text style={s.label}>Model</Text>
-              <TextInput
-                placeholder="Search or enter the exact model"
-                placeholderTextColor={colors.muted}
-                autoCorrect={false}
-                style={s.input}
-                maxLength={80}
+              <DeviceField
+                title="Model"
+                custom
+                brand={brand}
                 value={model}
-                onFocus={() => show(true)}
-                onChangeText={(v) => {
-                  setModel(v);
-                  show(true);
-                  expand(false);
-                }}
+                items={available.map((m) => m.name)}
+                images={Object.fromEntries(
+                  available.map((m) => [m.name, m.image]),
+                )}
+                select={setModel}
               />
-              {showModels && !!matches.length && (
-                <>
-                  <Choices
-                    items={[
-                      ...new Set(
-                        matches
-                          .slice(0, expanded ? matches.length : 5)
-                          .map((m) => m.name),
-                      ),
-                    ]}
-                    value={model}
-                    select={(v) => {
-                      setModel(v);
-                      show(false);
-                    }}
-                  />
-                  {matches.length > 5 && (
-                    <Pressable onPress={() => expand(!expanded)}>
-                      <Text style={s.link}>
-                        {expanded ? "Show fewer" : "All models"}
-                      </Text>
-                    </Pressable>
-                  )}
-                </>
-              )}
             </>
           )}
           <Text style={s.label}>Issue</Text>
-          {issue ? (
-            <Pressable
-              style={s.summary}
-              onPress={() => {
-                setIssue("");
+          <DeviceField
+            title="Issue"
+            items={Object.keys(symptoms)}
+            value={issue}
+            select={(v) => {
+              if (issue !== v) {
+                setIssue(v);
                 setChoice("");
                 setNotes("");
-              }}
-            >
-              <Text style={s.title}>{issue}</Text>
-              <Text style={s.link}>Change</Text>
-            </Pressable>
-          ) : (
-            <Choices
-              items={Object.keys(symptoms)}
-              value={issue}
-              select={setIssue}
-            />
-          )}
+              }
+            }}
+          />
           {!!issue && (
             <>
               <Text style={s.label}>What best describes the problem?</Text>
-              <Choices
+              <DeviceField
+                title="Symptom"
                 items={optionsFor(issue, category)}
                 value={choice}
                 select={setChoice}

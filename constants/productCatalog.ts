@@ -64,7 +64,7 @@ export function getProductCatalogBrands(category: string) {
 }
 
 export function getProductCatalogModels(category: string, brand: string): ProductModelOption[] {
-  if (category === "phones") return phoneModelsByBrand[brand] || phoneModelsByBrand.Apple;
+  if (category === "phones") return phoneModelsByBrand[brand] || [];
   if (category === "tablets") return otherSeriesByKey[`Tablet-${brand}`] || [];
   if (category === "computers") {
     return brand === "Apple"
@@ -132,6 +132,14 @@ const phoneModelsByBrand: Record<string, ModelOption[]> = {
   Samsung: samsungRows,
   Google: googleRows,
   Tecno: tecnoRows,
+  Motorola:"Moto G54,Moto G84,Edge 50,Razr 50".split(",").map(name=>({name,detail:"Motorola"})),
+  OnePlus:"13,12,11,Nord 4,Nord CE 3".split(",").map(name=>({name,detail:"OnePlus"})),
+  Nokia:"G22,G42,C32,XR21".split(",").map(name=>({name,detail:"Nokia"})),
+  OPPO:"A58,A78,Reno 11,Reno 12,Find X7".split(",").map(name=>({name,detail:"OPPO"})),
+  Huawei:"P30 Pro,P40,P50 Pro,Mate 50,Mate 60 Pro".split(",").map(name=>({name,detail:"Huawei"})),
+  Xiaomi:"Redmi Note 14,Redmi Note 13,Redmi 13C,Xiaomi 14,Xiaomi 15,POCO X6".split(",").map(name=>({name,detail:"Xiaomi"})),
+  itel:"A70,A80,P55,S23,S24".split(",").map(name=>({name,detail:"itel"})),
+  Infinix:"Hot 50,Hot 40,Note 40,Note 50,Zero 30,Smart 9".split(",").map(name=>({name,detail:"Infinix"})),
   Other: [{ name: "Other phone", detail: "Tell us the exact model next" }],
 };
 
