@@ -33,7 +33,7 @@ jobs:
           echo "Checking manifest endpoint"
           grep -q 'functions/v1/fixora-updates' manifest
           echo "Checking runtime string resource"
-          grep -q 'fixora-android-4' manifest resources
+          grep -q 'fixora-android-5' manifest resources
           echo 'Checking public request header'
           grep -q 'apikey' manifest
           sha256sum Fixora.apk

@@ -3,7 +3,7 @@
     "name": "Fixora",
     "slug": "fixora",
     "scheme": "fixora",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -16,7 +16,8 @@
           "locationWhenInUsePermission": "Allow Fixora to use your location while choosing a delivery destination."
         }
       ],
-      "./plugins/withAndroidArm64"
+      "./plugins/withAndroidArm64",
+      "@config-plugins/react-native-webrtc"
     ],
     "ios": {
       "supportsTablet": true,
@@ -28,7 +29,13 @@
       },
       "package": "com.fixora.app",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 4
+      "versionCode": 5,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.VIBRATE"
+      ]
     },
     "extra": {
       "router": {},

@@ -32,6 +32,6 @@ jobs:
           git worktree add --detach ../delivery FETCH_HEAD
           node scripts/manifest.mjs ../delivery
           cd ../delivery
-          git add assets fixora-android-4.json
+          git add assets fixora-android-5.json
           git -c user.name=Fixora -c user.email=actions@users.noreply.github.com commit -m "Android update for $GITHUB_SHA"
           git push origin HEAD:android-ota

@@ -1,3 +1,4 @@
+import {useDial} from "./Calls";
 import {Pressable,ScrollView} from "./TouchFeedback";
 import {VoiceBar} from "./VoiceBar";
 import {FixoraSticker,stickerNames} from "./FixoraStickers";
@@ -97,14 +98,9 @@ function icon(
     </Pressable>
   );
 }
-export function ChatActions({
-  send,
-  profile,
-}: {
-  send: Send;
-  profile: () => void;
-}) {
-  function invite(audio:boolean){Alert.alert(audio?"Voice call":"Video call","Calling needs the Fixora version with native call support.")}
+export function ChatActions({peer,profile}:{peer?:{id:string,full_name?:string,username?:string,avatar_url?:string}|null,profile:()=>void}){
+ const dial=useDial();
+ function invite(audio:boolean){if(!peer?.id)return Alert.alert("Contact not available");dial(peer,!audio)}
   return (
     <View style={[s.row, { gap: 21, paddingRight: 12 }]}>
       {icon("videocam-outline", () => invite(false), "Video call")}

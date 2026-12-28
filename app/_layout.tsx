@@ -1,3 +1,4 @@
+import {Calls} from "../components/Calls";
 import {Heartbeat} from "../components/Activity"
 import {Offline} from "../components/Offline"
 import {Alerts} from "../components/Alerts"
@@ -21,7 +22,7 @@ export default function Layout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AuthProvider>
+        <AuthProvider><Calls>
           <>
             <StatusBar style="dark" />
             <Stack
@@ -33,7 +34,7 @@ export default function Layout() {
             />
           <Heartbeat/><Alerts/><Offline/>
           </>
-        </AuthProvider>
+        </Calls></AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
