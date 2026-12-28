@@ -1,3 +1,4 @@
+import { deleteOwnPost } from "../data/postDeletion";
 import { useCanEdit } from "../data/useCanEdit";
 import { Dialog as Alert } from "./Dialogs";
 import { useState } from "react";
@@ -133,6 +134,32 @@ export function PostOptions({
         <Composer fit close={close}>
           {!row || busy ? (
             <ActivityIndicator color={colors.blue} />
+          ) : mode === "delete" ? (
+            <View style={s.group}>
+              <Text style={s.label}>Permanently delete this post?</Text>
+              <Text style={s.sub}>
+                This removes the post for everyone and cannot be undone.
+              </Text>
+              <Option
+                icon="trash"
+                label="Delete post"
+                press={async () => {
+                  if (busy) return;
+                  lock(true);
+                  try {
+                    await deleteOwnPost(id);
+                    close();
+                    hide();
+                  } catch (e: any) {
+                    close();
+                    Alert.alert("Couldn’t delete post", e.message);
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              />
+              <Option icon="close" label="Cancel" press={close} />
+            </View>
           ) : mode === "edit" && editable ? (
             <>
               <Text style={s.label}>Edit post</Text>
@@ -169,34 +196,7 @@ export function PostOptions({
                   <Option
                     icon="trash"
                     label="Delete post"
-                    press={() =>
-                      Alert.alert(
-                        "Permanently delete post?",
-                        "This action cannot be undone.",
-                        [
-                          { text: "Cancel", style: "cancel" },
-                          {
-                            text: "Delete",
-                            style: "destructive",
-                            onPress: async () => {
-                              const { error } = await supabase
-                                .from("posts")
-                                .delete()
-                                .eq("id", id)
-                                .select("id")
-                                .single();
-                              if (error)
-                                return Alert.alert(
-                                  "Couldn’t delete post",
-                                  error.message,
-                                );
-                              hide();
-                              close();
-                            },
-                          },
-                        ],
-                      )
-                    }
+                    press={() => set("delete")}
                   />
                   {editable && (
                     <Option

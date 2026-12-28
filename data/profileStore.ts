@@ -1,3 +1,4 @@
+import {onPostDeleted} from "./postDeletion"
 import {read,save,onAccount,currentAccount} from "./device"
 import {supabase} from "../supabase";
 import {
@@ -126,3 +127,5 @@ export async function addProfilePost(text: string,media:string[]=[]) {
   notify();
   return post;
 }
+
+onPostDeleted(id=>{version++;posts=posts.filter(p=>p.id!==id);notify()})

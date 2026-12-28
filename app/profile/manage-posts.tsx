@@ -1,3 +1,4 @@
+import { deleteOwnPost } from "../../data/postDeletion";
 import { read, save as saveSnapshot, currentAccount } from "../../data/device";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { Scene } from "../../components/Scene";
@@ -30,14 +31,12 @@ export default function Manage() {
     if (rows) saveSnapshot("managed-posts", rows, session?.user.id);
   }, [rows, session?.user.id]);
   async function remove(id: string) {
-    const { error } = await supabase
-      .from("posts")
-      .delete()
-      .eq("id", id)
-      .select("id")
-      .single();
-    if (error) Alert.alert("Could not delete post", error.message);
-    else set((old) => old?.filter((r) => r.id !== id));
+    try {
+      await deleteOwnPost(id);
+      set((old) => old?.filter((r) => r.id !== id));
+    } catch (e: any) {
+      Alert.alert("Could not delete post", e.message);
+    }
   }
   async function move(id: string, post_state: string) {
     const { error } = await supabase

@@ -1,4 +1,4 @@
-import {read,save,onAccount,currentAccount,localMedia} from "./device"
+import {read,save,onAccount,currentAccount} from "./device"
 import {batchActivity} from "./batchActivity";
 import {sentSound} from "./chatSound";
 import {encodeBody,decodeBody,inbox,threads,receipt} from "./chat"
@@ -862,10 +862,7 @@ export async function listStories(profileId?:string) {
  const rows=await freshStories(profileId)
  if(uid===currentAccount()){
  save(profileId?"stories:"+profileId:"stories",rows,uid)
- for(const row of rows){
- if(row.profile_avatar_url)localMedia(row.profile_avatar_url)
- if(row.image&&row.media_type!=="text")localMedia(row.image)
- }
+
  }
  return rows
 }

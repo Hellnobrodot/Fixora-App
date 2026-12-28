@@ -1,5 +1,5 @@
-import {localMedia} from "../data/device"
-import {useMemo} from "react"
+import {offlineCopy} from "../data/device"
+
 import {Image} from "./DeviceImage"
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { AppState,  StyleProp, View, ViewStyle } from "react-native";
@@ -44,7 +44,7 @@ export function MediaPreview({
   onPlaybackEnd?: () => void;
 }) {
   return isVideoMedia(uri, mediaType) ? (
-    <AutoplayVideo
+    <AutoplayVideo key={uri}
       uri={uri}
       style={style}
       muted={muted}
@@ -217,8 +217,8 @@ function AutoplayVideoPlayer({
   onFirstFrame?: () => void;
   onPlaybackEnd?: () => void;
 }) {
-  const local=useMemo(()=>localMedia(uri),[uri]); const player = videoModule.useVideoPlayer(
-    { uri:local, useCaching: local.startsWith("https:") && !uri.includes(".m3u8") },
+  const player = videoModule.useVideoPlayer(
+    { uri, useCaching: uri.startsWith("https:") && !uri.includes(".m3u8") },
     (videoPlayer: any) => {
       videoPlayer.loop = loop;
       videoPlayer.muted = muted;
@@ -281,7 +281,7 @@ function AutoplayVideoPlayer({
       retried = true;
       timer = setTimeout(() => {
         player
-          .replaceAsync(uri)
+          .replaceAsync(offlineCopy(uri) || uri)
           .then(() => {
             if (
               playing &&

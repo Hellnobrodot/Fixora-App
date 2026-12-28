@@ -28,8 +28,7 @@ export function activate(uid: string) {
       if (d.exists) d.delete();
     } catch {}
   }
-  media.clear();
-  queue.length = 0;
+
   listeners.forEach((fn) => fn());
 }
 function digest(s: string) {
@@ -106,66 +105,16 @@ export class StoredMap<T> extends Map<string, T> {
     return super.set(k, v);
   }
 }
-const media = new Map<string, string>();
-const queue: (() => Promise<void>)[] = [];
-const pending = new Set<string>();
-let running = 0;
-function drain() {
-  while (running < 3 && queue.length) {
-    running++;
-    queue.shift()!().finally(() => {
-      running--;
-      drain();
-    });
-  }
-}
-export function localMedia(url: string) {
-  if (!account || !/^https:\/\//i.test(url) || url.includes(".m3u8"))
-    return url;
-  const cached = media.get(url);
-  if (cached) return cached;
-  const uid = account,
-    key = uid + url;
-  if (pending.has(key)) return url;
+
+// Consult legacy downloads only after native loading fails. Never start a
+// second download alongside Fresco or ExoPlayer.
+export function offlineCopy(url: string) {
+  if (!account || !/^https:\/\//i.test(url)) return;
   try {
-    const dest = new File(
-      directory(uid),
-      digest(url) +
-        "." +
-        (url
-          .split("?")[0]
-          .match(/\.(mp4|m4v|mov|jpg|jpeg|png|webp|gif)$/i)?.[1] || "jpg"),
-    );
-    if (dest.exists && dest.size) {
-      media.set(url, dest.uri);
-      return dest.uri;
-    }
-    pending.add(key);
-    queue.push(async () => {
-      const temp = new File(Paths.cache, "fetch-" + digest(key));
-      try {
-        if (uid !== account) return;
-        await File.downloadFileAsync(url, temp, { idempotent: true });
-        if (
-          account !== uid ||
-          !temp.size ||
-          temp.size > 20 * 1024 * 1024 ||
-          Paths.availableDiskSpace < 200 * 1024 * 1024
-        )
-          return;
-        const d = directory(uid);
-        if (!d.exists) d.create({ idempotent: true, intermediates: true });
-        temp.move(dest);
-        media.set(url, dest.uri);
-      } catch {
-      } finally {
-        pending.delete(key);
-        try {
-          if (temp.uri !== dest.uri && temp.exists) temp.delete();
-        } catch {}
-      }
-    });
-    setTimeout(drain, 0);
+    const ext =
+      url.split("?")[0].match(/\.(mp4|m4v|mov|jpg|jpeg|png|webp|gif)$/i)?.[1] ||
+      "jpg";
+    const dest = new File(directory(account), digest(url) + "." + ext);
+    if (dest.exists && dest.size > 0) return dest.uri;
   } catch {}
-  return url;
 }

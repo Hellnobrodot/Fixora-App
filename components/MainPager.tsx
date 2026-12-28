@@ -1,3 +1,4 @@
+import {onPostDeleted} from "../data/postDeletion"
 import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import {read, save as saveSnapshot} from "../data/device"
@@ -455,8 +456,11 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
             return <Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
-            <ContentBoundary label="this message"><ChatContent mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>
-            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&<Ticks at={message.created_at}/>}</View>
+            {message.deleted_at?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:2}}>
+              <Ionicons name="ban-outline" size={16} color={message.is_mine?"#ffffffbb":"#788493"}/>
+              <Text style={{flexShrink:1,fontSize:14,fontStyle:"italic",color:message.is_mine?"#ffffffcc":"#6d7886"}}>{message.body}</Text>
+            </View>:<ContentBoundary label="this message"><ChatContent mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
           </Pressable>;
           })}
         </ScrollView>
@@ -556,6 +560,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     return () => {live=false};
   }, [communityIsActive,followingOnly,session?.user.id]);
   const feedList=useRef<ScrollView>(null)
+  useEffect(()=>onPostDeleted(id=>setFeedRows(old=>old.filter(r=>r.id!==id))),[])
   const [feedRows, setFeedRows] = useState<any[]>(()=>read<any[]>(cacheKey)||[]);
   useEffect(()=>{if(feedRows.length||cursor.current!==0)saveSnapshot(cacheKey,feedRows.filter(r=>r.visibility==="public").slice(0,200),session?.user.id)},[cacheKey,feedRows])
   useEffect(()=>{const id=setInterval(()=>setStories(old=>old.filter((s:any)=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))),30000);return ()=>clearInterval(id)},[])
