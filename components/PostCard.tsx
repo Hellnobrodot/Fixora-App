@@ -5,7 +5,14 @@ import { useWindowDimensions } from "react-native";
 import { Composer } from "./Composer";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import Motion, { FadeInUp } from "react-native-reanimated";
-import { FontAwesome6 } from "@expo/vector-icons";
+import {
+  Heart,
+  MessageCircle,
+  Repeat2,
+  Bookmark,
+  Share as ShareIcon,
+} from "lucide-react-native";
+import Svg, { Rect } from "react-native-svg";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import {
   Share,
@@ -583,14 +590,17 @@ export function PostCard({
     return (
       <View style={[styles.actions, inViewer && styles.viewerActions]}>
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={liked ? "Unlike post" : "Like post"}
           onPress={() => toggleLike()}
           hitSlop={8}
           style={styles.action}
         >
           <Animated.View style={{ transform: [{ scale: likeScale }] }}>
-            <Ionicons
-              name={liked ? "heart" : "heart-outline"}
+            <Heart
               size={21}
+              strokeWidth={1.55}
+              fill="none"
               color={liked ? colors.accent : inactiveColor}
             />
           </Animated.View>
@@ -606,9 +616,10 @@ export function PostCard({
           style={[styles.action, commentsOpen && styles.commentAction]}
         >
           <Animated.View style={{ transform: [{ scale: commentScale }] }}>
-            <Ionicons
-              name={commentsOpen ? "chatbubble" : "chatbubble-outline"}
-              size={20}
+            <MessageCircle
+              size={21}
+              strokeWidth={1.55}
+              fill="none"
               color={commentsOpen ? colors.blue : inactiveColor}
             />
           </Animated.View>
@@ -625,9 +636,10 @@ export function PostCard({
           style={[styles.action, styles.repostButton]}
         >
           <Animated.View style={{ transform: [{ scale: repostScale }] }}>
-            <FontAwesome6
-              name="retweet"
-              size={20}
+            <Repeat2
+              size={21}
+              strokeWidth={1.55}
+              fill="none"
               color={reposted ? colors.green : inactiveColor}
             />
           </Animated.View>
@@ -642,7 +654,19 @@ export function PostCard({
           accessibilityLabel="Post insights"
           onPress={() => showInsights(true)}
         >
-          <Ionicons name="bar-chart" size={22} color={inactiveColor} />
+          <Svg width={20} height={20} viewBox="0 0 24 24" pointerEvents="none">
+            {[7, 13, 10, 18].map((h, i) => (
+              <Rect
+                key={i}
+                x={3 + 5.2 * i}
+                y={21 - h}
+                width={2.35}
+                height={h}
+                rx={0.85}
+                fill={inactiveColor}
+              />
+            ))}
+          </Svg>
         </Pressable>
         <Pressable
           onPress={() => void toggleSaved()}
@@ -651,9 +675,10 @@ export function PostCard({
           accessibilityLabel={saved ? "Remove saved post" : "Save post"}
           style={styles.action}
         >
-          <Ionicons
-            name={saved ? "bookmark" : "bookmark-outline"}
-            size={20}
+          <Bookmark
+            size={21}
+            strokeWidth={1.55}
+            fill="none"
             color={saved ? colors.blue : inactiveColor}
           />
         </Pressable>
@@ -669,7 +694,12 @@ export function PostCard({
               }).catch(() => Alert.alert("Unable to share post"));
           }}
         >
-          <Ionicons name="share-outline" size={20} color={inactiveColor} />
+          <ShareIcon
+            size={21}
+            strokeWidth={1.55}
+            fill="none"
+            color={inactiveColor}
+          />
         </Pressable>
       </View>
     );
