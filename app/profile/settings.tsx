@@ -1,3 +1,5 @@
+import {ReelSaving} from "../../components/ReelSaving"
+import {LiveRooms} from "../../components/LiveRooms"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useEffect, useState } from "react";
@@ -129,7 +131,7 @@ export default function Settings() {
           onPress={() => setToggle("activity")}
         />
       </DetailSection>
-      <DetailSection title="Privacy & security">
+      <DetailSection title="Privacy & security"><LiveRooms settings/><ReelSaving/>
         <ToggleRow
           disabled={pending || settingsLoading}
           icon="location-outline"

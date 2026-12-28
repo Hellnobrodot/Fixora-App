@@ -45,7 +45,7 @@ export default function ProductDetails() {
   const [bidInput, setBidInput] = useState("");
   const [placingBid, setPlacingBid] = useState(false);
   const [countdownNow, setCountdownNow] = useState(Date.now());
-  const [reminded, setReminded] = useState(false);
+
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const { width } = useWindowDimensions();
 
@@ -138,7 +138,7 @@ export default function ProductDetails() {
       <View style={styles.imageWrap}>
         {imageUrls.length ? <ScrollView horizontal pagingEnabled scrollEnabled={imageUrls.length > 1} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setActiveImageIndex(width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0)}>{imageUrls.map((uri, index) => <Image key={`${uri}-${index}`} source={{ uri }} style={[styles.image, { width }]} resizeMode="cover" />)}</ScrollView> : <View style={[styles.image, styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44} color={colors.muted} /></View>}
         <CarouselIndicator count={imageUrls.length} index={activeImageIndex} style={styles.imageCarouselDots} />
-        <View style={styles.imageHeader}><IconButton name="chevron-back" onPress={() => router.back()} /><Pressable testID="reminder-button" onPress={() => setReminded(value => !value)} style={[styles.iconButton, reminded && styles.iconButtonActive]}><Ionicons name={reminded ? "notifications" : "notifications-outline"} size={20} color={reminded ? "#fff" : colors.ink} /></Pressable></View>
+        <View style={styles.imageHeader}><IconButton name="chevron-back" onPress={() => router.back()} /><Pressable accessibilityLabel="View cart" onPress={()=>router.push("/cart" as never)} style={styles.iconButton}><Ionicons name="bag" size={20} color={colors.ink}/></Pressable></View>
       </View>
       <View style={styles.content}>
         <Text style={styles.category}>{category.toUpperCase()}</Text>

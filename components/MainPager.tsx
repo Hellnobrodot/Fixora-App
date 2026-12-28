@@ -1,3 +1,4 @@
+import {LiveRooms} from "./LiveRooms"
 import {ChatWallpaper} from "./ChatWallpaper"
 import Store from "@react-native-async-storage/async-storage"
 import {CreateStory} from "./CreateStory"
@@ -644,6 +645,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
+        <LiveRooms/>
         {storyGroups.map(group => <StoryTile key={group[0].author_id || group[0].id} story={group[0]} count={group.length} onPress={() => setStory(group[0])} />)}
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}

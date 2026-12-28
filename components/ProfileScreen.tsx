@@ -1,3 +1,4 @@
+import {LiveRooms} from "./LiveRooms"
 import {CreateStory} from "./CreateStory"
 import {StoryViewer} from "./StoryViewer"
 import {recordPostView} from "../data/fixoraRepository"
@@ -207,6 +208,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         {loading && !displayProfile.name && <Text style={s.loading}>Loading profile…</Text>}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
+{targetProfileId&&<LiveRooms profile={targetProfileId}/>}
         <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
         <Animated.ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
         style={{height:x.interpolate({inputRange:tabs.map((_,i)=>i*width),outputRange:tabs.map((_,i)=>Math.max(310,heights[i]||0)),extrapolate:"clamp"}),flexGrow:0}} contentContainerStyle={{alignItems:"flex-start"}}

@@ -1,3 +1,5 @@
+import { saveReels } from "./ReelSaving";
+import { LiveRooms } from "./LiveRooms";
 import { Places } from "./Places";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -126,6 +128,7 @@ export function Publish({
           "Scheduled",
           "You can review this post in Settings under Manage posts.",
         );
+      void saveReels(user?.id, files);
       close();
       refresh();
     } catch (e: any) {
@@ -257,7 +260,12 @@ export function Publish({
                     </View>
                   ))}
                 </ScrollView>
-                <View style={[s.row, { padding: 14 }]}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ flexGrow: 0 }}
+                  contentContainerStyle={[s.row, { padding: 14 }]}
+                >
                   {["Photo / video", "Camera"].map((v, i) => (
                     <Pressable
                       key={v}
@@ -277,13 +285,14 @@ export function Publish({
                       </Text>
                     </Pressable>
                   ))}
+                  <LiveRooms composer />
                   <Places
                     title="Location"
                     select={(name) =>
                       type((prev) => prev.trimEnd() + "\n📍 " + name)
                     }
                   />
-                </View>
+                </ScrollView>
                 <Pressable
                   style={[s.row, { padding: 16, backgroundColor: colors.soft }]}
                   onPress={() => set("audience")}
@@ -381,7 +390,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.blue,
   },
   tile: {
-    flex: 1,
+    width: 108,
     alignItems: "center",
     justifyContent: "center",
     height: 76,

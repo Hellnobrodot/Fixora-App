@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  /><meta name="referrer" content="no-referrer" /><title>Fixora Live</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101115;
+      color: white;
+      font: 16px system-ui;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      object-fit: contain;
+      z-index: -1;
+    }
+    header,
+    footer,
+    form,
+    aside {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+    }
+    header {
+      background: linear-gradient(#0009, transparent);
+    }
+    strong {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+    button,
+    input {
+      font: inherit;
+      font-weight: 600;
+      color: white;
+      border-radius: 30px;
+      border: 0;
+      background: #25262cee;
+      padding: 12px 16px;
+    }
+    input {
+      width: 0;
+      flex: 1;
+      background: #161619bf;
+      border: 1px solid #fff7;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    aside {
+      align-self: end;
+      flex-direction: column;
+      align-items: end;
+    }
+    footer {
+      justify-content: center;
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+    #launch,
+    #flag {
+      background: #ee1452;
+      padding: 12px 20px;
+      border-radius: 40px;
+      font-weight: bold;
+    }
+    #note {
+      margin: auto 18px;
+      text-align: center;
+      text-shadow: 0 1px 4px black;
+    }
+    #comments {
+      overflow: auto;
+      max-height: 22vh;
+      background: linear-gradient(transparent, #0009);
+      padding: 10px 18px;
+      overflow-wrap: anywhere;
+      text-shadow: 0 1px 3px black;
+    }
+    p {
+      margin: 7px 0;
+    }
+    a {
+      color: white;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <video id="screen" autoplay playsinline></video>
+  <header>
+    <strong>Fixora Live</strong><span id="flag" hidden>LIVE</span
+    ><button id="exit">Close</button>
+  </header>
+  <aside hidden>
+    <button id="mic">Mute mic</button><button id="cam">Camera off</button
+    ><button id="flip">Flip camera</button
+    ><button id="chat">Pause comments</button>
+  </aside>
+  <div id="note">Open Live from Fixora to start or join a broadcast.</div>
+  <div id="comments"></div>
+  <form hidden>
+    <input maxlength="280" placeholder="Add a comment" required /><button>
+      Send
+    </button>
+  </form>
+  <footer><button hidden id="launch">Go live</button></footer>
+  <script src="live.js"></script>
+</html>
