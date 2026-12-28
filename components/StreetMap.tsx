@@ -1,14 +1,8 @@
-import {Image} from "./DeviceImage"
-import {Dialog as Alert} from "./Dialogs"
+import Svg, { Polyline } from "react-native-svg";
+import { Image } from "./DeviceImage";
+import { Dialog as Alert } from "./Dialogs";
 import { Pressable } from "./TouchFeedback";
-import {
-
-  PanResponder,
-  View,
-  Text,
-
-  Animated,
-} from "react-native";
+import { PanResponder, View, Text, Animated } from "react-native";
 import { useRef, useState } from "react";
 import { tile, offset, inBounds, type Point } from "./geography";
 import { FilledIcon } from "./FilledIcon";
@@ -55,7 +49,11 @@ function StreetTile({ url, x, y }: { url: string; x: number; y: number }) {
 export function StreetMap({
   point,
   onChange,
+  marker,
+  trail,
 }: {
+  marker?: React.ReactNode;
+  trail?: Point[];
   point: Point;
   onChange: (p: Point) => void;
 }) {
@@ -95,8 +93,16 @@ export function StreetMap({
         b <= Math.floor(y + 140 / 256);
         b++
       ) {
-        if(b<0||b>=2**zoom)continue;const column=(a+2**zoom)%(2**zoom);const url =
-          "https://tile.openstreetmap.org/" + zoom + "/" + column + "/" + b + ".png";
+        if (b < 0 || b >= 2 ** zoom) continue;
+        const column = (a + 2 ** zoom) % 2 ** zoom;
+        const url =
+          "https://tile.openstreetmap.org/" +
+          zoom +
+          "/" +
+          column +
+          "/" +
+          b +
+          ".png";
         tiles.push(
           <StreetTile
             key={url}
@@ -119,13 +125,48 @@ export function StreetMap({
       <Animated.View style={{ transform: drag.getTranslateTransform() }}>
         {tiles}
       </Animated.View>
-      <View {...pan.panHandlers} style={{ position: "absolute", inset: 0 }} />
-      <View
-        pointerEvents="none"
-        style={{ position: "absolute", left: width / 2 - 18, top: 106 }}
-      >
-        <FilledIcon name="location" color={colors.blue} size={36} />
-      </View>
+      {marker && trail && trail.length > 1 && (
+        <View style={{ position: "absolute", inset: 0 }} pointerEvents="none">
+          <Svg width={width} height={280}>
+            <Polyline
+              points={trail
+                .map((p) => {
+                  const pt = tile(p, zoom);
+                  return [
+                    width / 2 + (pt.x - x) * 256,
+                    140 + (pt.y - y) * 256,
+                  ].join(",");
+                })
+                .join(" ")}
+              fill="none"
+              stroke={colors.blue}
+              strokeWidth={4}
+              strokeDasharray="7 5"
+            />
+          </Svg>
+        </View>
+      )}
+      {marker ? (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", left: width / 2 - 21, top: 119 }}
+        >
+          {marker}
+        </View>
+      ) : (
+        <>
+          <View
+            {...pan.panHandlers}
+            style={{ position: "absolute", inset: 0 }}
+          />
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", left: width / 2 - 18, top: 106 }}
+          >
+            <FilledIcon name="location" color={colors.blue} size={36} />
+          </View>
+        </>
+      )}
       <View
         style={{
           position: "absolute",

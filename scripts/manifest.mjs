@@ -26,6 +26,7 @@ const mime = {
   ttf: "font/ttf",
   otf: "font/otf",
   png: "image/png",
+  gif: "image/gif",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",

@@ -818,8 +818,8 @@ export function ProfileMenuPage() {
 function ProfilePage({ onScroll }: PageProps) {
   const router = useRouter();
   const { session } = useAuth();
-  const [profile, setProfile] = useState<any>(null);
-  const [approvedRoles, setApprovedRoles] = useState<Array<"vendor" | "repairer">>([]);
+  const [profile, setProfile] = useState<any>(()=>read("ownRow")||null);
+  const [approvedRoles, setApprovedRoles] = useState<Array<"vendor" | "repairer">>(()=>read<Array<"vendor"|"repairer">>("menu-roles")||[]);
   const [roleCheckLoaded, setRoleCheckLoaded] = useState(false);
   const [error, setError] = useState("");
   const profileRoutes = ["/profile/orders", "/profile/learning", "/profile/saved", "/profile/payments", "/profile/help"];
@@ -836,7 +836,7 @@ function ProfilePage({ onScroll }: PageProps) {
     }
     setRoleCheckLoaded(false);
     setError("");
-    Promise.all([getCurrentProfile(), listMyVendorApplications(), getMyRepairerProfile()])
+    Promise.all([getCurrentProfile().catch(()=>read<any>("ownRow")), listMyVendorApplications(), getMyRepairerProfile().catch(()=>undefined)])
       .then(([currentProfile, applications, repairerProfile]) => {
         if (!active) return;
         setProfile(currentProfile);
@@ -848,7 +848,8 @@ function ProfilePage({ onScroll }: PageProps) {
           approved(repairerProfile?.approval_status || repairerProfile?.application_status || repairerProfile?.status) ||
           approved(repairerApplication?.status || repairerApplication?.application_status || repairerApplication?.review_status));
         const vendorApproved = approved(vendorApplication?.status || vendorApplication?.application_status || vendorApplication?.review_status);
-        setApprovedRoles([...(vendorApproved ? ["vendor" as const] : []), ...(repairerApproved ? ["repairer" as const] : [])]);
+        const roles=[...(vendorApproved ? ["vendor" as const] : []), ...(repairerApproved || (repairerProfile===undefined&&read<string[]>("menu-roles")?.includes("repairer")) ? ["repairer" as const] : [])]
+        setApprovedRoles(roles);saveSnapshot("menu-roles",roles,session.user.id);
         setRoleCheckLoaded(true);
       })
       .catch(reason => {
@@ -880,10 +881,12 @@ function ProfilePage({ onScroll }: PageProps) {
       <Text style={profileStyles.viewProfileText}>View profile</Text>
     </Pressable>
     {!!error && <Text accessibilityRole="alert" style={profileStyles.error}>{error}</Text>}
-    {roleCheckLoaded && approvedRoles.includes("repairer") && !approvedRoles.includes("vendor") && <Pressable onPress={() => router.push("/repairer/dashboard" as never)} style={profileStyles.repairerLink}><Text style={profileStyles.repairerLinkText}>Repairer dashboard</Text></Pressable>}
+    {approvedRoles.includes("repairer") && <Pressable accessibilityRole="button" onPress={()=>router.push("/repairer/dashboard" as never)} style={({pressed})=>({flexDirection:"row",gap:13,alignItems:"center",backgroundColor:"#102542",padding:16,borderRadius:22,marginBottom:14,opacity:pressed?.83:1})}>
+    <View style={{padding:12,borderRadius:16,backgroundColor:"#286ff0"}}><Ionicons name="construct" size={23} color="white"/></View>
+    <View style={{flex:1,gap:4}}><Text style={{color:"white",fontSize:16,fontFamily:"JakartaBold"}}>Repairer dashboard</Text><Text style={{color:"#bed4f4",fontSize:12}}>Jobs, services and reviews</Text></View><Ionicons name="chevron-forward" size={20} color="white"/></Pressable>}
     {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish tutorials.</Text></View></Pressable>}
     {approvedRoles.includes("vendor") && <View style={profileStyles.vendorQuickActions}>{[{ label: "Shop", section: "shop", icon: "storefront-outline" }, { label: "Balance", section: "balance", icon: "wallet-outline" }, { label: "Products", section: "products", icon: "cube-outline" }, { label: "Orders", section: "orders", icon: "receipt-outline" }].map(action => <Pressable key={action.label} onPress={() => router.push({ pathname: "/vendor-shop", params: { section: action.section } } as never)} style={({ pressed }) => [profileStyles.vendorQuickAction, pressed && { opacity: 0.72 }]} accessibilityRole="button"><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={action.icon as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.vendorQuickActionText}>{action.label}</Text></Pressable>)}</View>}
-    {items.map((item, index) => approvedRoles.includes("vendor") && item === "Orders" ? null : <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item}</Text></Pressable>)}
+    {items.map((item, index) => <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item==="Orders"?"My orders":item}</Text></Pressable>)}
   </ScrollView>;
 }
 

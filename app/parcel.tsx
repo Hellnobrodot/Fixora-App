@@ -1,6 +1,9 @@
+import { ParcelMap } from "../components/ParcelMap";
+import { useParcels } from "../components/DeliveryHub";
 import { useEffect, useState, useRef } from "react";
 import {
   AppState,
+  Alert,
   Text,
   TextInput,
   View,
@@ -80,14 +83,22 @@ function Button({
     </Pressable>
   );
 }
-function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
+function Package({
+  x,
+  refresh,
+  riderId,
+}: {
+  riderId?: string;
+  x: Parcel;
+  refresh: () => void;
+}) {
   const [handle, setHandle] = useState(""),
     [place, setPlace] = useState(""),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [auto, share] = useState(false),
     [confirm, setConfirm] = useState(false);
-  const last = useRef("");
+  const last = useRef(0);
   const seller = x.role === "seller",
     rider = x.role === "rider",
     assign = seller && x.status === "placed",
@@ -133,7 +144,7 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
       setBusy(false);
     }
   }
-  useFocusEffect(useCallback(()=>()=>share(false),[]));
+  useFocusEffect(useCallback(() => () => share(false), []));
   useEffect(() => {
     if (!auto || !travel) return;
     let alive = true,
@@ -145,29 +156,29 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
       const sub = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
-          distanceInterval: 500,
-          timeInterval: 60000,
+          distanceInterval: 15,
+          timeInterval: 10000,
         },
         async ({ coords }) => {
           if (!alive || processing || AppState.currentState !== "active")
             return;
           processing = true;
           try {
-            const [a] = await Location.reverseGeocodeAsync(coords);
-            const town = [
-              ...new Set([a?.district, a?.city, a?.region].filter(Boolean)),
-            ].join(", ");
-            if (
-              alive &&
-              AppState.currentState === "active" &&
-              town &&
-              town !== last.current &&
-              (await move("checkpoint", town))
-            )
-              last.current = town;
+            if (Date.now() - last.current < 7500) return;
+            last.current = Date.now();
+            const { error } = await supabase.rpc("parcel_position", {
+              parcel_key: x.id,
+              lat: coords.latitude,
+              lon: coords.longitude,
+            });
+            if (error) throw error;
+            if (!alive)
+              await supabase.rpc("parcel_position", {
+                parcel_key: x.id,
+                stop_share: true,
+              });
           } catch {
-            if (alive)
-              fail("Town lookup unavailable. Add a checkpoint manually.");
+            if (alive) fail("Location update failed. Check your connection.");
           } finally {
             processing = false;
           }
@@ -184,6 +195,10 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
     return () => {
       alive = false;
       watch?.remove();
+      last.current = 0;
+      void supabase
+        .rpc("parcel_position", { parcel_key: x.id, stop_share: true })
+        .then(() => {});
     };
   }, [auto, travel, x.id]);
   const events = [
@@ -192,22 +207,10 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
   ];
   return (
     <View style={{ gap: 12 }}>
-      <View style={[s.card, { backgroundColor: "#123672" }]}>
-        <Text selectable style={[s.title, { color: "#c7ddff" }]}>
-          {x.number} · {x.shop}
-        </Text>
-        <Text
-          style={{ fontFamily: "JakartaBold", color: "white", fontSize: 23 }}
-        >
-          {names[x.status]}
-        </Text>
-        <Text selectable style={[s.text, { color: "white" }]}>
-          Tracking · {x.code}
-        </Text>
-      </View>
+      <ParcelMap x={x} riderId={riderId} />
       <View style={s.card}>
         <Text style={s.title}>@{x.buyer} placed this order</Text>
-        {x.items.map((item, i) => (
+        {(x.items || []).map((item, i) => (
           <View key={i} style={s.row}>
             <View style={{ flex: 1 }}>
               <Text style={s.title}>{item.name}</Text>
@@ -340,8 +343,19 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
           {travel && (
             <Button
               light
-              label={auto ? "Stop sharing towns" : "Share towns automatically"}
-              onPress={() => share(!auto)}
+              label={auto ? "Stop sharing location" : "Share live location"}
+              onPress={() =>
+                auto
+                  ? share(false)
+                  : Alert.alert(
+                      "Share live location?",
+                      "The buyer and seller can see your GPS position while this screen is open and the app is active. The last update expires after five minutes.",
+                      [
+                        { text: "Cancel" },
+                        { text: "Share location", onPress: () => share(true) },
+                      ],
+                    )
+              }
             />
           )}
         </View>
@@ -372,13 +386,19 @@ function Package({ x, refresh }: { x: Parcel; refresh: () => void }) {
   );
 }
 export default function ParcelScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>(),
+  const { rows: inbox } = useParcels();
+  const { id, parcel } = useLocalSearchParams<{
+      id: string;
+      parcel?: string;
+    }>(),
     router = useRouter(),
     { session } = useAuth();
   const [rows, set] = useState<Parcel[]>(),
     [error, fail] = useState(""),
     [revision, bump] = useState(0);
-  useEffect(()=>{set(undefined)},[id,session?.user.id]);
+  useEffect(() => {
+    set(undefined);
+  }, [id, session?.user.id]);
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -405,7 +425,7 @@ export default function ParcelScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f6fa" }}>
       <View style={[s.row, { paddingHorizontal: 16 }]}>
         <IconButton name="chevron-back" onPress={() => router.back()} />
-        <Text style={s.title}>Order details</Text>
+        <Text style={s.title}>Track package</Text>
       </View>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -416,12 +436,19 @@ export default function ParcelScreen() {
         >
           {!rows && !error && <ActivityIndicator />}
           {!!error && <Text style={s.text}>{error}</Text>}
-          {rows?.length === 0 && (
+          {rows && !rows.some((x) => !parcel || parcel === x.id) && (
             <Text style={s.text}>Package unavailable for this account.</Text>
           )}
-          {rows?.map((x) => (
-            <Package key={x.id} x={x} refresh={() => bump((n) => n + 1)} />
-          ))}
+          {rows
+            ?.filter((x) => !parcel || parcel === x.id)
+            .map((x) => (
+              <Package
+                riderId={inbox.find((p) => p.id === x.id)?.rider_id}
+                key={x.id}
+                x={x}
+                refresh={() => bump((n) => n + 1)}
+              />
+            ))}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

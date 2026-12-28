@@ -1,4 +1,5 @@
-import { Dialog as Alert } from "./Dialogs";
+import { reactions, Reaction } from "./ReactionPack";
+import { Alert, FlatList, Keyboard } from "react-native";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   Animated,
@@ -145,77 +146,26 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     audio = useRef(false);
   const [effect, setEffect] = useState<Mode>("off");
-  function chooseEffect() {
+  const [tray, openTray] = useState<"effects" | "stickers" | "">("");
+  function applyEffect(mode: Mode) {
     if (!liveEffects || !local) return;
     const track = local.getVideoTracks()[0];
     if (!track) return;
-    function select(mode: Mode) {
-      if (media.current !== local || track.readyState === "ended") return;
-      try {
-        // An empty processor array in RN WebRTC 124 double-releases the input.
-        // Native null detaches the processor. Use exactly one factory otherwise.
-        if (mode === "off")
-          NativeModules.WebRTCModule.mediaStreamTrackSetVideoEffects(
-            track.id,
-            null,
-          );
-        else track._setVideoEffect("fixora." + mode);
-        setEffect(mode);
-      } catch {
-        Alert.alert("Could not change camera effect");
-      }
+
+    if (media.current !== local || track.readyState === "ended") return;
+    try {
+      // An empty processor array in RN WebRTC 124 double-releases the input.
+      // Native null detaches the processor. Use exactly one factory otherwise.
+      if (mode === "off")
+        NativeModules.WebRTCModule.mediaStreamTrackSetVideoEffects(
+          track.id,
+          null,
+        );
+      else track._setVideoEffect("fixora." + mode);
+      setEffect(mode);
+    } catch {
+      Alert.alert("Could not change camera effect");
     }
-    Alert.alert(
-      "Camera effects",
-      "Green screen needs a physical green backdrop.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Enhance",
-          onPress: () =>
-            Alert.alert(
-              "Enhance",
-              "Tap outside to cancel.",
-              (
-                [
-                  "off",
-                  "bright",
-                  "smooth",
-                  ...(NativeModules.FixoraLiveEffects?.version >= 2
-                    ? [
-                        "cross_process",
-                        "strong_contrast",
-                        "lighter",
-                        "negative",
-                        "vintage",
-                      ]
-                    : []),
-                ] as Mode[]
-              ).map((m) => ({
-                text: modes[m],
-                onPress: () => select(m),
-              })),
-              { cancelable: true },
-            ),
-        },
-        {
-          text: "Backdrop",
-          onPress: () =>
-            Alert.alert(
-              "Green screen",
-              "Tap outside to cancel.",
-              (["off", "repair", "store", "cover1", "cover2"] as Mode[]).map(
-                (m) => ({
-                  text: modes[m],
-                  onPress: () => select(m),
-                }),
-              ),
-              { cancelable: true },
-            ),
-        },
-      ],
-      { cancelable: true },
-    );
   }
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const lastHeart = useRef(0);
@@ -238,6 +188,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     if (alive.current) {
       setLocal(undefined);
       setEffect("off");
+      openTray("");
       flip(true);
       mute(false);
     }
@@ -391,7 +342,8 @@ export function LiveStage({ roomId, host, title, close }: Props) {
       if (action === "stepdown") stopCamera();
       const result = await command(pass.current, action, target, payload);
       if (result.ended) return exit("This broadcast has ended.");
-      if (action === "comment") type((old) => (old === draft ? "" : old));
+      if (action === "comment" && payload === draft)
+        type((old) => (old === draft ? "" : old));
       if (feedback) toggle(false);
     } catch (e) {
       if (action === "publish") stopCamera();
@@ -420,7 +372,10 @@ export function LiveStage({ roomId, host, title, close }: Props) {
         <Button
           icon={effect === "off" ? "color-wand-outline" : "color-wand"}
           label={"Camera effects · " + modes[effect]}
-          press={chooseEffect}
+          press={() => {
+            Keyboard.dismiss();
+            openTray(tray === "effects" ? "" : "effects");
+          }}
         />
       )}
       <Button
@@ -445,7 +400,9 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     <Modal
       visible
       animationType="slide"
-      onRequestClose={() => (menu ? toggle(false) : leave())}
+      onRequestClose={() =>
+        tray ? openTray("") : menu ? toggle(false) : leave()
+      }
     >
       <View style={{ flex: 1, backgroundColor: "#101322" }}>
         <View style={[StyleSheet.absoluteFill, s.grid]}>
@@ -628,6 +585,54 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           </View>
           <View pointerEvents="box-none" style={{ gap: 10, flexShrink: 1 }}>
             <View style={{ alignSelf: "flex-end" }}>{tools}</View>
+            {tray === "effects" && local && (
+              <View
+                style={{
+                  gap: 9,
+                  padding: 12,
+                  borderRadius: 21,
+                  backgroundColor: "#0b1424db",
+                }}
+              >
+                <Text style={s.white}>Camera effects · {modes[effect]}</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {(Object.keys(modes) as Mode[])
+                    .filter(
+                      (k) =>
+                        NativeModules.FixoraLiveEffects?.version >= 2 ||
+                        ![
+                          "cross_process",
+                          "strong_contrast",
+                          "lighter",
+                          "negative",
+                          "vintage",
+                        ].includes(k),
+                    )
+                    .map((k) => (
+                      <Pressable
+                        key={k}
+                        onPress={() => applyEffect(k)}
+                        style={{
+                          paddingHorizontal: 16,
+                          paddingVertical: 12,
+                          borderRadius: 24,
+                          backgroundColor:
+                            k === effect ? "#286ff1" : "#ffffff28",
+                        }}
+                      >
+                        <Text style={s.white}>{modes[k]}</Text>
+                      </Pressable>
+                    ))}
+                </ScrollView>
+                <Text style={{ color: "#d4dfef", fontSize: 12 }}>
+                  Green screen effects need a green backdrop.
+                </Text>
+              </View>
+            )}
             {!room ? (
               <View style={{ gap: 12 }}>
                 <Text style={[s.white, { fontSize: 20 }]}>{title}</Text>
@@ -661,14 +666,63 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                       <Face person={e} size={27} />
                       <Text numberOfLines={2} style={[s.white, { flex: 1 }]}>
                         <Text style={{ fontWeight: "800" }}>{e.name} </Text>
-                        {e.kind === "arrival" ? "joined the Live!" : e.body}
+                        {e.kind === "arrival"
+                          ? "joined the Live!"
+                          : reactions.some((r) => e.body === "[" + r.name + "]")
+                            ? ""
+                            : e.body}
                       </Text>
+                      {e.kind === "comment" &&
+                        reactions.some(
+                          (r) => e.body === "[" + r.name + "]",
+                        ) && (
+                          <Reaction
+                            index={reactions.findIndex(
+                              (r) => e.body === "[" + r.name + "]",
+                            )}
+                            size={58}
+                          />
+                        )}
                     </View>
                   ))}
                 </View>
                 {hearts.map((id) => (
                   <Heart key={id} />
                 ))}
+                {tray === "stickers" && room.commenting && (
+                  <View
+                    style={{
+                      height: 82,
+                      backgroundColor: "#0a1224cc",
+                      borderRadius: 20,
+                    }}
+                  >
+                    <FlatList
+                      horizontal
+                      initialNumToRender={5}
+                      windowSize={3}
+                      showsHorizontalScrollIndicator={false}
+                      data={reactions}
+                      keyExtractor={(item) => item.name}
+                      renderItem={({ item, index }) => (
+                        <Pressable
+                          accessibilityLabel={"Send " + item.name}
+                          style={{ padding: 9 }}
+                          onPress={() => {
+                            openTray("");
+                            void act(
+                              "comment",
+                              undefined,
+                              "[" + item.name + "]",
+                            );
+                          }}
+                        >
+                          <Reaction index={index} size={61} />
+                        </Pressable>
+                      )}
+                    />
+                  </View>
+                )}
                 <View style={s.row}>
                   <Button
                     label="Send heart"
@@ -678,9 +732,12 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                   {room.commenting ? (
                     <>
                       <Button
-                        label="Add smile"
+                        label="Live stickers"
                         icon="happy-outline"
-                        press={() => type((v) => (v + "😊").slice(0, 280))}
+                        press={() => {
+                          Keyboard.dismiss();
+                          openTray(tray === "stickers" ? "" : "stickers");
+                        }}
                       />
                       <TextInput
                         style={[s.white, s.pill, { flex: 1 }]}

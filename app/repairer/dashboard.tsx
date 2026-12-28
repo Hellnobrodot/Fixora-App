@@ -1,17 +1,16 @@
-import {read,save,currentAccount} from "../../data/device"
-import {useEffect as useStoreResult} from "react"
-import {Dialog as Alert} from "../../components/Dialogs"
+import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import { Image } from "../../components/DeviceImage";
+import { Scene } from "../../components/Scene";
+import { RefreshControl } from "react-native";
+import { read, save, currentAccount } from "../../data/device";
+import { useEffect as useStoreResult } from "react";
+import { Dialog as Alert } from "../../components/Dialogs";
 import { supabase } from "../../supabase";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useRef, useCallback, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "../../components/IconButton";
 import { colors } from "../../constants/theme";
@@ -27,15 +26,22 @@ type DashboardData = {
 
 export default function RepairerDashboard() {
   const router = useRouter();
-  const [data, setData] = useState<DashboardData | null>(()=>read<DashboardData | null>("dashboard")||null);
-  const uid=currentAccount();useStoreResult(()=>{if(data)save("dashboard",data,uid)},[data,uid,"dashboard"])
+  const [data, setData] = useState<DashboardData | null>(
+    () => read<DashboardData | null>("dashboard") || null,
+  );
+  const uid = currentAccount();
+  useStoreResult(() => {
+    if (data) save("dashboard", data, uid);
+  }, [data, uid, "dashboard"]);
   const [loading, setLoading] = useState(!data);
   const [error, setError] = useState("");
 
+  const [revision, retry] = useState(0),
+    [refreshing, refresh] = useState(false);
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLoading(!data);
+      if (!data) setLoading(true);
       setError("");
       getMyRepairerDashboardData()
         .then((result) => {
@@ -50,12 +56,15 @@ export default function RepairerDashboard() {
             );
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (active) {
+            setLoading(false);
+            refresh(false);
+          }
         });
       return () => {
         active = false;
       };
-    }, []),
+    }, [revision, uid]),
   );
 
   const [pending, setPending] = useState(false);
@@ -111,20 +120,124 @@ export default function RepairerDashboard() {
     in_progress: ["ready"],
     ready: ["completed"],
   };
-  const jobs = data?.jobs || [];
+  const all = data?.jobs || [];
+  const [filter, applyFilter] = useState("All");
+  const scroll = useRef<ScrollView>(null),
+    jobTop = useRef(0);
+  function select(next: string) {
+    applyFilter(next);
+    requestAnimationFrame(() =>
+      scroll.current?.scrollTo({
+        y: Math.max(0, jobTop.current - 20),
+        animated: true,
+      }),
+    );
+  }
+  const waiting = all.filter((j) =>
+    ["requested", "matching"].includes(j.status),
+  );
+  const working = all.filter((j) =>
+    ["accepted", "diagnosing", "quoted", "in_progress", "ready"].includes(
+      j.status,
+    ),
+  );
+  const done = all.filter((j) => j.status === "completed");
+  const jobs =
+    filter === "New"
+      ? waiting
+      : filter === "Active"
+        ? working
+        : filter === "Completed"
+          ? done
+          : all;
+  const rate = all.length ? done.length / all.length : 0;
   const services = data?.services || [];
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        ref={scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              refresh(true);
+              retry((v) => v + 1);
+            }}
+          />
+        }
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.header}>
           <IconButton name="chevron-back" onPress={() => router.back()} />
           <Text style={styles.title}>Repairer dashboard</Text>
           <View style={styles.spacer} />
         </View>
-        <Text style={styles.subtitle}>
-          Your repair work, service list, and customer feedback.
-        </Text>
+        <A.View
+          entering={FadeInDown.duration(260)}
+          style={{
+            backgroundColor: "#102542",
+            borderRadius: 26,
+            padding: 19,
+            marginVertical: 18,
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text
+                style={{
+                  color: "#b5cff3",
+                  fontFamily: "Jakarta",
+                  fontSize: 13,
+                }}
+              >
+                Your workshop
+              </Text>
+              <Text
+                style={{
+                  fontFamily: "JakartaBold",
+                  fontSize: 25,
+                  color: "white",
+                }}
+              >
+                {working.length} active{" "}
+                {working.length === 1 ? "repair" : "repairs"}
+              </Text>
+              <Pressable onPress={() => select("New")}>
+                <Text
+                  style={{
+                    color: "#96d6ff",
+                    fontSize: 13,
+                    fontFamily: "JakartaBold",
+                  }}
+                >
+                  {waiting.length} awaiting review →
+                </Text>
+              </Pressable>
+            </View>
+            <Image
+              source={require("../../assets/fox-repair.webp")}
+              resizeMode="contain"
+              style={{ width: 91, height: 98, borderRadius: 20 }}
+            />
+          </View>
+          <View
+            style={{ height: 6, backgroundColor: "#304563", borderRadius: 6 }}
+          >
+            <View
+              style={{
+                height: 6,
+                width: (rate * 100 + "%") as any,
+                borderRadius: 6,
+                backgroundColor: "#61e2b6",
+              }}
+            />
+          </View>
+          <Text style={{ color: "#cee0f7", fontSize: 12 }}>
+            {done.length} of {all.length} jobs completed
+          </Text>
+        </A.View>
         {loading ? (
           <ActivityIndicator color={colors.blue} style={{ marginTop: 34 }} />
         ) : (
@@ -134,33 +247,57 @@ export default function RepairerDashboard() {
                 {error}
               </Text>
             )}
-            {(!error||data) && (
-              <View style={styles.metrics}>
-                <Metric
-                  icon="wallet"
-                  color="#687387"
-                  label="Balance"
-                  value="Unavailable"
-                  note="Until payment records exist"
-                  compact
-                />
-                <Metric
-                  icon="construct"
-                  color={colors.blue}
-                  label="Jobs"
-                  value={String(jobs.length)}
-                  note="Assigned repair requests"
-                />
-                <Metric
-                  icon="build"
-                  color={colors.green}
-                  label="Services"
-                  value={String(services.length)}
-                  note="Listed in your profile"
-                />
-              </View>
+            {(!error || data) && (
+              <A.View
+                entering={FadeInDown.duration(240).delay(60)}
+                style={styles.metrics}
+              >
+                {[
+                  {
+                    label: "New",
+                    value: waiting.length,
+                    color: "#e98b27",
+                    icon: "time",
+                    note: "To review",
+                  },
+                  {
+                    label: "Active",
+                    value: working.length,
+                    color: colors.blue,
+                    icon: "construct",
+                    note: "In the workshop",
+                  },
+                  {
+                    label: "Completed",
+                    value: done.length,
+                    color: "#139871",
+                    icon: "checkmark-circle",
+                    note: "Finished jobs",
+                  },
+                ].map((m) => (
+                  <Pressable
+                    key={m.label}
+                    accessibilityState={{ selected: filter === m.label }}
+                    onPress={() => select(filter === m.label ? "All" : m.label)}
+                    style={{
+                      flex: 1,
+                      borderRadius: 17,
+                      borderWidth: 1,
+                      borderColor: filter === m.label ? m.color : "transparent",
+                    }}
+                  >
+                    <Metric
+                      icon={m.icon as any}
+                      label={m.label}
+                      color={m.color}
+                      value={String(m.value)}
+                      note={m.note}
+                    />
+                  </Pressable>
+                ))}
+              </A.View>
             )}
-            {(!error||data) && (
+            {(!error || data) && (
               <View style={styles.reviewCard}>
                 <View style={styles.reviewIcon}>
                   <Ionicons name="star" size={17} color="#fff" />
@@ -197,12 +334,36 @@ export default function RepairerDashboard() {
                 No services are listed on your repairer profile yet.
               </Text>
             )}
-            <View style={[styles.sectionHead, { marginTop: 24 }]}>
-              <Text style={styles.sectionTitle}>Recent jobs</Text>
+            <View
+              onLayout={(e) => (jobTop.current = e.nativeEvent.layout.y)}
+              style={[styles.sectionHead, { marginTop: 24 }]}
+            >
+              <Text style={styles.sectionTitle}>
+                {filter === "All" ? "Recent jobs" : filter + " jobs"}
+              </Text>
+              {filter !== "All" && (
+                <Pressable onPress={() => select("All")} hitSlop={12}>
+                  <Text style={styles.sectionCount}>Show all</Text>
+                </Pressable>
+              )}
               <Text style={styles.sectionCount}>{jobs.length}</Text>
             </View>
-            {jobs.map((job) => (
-              <View key={job.id}>
+            {jobs.map((job, index) => (
+              <A.View
+                key={job.id}
+                entering={FadeInDown.duration(190).delay(
+                  Math.min(index, 4) * 40,
+                )}
+                layout={LinearTransition.duration(200)}
+                style={{
+                  backgroundColor: "white",
+                  borderRadius: 20,
+                  paddingHorizontal: 14,
+                  paddingBottom: 13,
+                  marginBottom: 12,
+                  boxShadow: "0 3px 16px #0b2a4c09",
+                }}
+              >
                 <View style={styles.jobRow}>
                   <View style={styles.jobIcon}>
                     <Ionicons
@@ -258,12 +419,24 @@ export default function RepairerDashboard() {
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </A.View>
             ))}
             {!jobs.length && (
-              <Text style={styles.empty}>
-                No repair requests have been assigned to you yet.
-              </Text>
+              <View
+                style={{
+                  backgroundColor: "white",
+                  borderRadius: 24,
+                  alignItems: "center",
+                  padding: 16,
+                }}
+              >
+                <Scene name="services" width={154} />
+                <Text style={styles.empty}>
+                  {filter === "All"
+                    ? "New repair requests will appear here."
+                    : "No " + filter.toLowerCase() + " jobs right now."}
+                </Text>
+              </View>
             )}
           </>
         )}
@@ -302,7 +475,7 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.card },
+  safe: { flex: 1, backgroundColor: "#f4f6fa" },
   content: { padding: 18, paddingBottom: 42 },
   header: {
     flexDirection: "row",
@@ -336,7 +509,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 10,
   },
-  metricLabel: { color: colors.muted, fontSize: 10, fontWeight: "700" },
+  metricLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   metricValue: {
     color: colors.ink,
     fontSize: 20,
@@ -346,7 +519,7 @@ const styles = StyleSheet.create({
   metricUnavailable: { color: colors.muted, fontSize: 12, marginTop: 8 },
   metricNote: {
     color: colors.muted,
-    fontSize: 9,
+    fontSize: 11,
     marginTop: 4,
     lineHeight: 12,
   },
@@ -356,7 +529,7 @@ const styles = StyleSheet.create({
     gap: 11,
     padding: 13,
     borderRadius: 16,
-    backgroundColor: colors.soft,
+    backgroundColor: "white",
     marginTop: 12,
   },
   reviewIcon: {
@@ -394,6 +567,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    marginBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
