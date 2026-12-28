@@ -1,0 +1,2 @@
+places.json — GeoNames cities15000, https://download.geonames.org/export/dump/ under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Selected names, country codes and coordinates, ordered by population.
+nations.json — names, country codes and centroids from https://github.com/mledoze/countries under Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/ . Provided here as an adapted database under the same license.

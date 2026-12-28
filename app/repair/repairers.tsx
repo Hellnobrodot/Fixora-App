@@ -1,3 +1,4 @@
+import {Places} from "../../components/Places"
 import { Scene } from "../../components/Scene";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -167,7 +168,7 @@ export default function MatchedRepairers() {
         >
           Repair location (optional)
         </Text>
-        <TextInput
+<Places select={setAddress}/>        <TextInput
           value={address}
           onChangeText={setAddress}
           placeholder="Area or address"

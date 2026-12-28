@@ -43,7 +43,7 @@ export function DeviceMap({
         onPress={(e) => {
           const p = e.nativeEvent.coordinate;
           if (inBounds(p)) onChange(p);
-          else Alert.alert("Choose a location in Ghana");
+          else Alert.alert("Choose a valid location");
         }}
       >
         <Marker coordinate={point} pinColor={colors.blue} />

@@ -1,3 +1,4 @@
+import {Places} from "../components/Places"
 import {usePreference} from "../data/paymentPreference";
 import { FilledIcon as Ionicons } from "../components/FilledIcon";
 import { useEffect, useMemo, useState } from "react";
@@ -18,12 +19,7 @@ type CartProduct = {
 };
 type CartEntry = { id: string; quantity: number; product?: CartProduct | null };
 
-const ghanaLocations = [
-  ["New Market", "Central"], ["Osu", "Accra"], ["East Legon", "Accra"],
-  ["Airport Residential", "Accra"], ["Madina", "Accra"], ["Spintex", "Accra"],
-  ["Kumasi Central", "Kumasi"], ["Adum", "Kumasi"], ["Cape Coast", "Central Region"],
-  ["Takoradi", "Western Region"], ["Tamale Central", "Northern Region"],
-];
+
 
 export default function Checkout() {
   const router = useRouter();
@@ -48,11 +44,7 @@ export default function Checkout() {
 
   const itemTotal = cart.reduce((sum, item) => sum + Number(item.product?.price || 0) * item.quantity, 0);
   const currency = cart[0]?.product?.currency || "GHS";
-  const filteredLocations = useMemo(() => {
-    const query = address.trim().toLowerCase();
-    if (!query) return ghanaLocations.slice(0, 6);
-    return ghanaLocations.filter(([name, region]) => `${name} ${region}`.toLowerCase().includes(query)).slice(0, 6);
-  }, [address]);
+
   const formatPrice = (amount: number) => {
     try { return new Intl.NumberFormat("en-GH", { style: "currency", currency }).format(amount); }
     catch { return `${currency} ${amount.toLocaleString()}`; }
@@ -146,14 +138,7 @@ export default function Checkout() {
           {locating ? <ActivityIndicator size="small" color={colors.blue} /> : <Ionicons name="navigate-outline" size={17} color={colors.blue} />}
           <Text style={styles.locationButtonText}>{locating ? "Finding location…" : "Use my current location"}</Text>
         </Pressable>
-        {locationsOpen && filteredLocations.length > 0 && <View style={styles.suggestions}>
-          {filteredLocations.map(([name, region]) => (
-            <Pressable key={name} onPress={() => { setAddress(`${name}, ${region}, Ghana`); setLocationsOpen(false); }} style={styles.suggestion}>
-              <Ionicons name="location-outline" size={16} color={colors.blue} />
-              <Text style={styles.suggestionText}>{name}, {region}, Ghana</Text>
-            </Pressable>
-          ))}
-        </View>}
+        <Places title="Search cities worldwide" select={name=>{setAddress(name);setLocationsOpen(false);setLocationMessage("Add the street and building number before checkout.")}}/>
         {!!locationMessage && <Text style={styles.helper}>{locationMessage}</Text>}
       </View>
 

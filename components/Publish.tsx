@@ -1,3 +1,4 @@
+import { Places } from "./Places";
 import { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -257,18 +258,12 @@ export function Publish({
                   ))}
                 </ScrollView>
                 <View style={[s.row, { padding: 14 }]}>
-                  {["Photo / video", "Camera", "Location"].map((v, i) => (
+                  {["Photo / video", "Camera"].map((v, i) => (
                     <Pressable
                       key={v}
-                      disabled={i !== 2 && files.length >= 4}
+                      disabled={files.length >= 4}
                       style={s.tile}
-                      onPress={() => {
-                        if (i < 2) void pick(i === 1);
-                        else {
-                          type(body + "\n📍 ");
-                          input.current?.focus();
-                        }
-                      }}
+                      onPress={() => pick(i === 1)}
                     >
                       <FilledIcon
                         name={
@@ -282,6 +277,12 @@ export function Publish({
                       </Text>
                     </Pressable>
                   ))}
+                  <Places
+                    title="Location"
+                    select={(name) =>
+                      type((prev) => prev.trimEnd() + "\n📍 " + name)
+                    }
+                  />
                 </View>
                 <Pressable
                   style={[s.row, { padding: 16, backgroundColor: colors.soft }]}

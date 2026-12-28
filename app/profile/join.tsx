@@ -1,3 +1,4 @@
+import {Places} from "../../components/Places"
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
@@ -419,6 +420,7 @@ export default function Join() {
             }
             icon="business-outline"
           />
+          <Places select={setArea}/>
           <Field
             label="Operating area"
             value={area}

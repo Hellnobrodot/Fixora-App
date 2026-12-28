@@ -1,3 +1,4 @@
+import {Places} from "../../components/Places"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -330,7 +331,7 @@ export default function EditProfile() {
               onChangeText={(value) => setField("bio", value)}
               multiline
             />
-            <Field
+<Places select={v=>setField("location",v)}/>            <Field
               label="Location"
               value={draft.location}
               onChangeText={(value) => setField("location", value)}

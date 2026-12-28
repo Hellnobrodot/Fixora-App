@@ -64,7 +64,7 @@ export function StreetMap({
   function select(dx: number, dy: number) {
     const next = offset(point, dx / 256, dy / 256, zoom);
     if (inBounds(next)) onChange(next);
-    else Alert.alert("Choose a location in Ghana");
+    else Alert.alert("Choose a valid location");
   }
   const pan = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
@@ -93,8 +93,8 @@ export function StreetMap({
         b <= Math.floor(y + 140 / 256);
         b++
       ) {
-        const url =
-          "https://tile.openstreetmap.org/" + zoom + "/" + a + "/" + b + ".png";
+        if(b<0||b>=2**zoom)continue;const column=(a+2**zoom)%(2**zoom);const url =
+          "https://tile.openstreetmap.org/" + zoom + "/" + column + "/" + b + ".png";
         tiles.push(
           <StreetTile
             key={url}

@@ -1,4 +1,5 @@
-import {Scene} from "../components/Scene"
+import { Places } from "../components/Places";
+import { Scene } from "../components/Scene";
 import { useCallback, useRef, useState } from "react";
 import {
   Alert,
@@ -48,6 +49,7 @@ type RequestRow = {
 export default function Delivery() {
   const router = useRouter(),
     { session } = useAuth();
+  const [preview, previewStop] = useState("");
   const [service, choose] = useState("Delivery");
   const [index, select] = useState(0),
     [point, move] = useState<Point>(accra);
@@ -109,7 +111,7 @@ export default function Delivery() {
         label.split(",").every((v) => v.trim())
       ) {
         const parsed = { latitude: parts[0], longitude: parts[1] };
-        if (!inBounds(parsed)) throw Error("Choose coordinates in Ghana.");
+        if (!inBounds(parsed)) throw Error("Choose coordinates.");
         move(parsed);
         locatePin(true);
         return;
@@ -127,13 +129,9 @@ export default function Delivery() {
               accuracy: Location.Accuracy.Balanced,
             })
           ).coords
-        : (await Location.geocodeAsync(label.trim() + ", Ghana")).find(
-            inBounds,
-          );
+        : (await Location.geocodeAsync(label.trim())).find(inBounds);
       if (!p || !inBounds(p))
-        throw Error(
-          "No matching location in Ghana. Enter coordinates instead.",
-        );
+        throw Error("No matching location. Enter coordinates instead.");
       move(p);
       locatePin(true);
       if (gps) setLabel(p.latitude.toFixed(6) + ", " + p.longitude.toFixed(6));
@@ -149,9 +147,7 @@ export default function Delivery() {
       return warn("Use search or your current location before saving.");
     const name = label.trim();
     if (name.length < 3)
-      return warn(
-        "Add a street, landmark or GhanaPost GPS address for this pin.",
-      );
+      return warn("Add a street, landmark or postal address for this pin.");
     if (
       stops[1 - index]?.latitude === point.latitude &&
       stops[1 - index]?.longitude === point.longitude
@@ -313,6 +309,15 @@ export default function Delivery() {
                 entering={FadeInDown.duration(180)}
                 style={{ gap: 12 }}
               >
+                <Places
+                  title="Search worldwide"
+                  select={(v, p) => {
+                    setLabel(v);
+                    move(p);
+                    locatePin(true);
+                    warn("");
+                  }}
+                />{" "}
                 <View style={[s.row, s.field]}>
                   <TextInput
                     style={{ flex: 1, color: colors.ink }}
@@ -324,9 +329,7 @@ export default function Delivery() {
                     }}
                     placeholderTextColor={colors.muted}
                     maxLength={160}
-                    placeholder={
-                      index ? "Destination in Ghana" : "Pickup in Ghana"
-                    }
+                    placeholder={index ? "Destination" : "Pickup"}
                     returnKeyType="search"
                     onSubmitEditing={() => locate(false)}
                   />
@@ -400,7 +403,12 @@ export default function Delivery() {
         {historyError ? (
           <Text>Could not refresh requests.</Text>
         ) : (
-          !rows.length && <><Scene name="requests"/><Text style={s.sub}>No requests yet.</Text></>
+          !rows.length && (
+            <>
+              <Scene name="requests" />
+              <Text style={s.sub}>No requests yet.</Text>
+            </>
+          )
         )}
         {rows.map((r) => (
           <A.View
@@ -419,22 +427,14 @@ export default function Delivery() {
             <Text style={s.sub}>
               {r.pickup} → {r.destination}
             </Text>
+            {preview === r.id && <Stops row={r} />}{" "}
             <View style={[s.row, { justifyContent: "space-between" }]}>
               <Pressable
-                onPress={() =>
-                  Linking.openURL(
-                    "https://www.google.com/maps/dir/?api=1&origin=" +
-                      r.pickup_lat +
-                      "," +
-                      r.pickup_lon +
-                      "&destination=" +
-                      r.destination_lat +
-                      "," +
-                      r.destination_lon,
-                  ).catch(() => Alert.alert("Cannot open Maps"))
-                }
+                onPress={() => previewStop(preview === r.id ? "" : r.id)}
               >
-                <Text style={s.link}>View route ↗</Text>
+                <Text style={s.link}>
+                  {preview === r.id ? "Close map" : "View stops"}
+                </Text>
               </Pressable>
               {r.status === "pending" && (
                 <Pressable
@@ -509,3 +509,23 @@ const s = StyleSheet.create({
     gap: 12,
   },
 });
+
+function Stops({ row: r }: { row: RequestRow }) {
+  const [dest, set] = useState(false);
+  return (
+    <View style={{ gap: 12 }}>
+      <DeviceMap
+        point={{
+          latitude: dest ? r.destination_lat : r.pickup_lat,
+          longitude: dest ? r.destination_lon : r.pickup_lon,
+        }}
+        located
+        label={dest ? r.destination : r.pickup}
+        onChange={() => {}}
+      />
+      <Pressable onPress={() => set(!dest)}>
+        <Text style={s.link}>{dest ? "Show pickup" : "Show destination"}</Text>
+      </Pressable>
+    </View>
+  );
+}
