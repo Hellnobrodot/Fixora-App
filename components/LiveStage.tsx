@@ -1,6 +1,6 @@
+import { Dialog as Alert } from "./Dialogs";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
-  Alert,
   Animated,
   AppState,
   Modal,
@@ -32,11 +32,16 @@ import {
 
 const liveEffects =
   Platform.OS === "android" &&
-  NativeModules.FixoraLiveEffects?.version === 1 &&
+  NativeModules.FixoraLiveEffects?.version >= 1 &&
   typeof NativeModules.WebRTCModule?.mediaStreamTrackSetVideoEffects ===
     "function";
 const modes = {
   off: "Original",
+  cross_process: "Cross process",
+  strong_contrast: "Strong contrast",
+  lighter: "Daylight",
+  negative: "Negative",
+  vintage: "Vintage",
   bright: "Brighten",
   smooth: "Soften skin",
   repair: "Green screen · Repair",
@@ -171,7 +176,22 @@ export function LiveStage({ roomId, host, title, close }: Props) {
             Alert.alert(
               "Enhance",
               "Tap outside to cancel.",
-              (["off", "bright", "smooth"] as Mode[]).map((m) => ({
+              (
+                [
+                  "off",
+                  "bright",
+                  "smooth",
+                  ...(NativeModules.FixoraLiveEffects?.version >= 2
+                    ? [
+                        "cross_process",
+                        "strong_contrast",
+                        "lighter",
+                        "negative",
+                        "vintage",
+                      ]
+                    : []),
+                ] as Mode[]
+              ).map((m) => ({
                 text: modes[m],
                 onPress: () => select(m),
               })),
@@ -184,10 +204,12 @@ export function LiveStage({ roomId, host, title, close }: Props) {
             Alert.alert(
               "Green screen",
               "Tap outside to cancel.",
-              (["off", "repair", "store"] as Mode[]).map((m) => ({
-                text: modes[m],
-                onPress: () => select(m),
-              })),
+              (["off", "repair", "store", "cover1", "cover2"] as Mode[]).map(
+                (m) => ({
+                  text: modes[m],
+                  onPress: () => select(m),
+                }),
+              ),
               { cancelable: true },
             ),
         },

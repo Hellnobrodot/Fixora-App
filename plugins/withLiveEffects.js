@@ -32,7 +32,7 @@ module.exports = function withLiveEffects(config) {
       const art = path.join(main, "assets/fixora");
       fs.mkdirSync(java, { recursive: true });
       fs.mkdirSync(art, { recursive: true });
-      for (const name of ["LiveEffectsPackage.java", "LiveProcessor.java"]) {
+      for (const name of ["LiveEffectsPackage.java", "LiveProcessor.java", "FilmCurves.java", "Capture.java"]) {
         fs.copyFileSync(
           path.join(__dirname, "liveEffects", name),
           path.join(java, name),

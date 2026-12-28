@@ -21,9 +21,13 @@ final class LiveProcessor implements VideoFrameProcessor {
     private int width, height, rotation;
     private byte[] y, u, v, filtered, by, bu, bv;
     private boolean failed;
+    private final boolean camera;
+    private final int[][] curves;
 
     LiveProcessor(String mode, AssetManager assets) {
-        this.mode = mode;
+        camera = mode.startsWith("camera.");
+        this.mode = camera ? mode.substring(7) : mode;
+        curves = FilmCurves.get(this.mode);
         this.assets = assets;
     }
 
@@ -51,10 +55,12 @@ final class LiveProcessor implements VideoFrameProcessor {
             read(input.getDataV(), input.getStrideV(), v, cw, ch);
             if (by != null) replaceGreen();
             else if (mode.equals("smooth")) smooth();
-            else for (int i=0; i<y.length; i++) {
+            else if (mode.equals("bright")) for (int i=0; i<y.length; i++) {
                 int l = y[i]&255;
                 y[i] = (byte)(l + Math.max(0, 235-l)/6);
             }
+            Capture shot=camera?Capture.take(mode):null;
+            if(curves!=null || shot!=null) grade(w,h,cw,shot);
             output = JavaI420Buffer.allocate(w,h);
             write(output.getDataY(), output.getStrideY(), y, w, h);
             write(output.getDataU(), output.getStrideU(), u, cw, ch);
@@ -163,5 +169,31 @@ final class LiveProcessor implements VideoFrameProcessor {
                 bv[k]=(byte)(128+((112*red-94*green-18*blue+128)>>8));
             }
         }
+    }
+
+    private static int clamp(int n) {return n<0?0:Math.min(255,n);}
+    private void grade(int w,int h,int cw,Capture shot){
+        int[] pixels=shot!=null?new int[w*h]:null;
+        for(int row=0;row<h;row+=2) for(int x=0;x<w;x+=2){
+            int k=(row/2)*cw+x/2,cb=(u[k]&255)-128,cr=(v[k]&255)-128;
+            int sumU=0,sumV=0,count=0;
+            for(int j=row;j<row+2 && j<h;j++) for(int a=x;a<x+2 && a<w;a++){
+                int i=j*w+a,l=298*((y[i]&255)-16)+128;
+                int r=clamp((l+409*cr)>>8),g=clamp((l-100*cb-208*cr)>>8),b=clamp((l+516*cb)>>8);
+                if(curves!=null){
+                    r=curves[0][r];g=curves[1][g];b=curves[2][b];
+                    y[i]=(byte)(16+((66*r+129*g+25*b+128)>>8));
+                    sumU+=-38*r-74*g+112*b;
+                    sumV+=112*r-94*g-18*b;
+                    count++;
+                }
+                if(pixels!=null)pixels[i]=0xff000000|(r<<16)|(g<<8)|b;
+            }
+            if(count>0){
+                u[k]=(byte)(128+((sumU/count+128)>>8));
+                v[k]=(byte)(128+((sumV/count+128)>>8));
+            }
+        }
+        if(shot!=null)shot.write(pixels,w,h,rotation);
     }
 }

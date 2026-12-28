@@ -23,14 +23,20 @@ public final class LiveEffectsPackage implements ReactPackage {
         Capability(ReactApplicationContext context) {
             super(context);
             android.content.res.AssetManager assets = context.getAssets();
-            for (String mode : new String[]{"bright", "smooth", "repair", "store", "cover1", "cover2"}) {
+            for (String mode : new String[]{"original","cross_process","vintage","strong_contrast","lighter","negative","bright", "smooth", "repair", "store", "cover1", "cover2"}) {
+                ProcessorProvider.addProcessor("fixora.camera." + mode, () -> new LiveProcessor("camera." + mode, assets));
                 ProcessorProvider.addProcessor("fixora." + mode, () -> new LiveProcessor(mode, assets));
             }
         }
 
+        @com.facebook.react.bridge.ReactMethod
+        public void capture(String mode, com.facebook.react.bridge.Promise promise) {
+            new Capture(getReactApplicationContext().getCacheDir(),mode,promise).request();
+        }
+
         @Override public String getName() { return "FixoraLiveEffects"; }
         @Override public Map<String, Object> getConstants() {
-            return Collections.singletonMap("version", 1);
+            return Collections.singletonMap("version", 2);
         }
     }
 }

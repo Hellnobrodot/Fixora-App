@@ -1,4 +1,7 @@
-import {Dialog as Alert} from "../components/Dialogs"
+import { DeliveryHub } from "../components/DeliveryHub";
+import { useCachedRows } from "../data/screenCache";
+import { BackHandler } from "react-native";
+import { Dialog as Alert } from "../components/Dialogs";
 import { Places } from "../components/Places";
 import { Scene } from "../components/Scene";
 import { useCallback, useRef, useState } from "react";
@@ -57,8 +60,9 @@ export default function Delivery() {
   const [stops, setStops] = useState<(Stop | null)[]>([null, null]);
   const [label, setLabel] = useState(""),
     [editing, edit] = useState(true);
-  const [rows, setRows] = useState<RequestRow[]>([]),
-    [busy, setBusy] = useState(false),
+  const [rows, setRows] = useCachedRows<RequestRow>("requests-delivery");
+  const [hub, home] = useState(true);
+  const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
   const [confirmed, confirm] = useState("");
   const [historyError, report] = useState(false);
@@ -212,10 +216,35 @@ export default function Delivery() {
       );
     setRows((old) => old.map((r) => (r.id === id ? data : r)));
   }
+  useFocusEffect(
+    useCallback(() => {
+      if (hub) return;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        home(true);
+        return true;
+      });
+      return () => sub.remove();
+    }, [hub]),
+  );
+  if (hub)
+    return (
+      <DeliveryHub
+        send={() => {
+          confirm("");
+          previewStop("");
+          home(false);
+        }}
+        requests={rows}
+        history={(id) => {
+          previewStop(id);
+          home(false);
+        }}
+      />
+    );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
       <View style={[s.row, { paddingHorizontal: 18, paddingVertical: 8 }]}>
-        <IconButton name="chevron-back" onPress={() => router.back()} />
+        <IconButton name="chevron-back" onPress={() => home(true)} />
         <Text style={[s.bold, { flex: 1, textAlign: "center" }]}>
           Fixora Delivery
         </Text>
@@ -229,7 +258,7 @@ export default function Delivery() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 60 }}
       >
-        {confirmed ? (
+        {preview ? null : confirmed ? (
           <A.View entering={FadeInDown.duration(260)} style={s.panel}>
             <A.View entering={ZoomIn.springify()}>
               <Ionicons
@@ -410,51 +439,53 @@ export default function Delivery() {
             </>
           )
         )}
-        {rows.map((r) => (
-          <A.View
-            layout={LinearTransition.duration(220)}
-            key={r.id}
-            style={s.panel}
-          >
-            <View style={s.row}>
-              <Text style={[s.bold, { flex: 1 }]}>
-                {r.service} · {r.id.slice(0, 8)}
-              </Text>
-              <Text style={[s.link, { textTransform: "capitalize" }]}>
-                {r.status.replace("_", " ")}
-              </Text>
-            </View>
-            <Text style={s.sub}>
-              {r.pickup} → {r.destination}
-            </Text>
-            {preview === r.id && <Stops row={r} />}{" "}
-            <View style={[s.row, { justifyContent: "space-between" }]}>
-              <Pressable
-                onPress={() => previewStop(preview === r.id ? "" : r.id)}
-              >
-                <Text style={s.link}>
-                  {preview === r.id ? "Close map" : "View stops"}
+        {rows
+          .filter((r) => !preview || preview === r.id)
+          .map((r) => (
+            <A.View
+              layout={LinearTransition.duration(220)}
+              key={r.id}
+              style={s.panel}
+            >
+              <View style={s.row}>
+                <Text style={[s.bold, { flex: 1 }]}>
+                  {r.service} · {r.id.slice(0, 8)}
                 </Text>
-              </Pressable>
-              {r.status === "pending" && (
+                <Text style={[s.link, { textTransform: "capitalize" }]}>
+                  {r.status.replace("_", " ")}
+                </Text>
+              </View>
+              <Text style={s.sub}>
+                {r.pickup} → {r.destination}
+              </Text>
+              {preview === r.id && <Stops row={r} />}{" "}
+              <View style={[s.row, { justifyContent: "space-between" }]}>
                 <Pressable
-                  onPress={() =>
-                    Alert.alert("Cancel this request?", r.destination, [
-                      { text: "Keep" },
-                      {
-                        text: "Cancel request",
-                        style: "destructive",
-                        onPress: () => cancel(r.id),
-                      },
-                    ])
-                  }
+                  onPress={() => previewStop(preview === r.id ? "" : r.id)}
                 >
-                  <Text style={s.bold}>Cancel</Text>
+                  <Text style={s.link}>
+                    {preview === r.id ? "Close map" : "View stops"}
+                  </Text>
                 </Pressable>
-              )}
-            </View>
-          </A.View>
-        ))}
+                {r.status === "pending" && (
+                  <Pressable
+                    onPress={() =>
+                      Alert.alert("Cancel this request?", r.destination, [
+                        { text: "Keep" },
+                        {
+                          text: "Cancel request",
+                          style: "destructive",
+                          onPress: () => cancel(r.id),
+                        },
+                      ])
+                    }
+                  >
+                    <Text style={s.bold}>Cancel</Text>
+                  </Pressable>
+                )}
+              </View>
+            </A.View>
+          ))}
       </ScrollView>
     </SafeAreaView>
   );

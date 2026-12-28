@@ -1,3 +1,4 @@
+import {Reaction,reactions} from "./ReactionPack"
 import {Image} from "./DeviceImage"
 import React, { useContext, useEffect, useState } from "react";
 import {  Text, View, type ImageSourcePropType, type ViewStyle, type ImageStyle } from "react-native";
@@ -75,9 +76,13 @@ const pack: Reaction[] = [
   ["All good", { scene: "following" }, ThumbsUp, green, "pop"],
 ];
 
-export const stickerNames: string[] = pack.map(([name]) => name);
+export const stickerNames: string[] = pack.map(([name]) => name).concat(reactions.map(r=>r.name));
 
 export function FixoraSticker({ index, small = false }: { index: number; small?: boolean }) {
+  if(index>=pack.length && reactions[index-pack.length])return <Reaction index={index-pack.length} size={small?62:124}/>
+ return <Classic index={index} small={small}/>
+}
+function Classic({index,small}:{index:number;small:boolean}){
   const [name, art, Icon, color, motion] = pack[index] ?? pack[0];
   const size = small ? 62 : 124;
   const unit = size / 100;

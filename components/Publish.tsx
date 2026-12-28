@@ -1,5 +1,6 @@
-import {Image} from "./DeviceImage"
-import {Dialog as Alert} from "./Dialogs"
+import { NativeModules } from "react-native";
+import { Image } from "./DeviceImage";
+import { Dialog as Alert } from "./Dialogs";
 import { saveReels } from "./ReelSaving";
 import { LiveRooms } from "./LiveRooms";
 import { Places } from "./Places";
@@ -10,9 +11,7 @@ import {
   Text,
   TextInput,
   Modal,
-
   StyleSheet,
-
   Switch,
   Keyboard,
 } from "react-native";
@@ -66,12 +65,18 @@ export function Publish({
       { text: "Discard", onPress: close },
     ]);
   }
-  async function pick(camera: boolean) {
+  const [studio, openStudio] = useState(false);
+  async function pick(camera: boolean, video = false) {
     try {
       if (camera && !(await Picker.requestCameraPermissionsAsync()).granted)
         return Alert.alert("Allow camera access to take a photo.");
+      if (camera && !video && NativeModules.FixoraLiveEffects?.version >= 2)
+        return openStudio(true);
       const result = camera
-        ? await Picker.launchCameraAsync({ quality: 0.88 })
+        ? await Picker.launchCameraAsync({
+            mediaTypes: video ? ["videos"] : ["images", "videos"],
+            quality: 0.88,
+          })
         : await Picker.launchImageLibraryAsync({
             mediaTypes: ["images", "videos"],
             allowsMultipleSelection: true,
@@ -143,241 +148,293 @@ export function Publish({
       : "Tomorrow at this time"
     : "Now";
   return (
-    <Modal animationType="slide" onRequestClose={back}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
-        <KeyboardDock style={{ flex: 1 }}>
-          <View
-            style={[
-              s.row,
-              {
-                paddingHorizontal: 16,
-                borderBottomWidth: 1,
-                borderColor: colors.line,
-                height: 62,
-              },
-            ]}
-          >
-            <Pressable onPress={back} hitSlop={12}>
-              <FilledIcon
-                name={step ? "chevron-back" : "close"}
-                size={26}
-                color={colors.ink}
-              />
-            </Pressable>
-            <Text
-              numberOfLines={1}
-              style={[s.bold, { flex: 1, textAlign: "center" }]}
-            >
-              {step ? "Post settings" : name}
-            </Text>
-            {(!step || step === "settings") && (
-              <Pressable
-                disabled={busy || !canPost}
-                style={[s.next, { opacity: canPost ? 1 : 0.38 }]}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  if (step) void publish();
-                  else set("settings");
-                }}
+    <Modal
+      animationType="slide"
+      onRequestClose={studio ? () => openStudio(false) : back}
+    >
+      {studio && (
+        <Studio
+          close={() => openStudio(false)}
+          video={() => {
+            openStudio(false);
+            setTimeout(() => void pick(true, true), 350);
+          }}
+          done={(uri: string) => {
+            attach((rows) =>
+              [
+                ...rows,
+                {
+                  uri,
+                  type: "image" as const,
+                  mimeType: "image/jpeg",
+                  width: 0,
+                  height: 0,
+                },
+              ].slice(0, 4),
+            );
+            openStudio(false);
+          }}
+        />
+      )}
+      {!studio && (
+        <>
+          <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+            <KeyboardDock style={{ flex: 1 }}>
+              <View
+                style={[
+                  s.row,
+                  {
+                    paddingHorizontal: 16,
+                    borderBottomWidth: 1,
+                    borderColor: colors.line,
+                    height: 62,
+                  },
+                ]}
               >
-                <Text style={[s.bold, { color: "white", fontSize: 15 }]}>
-                  {busy
-                    ? "Sharing…"
-                    : !step
-                      ? "Next"
-                      : delay
-                        ? "Schedule"
-                        : "Share"}
-                </Text>
-              </Pressable>
-            )}
-          </View>
-          <Motion.View
-            key={step}
-            entering={
-              step ? SlideInRight.duration(300) : SlideInLeft.duration(260)
-            }
-            style={{ flex: 1 }}
-          >
-            {!step ? (
-              <>
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={{ padding: 16 }}
-                >
-                  <View style={s.row}>
-                    {user?.avatar_url ? (
-                      <Image
-                        source={{ uri: user.avatar_url }}
-                        style={{ width: 54, height: 54, borderRadius: 27 }}
-                      />
-                    ) : (
-                      <FilledIcon
-                        name="person-circle"
-                        color={colors.blue}
-                        size={50}
-                      />
-                    )}
-                    <Text style={s.bold}>{name}</Text>
-                  </View>
-                  <TextInput
-                    ref={input}
-                    placeholder="What's on your mind?"
-                    multiline
-                    value={body}
-                    onChangeText={type}
-                    style={{
-                      fontFamily: "Jakarta",
-                      fontSize: 21,
-                      minHeight: 135,
-                      textAlignVertical: "top",
-                      marginTop: 22,
-                    }}
+                <Pressable onPress={back} hitSlop={12}>
+                  <FilledIcon
+                    name={step ? "chevron-back" : "close"}
+                    size={26}
+                    color={colors.ink}
                   />
-                  {files.map((f, i) => (
-                    <View key={f.uri + i} style={{ marginVertical: 5 }}>
-                      <MediaPreview
-                        uri={f.uri}
-                        mediaType={f.type}
-                        style={{
-                          width: "100%",
-                          aspectRatio:
-                            f.width && f.height ? f.width / f.height : 1,
-                        }}
-                      />
-                      <Pressable
-                        onPress={() => attach(files.filter((_, j) => j !== i))}
-                        style={{
-                          position: "absolute",
-                          right: 10,
-                          top: 10,
-                          padding: 7,
-                          borderRadius: 30,
-                          backgroundColor: "white",
-                        }}
-                      >
-                        <FilledIcon name="close" size={19} color={colors.ink} />
-                      </Pressable>
-                    </View>
-                  ))}
-                </ScrollView>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ flexGrow: 0 }}
-                  contentContainerStyle={[s.row, { padding: 14 }]}
-                >
-                  {["Photo / video", "Camera"].map((v, i) => (
-                    <Pressable
-                      key={v}
-                      disabled={files.length >= 4}
-                      style={s.tile}
-                      onPress={() => pick(i === 1)}
-                    >
-                      <FilledIcon
-                        name={
-                          i === 0 ? "images" : i === 1 ? "camera" : "location"
-                        }
-                        color={colors.blue}
-                        size={22}
-                      />
-                      <Text style={{ fontFamily: "JakartaSemi", fontSize: 13 }}>
-                        {v}
-                      </Text>
-                    </Pressable>
-                  ))}
-                  <LiveRooms composer />
-                  <Places
-                    title="Location"
-                    select={(name) =>
-                      type((prev) => prev.trimEnd() + "\n📍 " + name)
-                    }
-                  />
-                </ScrollView>
-                <Pressable
-                  style={[s.row, { padding: 16, backgroundColor: colors.soft }]}
-                  onPress={() => set("audience")}
-                >
-                  <FilledIcon name="globe" size={19} color={colors.ink} />
-                  <Text style={s.bold}>{titles[audience]}</Text>
                 </Pressable>
-              </>
-            ) : (
-              <ScrollView
-                contentContainerStyle={{ padding: 14 }}
-                keyboardShouldPersistTaps="handled"
+                <Text
+                  numberOfLines={1}
+                  style={[s.bold, { flex: 1, textAlign: "center" }]}
+                >
+                  {step ? "Post settings" : name}
+                </Text>
+                {(!step || step === "settings") && (
+                  <Pressable
+                    disabled={busy || !canPost}
+                    style={[s.next, { opacity: canPost ? 1 : 0.38 }]}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      if (step) void publish();
+                      else set("settings");
+                    }}
+                  >
+                    <Text style={[s.bold, { color: "white", fontSize: 15 }]}>
+                      {busy
+                        ? "Sharing…"
+                        : !step
+                          ? "Next"
+                          : delay
+                            ? "Schedule"
+                            : "Share"}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+              <Motion.View
+                key={step}
+                entering={
+                  step ? SlideInRight.duration(300) : SlideInLeft.duration(260)
+                }
+                style={{ flex: 1 }}
               >
-                {step === "settings" ? (
+                {!step ? (
                   <>
-                    <Option
-                      icon="globe"
-                      label="Post audience"
-                      detail={titles[audience]}
-                      press={() => set("audience")}
-                    />
-                    <Option
-                      icon="chatbubble"
-                      label="Who can comment"
-                      detail={titles[scope]}
-                      press={() => set("comments")}
-                    />
-                    <Option
-                      icon="time"
-                      label="Scheduling options"
-                      detail={when}
-                      press={() => set("schedule")}
-                    />
-                    {!delay && audience === "public" && (
-                      <View style={s.switch}>
-                        <Text style={[s.bold, { flex: 1 }]}>
-                          Share to story
-                          {files.length > 1 ? " (first attachment)" : ""}
-                        </Text>
-                        <Switch value={story} onValueChange={also} />
+                    <ScrollView
+                      keyboardShouldPersistTaps="handled"
+                      contentContainerStyle={{ padding: 16 }}
+                    >
+                      <View style={s.row}>
+                        {user?.avatar_url ? (
+                          <Image
+                            source={{ uri: user.avatar_url }}
+                            style={{ width: 54, height: 54, borderRadius: 27 }}
+                          />
+                        ) : (
+                          <FilledIcon
+                            name="person-circle"
+                            color={colors.blue}
+                            size={50}
+                          />
+                        )}
+                        <Text style={s.bold}>{name}</Text>
                       </View>
-                    )}
-                    <View style={s.switch}>
-                      <Text style={[s.bold, { flex: 1 }]}>Add AI label</Text>
-                      <Switch value={ai} onValueChange={label} />
-                    </View>
-                    {!!files.length && (
-                      <Text
-                        style={{ fontSize: 15, lineHeight: 22, padding: 12 }}
-                      >
-                        The audience controls visibility in Fixora. Anyone with
-                        a direct media link can open that file.
-                      </Text>
-                    )}
+                      <TextInput
+                        ref={input}
+                        placeholder="What's on your mind?"
+                        multiline
+                        value={body}
+                        onChangeText={type}
+                        style={{
+                          fontFamily: "Jakarta",
+                          fontSize: 21,
+                          minHeight: 135,
+                          textAlignVertical: "top",
+                          marginTop: 22,
+                        }}
+                      />
+                      {files.map((f, i) => (
+                        <View key={f.uri + i} style={{ marginVertical: 5 }}>
+                          <MediaPreview
+                            uri={f.uri}
+                            mediaType={f.type}
+                            style={{
+                              width: "100%",
+                              aspectRatio:
+                                f.width && f.height ? f.width / f.height : 1,
+                            }}
+                          />
+                          <Pressable
+                            onPress={() =>
+                              attach(files.filter((_, j) => j !== i))
+                            }
+                            style={{
+                              position: "absolute",
+                              right: 10,
+                              top: 10,
+                              padding: 7,
+                              borderRadius: 30,
+                              backgroundColor: "white",
+                            }}
+                          >
+                            <FilledIcon
+                              name="close"
+                              size={19}
+                              color={colors.ink}
+                            />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </ScrollView>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={{ flexGrow: 0 }}
+                      contentContainerStyle={[s.row, { padding: 14 }]}
+                    >
+                      {["Photo / video", "Camera"].map((v, i) => (
+                        <Pressable
+                          key={v}
+                          disabled={files.length >= 4}
+                          style={s.tile}
+                          onPress={() => pick(i === 1)}
+                        >
+                          <FilledIcon
+                            name={
+                              i === 0
+                                ? "images"
+                                : i === 1
+                                  ? "camera"
+                                  : "location"
+                            }
+                            color={colors.blue}
+                            size={22}
+                          />
+                          <Text
+                            style={{ fontFamily: "JakartaSemi", fontSize: 13 }}
+                          >
+                            {v}
+                          </Text>
+                        </Pressable>
+                      ))}
+                      <LiveRooms composer />
+                      <Places
+                        title="Location"
+                        select={(name) =>
+                          type((prev) => prev.trimEnd() + "\n📍 " + name)
+                        }
+                      />
+                    </ScrollView>
+                    <Pressable
+                      style={[
+                        s.row,
+                        { padding: 16, backgroundColor: colors.soft },
+                      ]}
+                      onPress={() => set("audience")}
+                    >
+                      <FilledIcon name="globe" size={19} color={colors.ink} />
+                      <Text style={s.bold}>{titles[audience]}</Text>
+                    </Pressable>
                   </>
                 ) : (
-                  (step === "schedule"
-                    ? ["Now", "In an hour", "Tomorrow at this time"]
-                    : step === "audience"
-                      ? audiences
-                      : scopes
-                  ).map((v, i) => (
-                    <Option
-                      key={v}
-                      icon={
-                        [when, scope, audience].includes(v)
-                          ? "checkmark-circle"
-                          : "ellipse-outline"
-                      }
-                      label={titles[v] || v}
-                      press={() => {
-                        if (step === "schedule") schedule([0, 60, 1440][i]);
-                        else if (step === "audience") choose(v);
-                        else limit(v);
-                        set("settings");
-                      }}
-                    />
-                  ))
+                  <ScrollView
+                    contentContainerStyle={{ padding: 14 }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {step === "settings" ? (
+                      <>
+                        <Option
+                          icon="globe"
+                          label="Post audience"
+                          detail={titles[audience]}
+                          press={() => set("audience")}
+                        />
+                        <Option
+                          icon="chatbubble"
+                          label="Who can comment"
+                          detail={titles[scope]}
+                          press={() => set("comments")}
+                        />
+                        <Option
+                          icon="time"
+                          label="Scheduling options"
+                          detail={when}
+                          press={() => set("schedule")}
+                        />
+                        {!delay && audience === "public" && (
+                          <View style={s.switch}>
+                            <Text style={[s.bold, { flex: 1 }]}>
+                              Share to story
+                              {files.length > 1 ? " (first attachment)" : ""}
+                            </Text>
+                            <Switch value={story} onValueChange={also} />
+                          </View>
+                        )}
+                        <View style={s.switch}>
+                          <Text style={[s.bold, { flex: 1 }]}>
+                            Add AI label
+                          </Text>
+                          <Switch value={ai} onValueChange={label} />
+                        </View>
+                        {!!files.length && (
+                          <Text
+                            style={{
+                              fontSize: 15,
+                              lineHeight: 22,
+                              padding: 12,
+                            }}
+                          >
+                            The audience controls visibility in Fixora. Anyone
+                            with a direct media link can open that file.
+                          </Text>
+                        )}
+                      </>
+                    ) : (
+                      (step === "schedule"
+                        ? ["Now", "In an hour", "Tomorrow at this time"]
+                        : step === "audience"
+                          ? audiences
+                          : scopes
+                      ).map((v, i) => (
+                        <Option
+                          key={v}
+                          icon={
+                            [when, scope, audience].includes(v)
+                              ? "checkmark-circle"
+                              : "ellipse-outline"
+                          }
+                          label={titles[v] || v}
+                          press={() => {
+                            if (step === "schedule") schedule([0, 60, 1440][i]);
+                            else if (step === "audience") choose(v);
+                            else limit(v);
+                            set("settings");
+                          }}
+                        />
+                      ))
+                    )}
+                  </ScrollView>
                 )}
-              </ScrollView>
-            )}
-          </Motion.View>
-        </KeyboardDock>
-      </SafeAreaView>
+              </Motion.View>
+            </KeyboardDock>
+          </SafeAreaView>
+        </>
+      )}
     </Modal>
   );
 }
@@ -409,3 +466,10 @@ const s = StyleSheet.create({
     minHeight: 65,
   },
 });
+
+function Studio(
+  props: React.ComponentProps<typeof import("./PostCamera").PostCamera>,
+) {
+  const C = require("./PostCamera").PostCamera;
+  return <C {...props} />;
+}
