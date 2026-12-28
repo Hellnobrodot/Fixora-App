@@ -38,7 +38,7 @@ type Product = {
   image_urls?: string[];
   brand?: string;
   category?: string;
-  stock_quantity?: number | null;
+  auction_enabled?:boolean;stock_quantity?: number | null;
   seller_name?: string;
   seller_profile?: {
     full_name?: string;
@@ -438,7 +438,7 @@ export default function Shop() {
           {filters.map((b, i) => {
             const results = getResults(i);
             return (
-              <View style={s.productViewport}>
+              <View key={b.label} style={s.productViewport}>
                 {loading ? (
                   <ActivityIndicator
                     color={colors.blue}
@@ -486,7 +486,7 @@ export default function Shop() {
                           {productPrice(product)}
                         </Text>
                         <Text style={s.seller}>
-                          {product.stock_quantity === 0
+                          {product.auction_enabled?"Auction · View bids":product.stock_quantity === 0
                             ? "Out of stock"
                             : product.seller_name ||
                               product.seller_profile?.full_name ||

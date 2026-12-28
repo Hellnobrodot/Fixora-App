@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Modal,
   StyleSheet,
   Text,
   TextInput,
@@ -76,7 +77,8 @@ export default function EditProfile() {
     setError("");
     try {
       await updateProfile({ ...draft, name: draft.name.trim() });
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/profile/me" as never);
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Could not save profile.",
@@ -153,31 +155,88 @@ export default function EditProfile() {
       setUploading(false);
     }
   };
-  const chooseProfileImage = (kind: "avatar" | "cover") => {
-    const imageName = kind === "avatar" ? "profile photo" : "cover photo";
-    Alert.alert(
-      kind === "avatar" ? "Update profile photo" : "Update cover photo",
-      `Choose where to get your ${imageName}.`,
-      [
-        {
-          text: "Camera",
-          onPress: () => {
-            void pickProfileImage(kind, "camera");
-          },
-        },
-        {
-          text: "Photo library",
-          onPress: () => {
-            void pickProfileImage(kind, "library");
-          },
-        },
-        { text: "Cancel", style: "cancel" },
-      ],
-    );
-  };
-
+  const [kind, chooseProfileImage] = useState<"avatar" | "cover" | null>(null);
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
+      {!!kind && (
+        <Modal
+          visible
+          animationType="slide"
+          onRequestClose={() => chooseProfileImage(null)}
+        >
+          <SafeAreaView
+            style={{ flex: 1, backgroundColor: "white", padding: 18 }}
+          >
+            <View style={s.header}>
+              <Text style={{ fontWeight: "800", fontSize: 22 }}>
+                {kind === "cover" ? "Cover photo" : "Profile photo"}
+              </Text>
+              <Pressable onPress={() => chooseProfileImage(null)}>
+                <Text style={{ fontSize: 17 }}>Cancel</Text>
+              </Pressable>
+            </View>
+            {(["library", "camera"] as const).map((mode) => (
+              <Pressable
+                key={mode}
+                style={{ paddingVertical: 18 }}
+                onPress={() => {
+                  chooseProfileImage(null);
+                  setTimeout(() => pickProfileImage(kind, mode), 350);
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 17,
+                    fontWeight: "700",
+                    color: colors.blue,
+                  }}
+                >
+                  {mode === "camera" ? "Take a photo" : "Upload from library"}
+                </Text>
+              </Pressable>
+            ))}
+            <ScrollView
+              contentContainerStyle={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                rowGap: 16,
+              }}
+            >
+              {Array.from({ length: kind === "cover" ? 10 : 16 }, (_, i) => {
+                const uri =
+                  "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/main/assets/identities/" +
+                  kind +
+                  i +
+                  ".jpg";
+                return (
+                  <Pressable
+                    key={uri}
+                    accessibilityLabel={kind + " " + (i + 1)}
+                    style={{ width: kind === "cover" ? "100%" : "23%" }}
+                    onPress={() => {
+                      setField(
+                        kind === "avatar" ? "avatarUrl" : "coverImageUrl",
+                        uri,
+                      );
+                      chooseProfileImage(null);
+                    }}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={{
+                        width: "100%",
+                        aspectRatio: kind === "cover" ? 2.5 : 1,
+                        borderRadius: kind === "cover" ? 18 : 80,
+                      }}
+                    />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      )}
       <KeyboardAvoidingView
         style={s.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

@@ -23,6 +23,7 @@ export function MediaPreview({
   paused = false,
   onSize,
   onProgress,
+  onFirstFrame,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -36,6 +37,7 @@ export function MediaPreview({
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
   onProgress?: (fraction: number) => void;
+  onFirstFrame?: () => void;
   onPlaybackEnd?: () => void;
 }) {
   return isVideoMedia(uri, mediaType) ? (
@@ -50,6 +52,7 @@ export function MediaPreview({
       paused={paused}
       onSize={onSize}
       onProgress={onProgress}
+      onFirstFrame={onFirstFrame}
       onPlaybackEnd={onPlaybackEnd}
     />
   ) : (
@@ -57,7 +60,7 @@ export function MediaPreview({
       onLoad={(e) =>
         onSize?.(e.nativeEvent.source.width, e.nativeEvent.source.height)
       }
-      fadeDuration={120}
+      fadeDuration={0}
       source={{ uri }}
       style={style as any}
       resizeMode={contentFit === "contain" ? "contain" : "cover"}
@@ -76,6 +79,7 @@ function AutoplayVideo({
   paused,
   onSize,
   onProgress,
+  onFirstFrame,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -88,6 +92,7 @@ function AutoplayVideo({
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
   onProgress?: (fraction: number) => void;
+  onFirstFrame?: () => void;
   onPlaybackEnd?: () => void;
 }) {
   if (!playing) {
@@ -157,6 +162,7 @@ function AutoplayVideo({
         paused={paused}
         onSize={onSize}
         onProgress={onProgress}
+        onFirstFrame={onFirstFrame}
         onPlaybackEnd={onPlaybackEnd}
       />
     </VideoPlayerErrorBoundary>
@@ -191,6 +197,7 @@ function AutoplayVideoPlayer({
   paused,
   onSize,
   onProgress,
+  onFirstFrame,
   onPlaybackEnd,
 }: {
   videoModule: any;
@@ -204,6 +211,7 @@ function AutoplayVideoPlayer({
   paused?: boolean;
   onSize?: (width: number, height: number) => void;
   onProgress?: (fraction: number) => void;
+  onFirstFrame?: () => void;
   onPlaybackEnd?: () => void;
 }) {
   const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
@@ -326,6 +334,7 @@ function AutoplayVideoPlayer({
   const VideoView = videoModule.VideoView;
   return (
     <VideoView
+      onFirstFrameRender={onFirstFrame}
       player={player}
       style={style}
       contentFit={contentFit}

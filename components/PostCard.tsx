@@ -1,3 +1,4 @@
+import { busy, persist } from "./writes";
 import { Insights } from "./Insights";
 import { PostOptions } from "./PostOptions";
 import { mediaRatio, pageHeight } from "./mediaSize";
@@ -54,7 +55,6 @@ import {
 import { isVideoMedia, MediaPreview } from "./MediaPreview";
 import { CarouselIndicator } from "./CarouselIndicator";
 
-const pendingLikes = new Set<string>();
 const changes = new Set<(id: string) => void>();
 const bubbleLayout = [
   { left: 24, drift: -28, rise: 88, rotate: "-18deg" },
@@ -176,7 +176,7 @@ export function PostCard({
   }, [postId]);
   const [liked, setLiked] = useState(initialLiked);
   const [reposted, setReposted] = useState(initialReposted);
-  const [repostSaving, setRepostSaving] = useState(false);
+
   const [saved, setSaved] = useState(initialSaved);
   const [likeCount, setLikeCount] = useState(Number(likes) || 0);
   const [repostCount, setRepostCount] = useState(Number(reposts) || 0);
@@ -199,8 +199,6 @@ export function PostCard({
   const repostedRef = useRef(initialReposted);
   const savedRef = useRef(initialSaved);
 
-  const repostPending = useRef(false);
-  const savePending = useRef(false);
   const likeRevision = useRef(0);
   const mediaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewerTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -268,7 +266,12 @@ export function PostCard({
     if (postId) {
       getPostInteractionState(postId)
         .then((state) => {
-          if (!active || likeRevision.current !== revisionAtStart) return;
+          if (
+            !active ||
+            busy(postId) ||
+            likeRevision.current !== revisionAtStart
+          )
+            return;
           setLikeCount(state.likes);
           setRepostCount(state.reposts);
           setCommentCount(state.comments);
@@ -336,11 +339,11 @@ export function PostCard({
   };
 
   const toggleLike = (imageIndex?: number) => {
-    if (!postId || pendingLikes.has(postId)) return;
+    if (!postId) return;
     const previous = likedRef.current;
     const next = !previous;
     const revision = ++likeRevision.current;
-    pendingLikes.add(postId);
+
     likedRef.current = next;
     setLiked(next);
     setLikeCount((count) => Math.max(0, count + (next ? 1 : -1)));
@@ -371,10 +374,7 @@ export function PostCard({
         });
       }
     }
-    void setPostLike(postId, next)
-      .then(() => {
-        changes.forEach((fn) => fn(postId));
-      })
+    void persist("like" + postId, () => setPostLike(postId, next))
       .catch((error) => {
         if (likeRevision.current === revision) {
           likedRef.current = previous;
@@ -387,7 +387,7 @@ export function PostCard({
         );
       })
       .finally(() => {
-        pendingLikes.delete(postId);
+        if (!busy(postId)) changes.forEach((fn) => fn(postId));
       });
   };
   const handleMediaTap = (index: number) => {
@@ -468,12 +468,11 @@ export function PostCard({
   };
 
   const toggleRepost = async () => {
-    if (repostPending.current) return;
+    const rev = ++likeRevision.current;
     const previous = repostedRef.current;
     const previousCount = repostCount;
     const next = !previous;
-    repostPending.current = true;
-    setRepostSaving(true);
+
     repostedRef.current = next;
     setReposted(next);
     setRepostCount((count) => Math.max(0, count + (next ? 1 : -1)));
@@ -491,8 +490,10 @@ export function PostCard({
       }),
     ]).start();
     try {
-      if (postId) await setPostRepost(postId, next);
+      if (postId)
+        await persist("share" + postId, () => setPostRepost(postId, next));
     } catch (error) {
+      if (rev !== likeRevision.current) return;
       repostedRef.current = previous;
       setReposted(previous);
       setRepostCount(previousCount);
@@ -501,8 +502,7 @@ export function PostCard({
         error instanceof Error ? error.message : "Please try again.",
       );
     } finally {
-      repostPending.current = false;
-      setRepostSaving(false);
+      if (postId && !busy(postId)) changes.forEach((fn) => fn(postId));
     }
   };
 
@@ -535,16 +535,17 @@ export function PostCard({
     }
   };
   const toggleSaved = async () => {
-    if (savePending.current) return;
+    const rev = ++likeRevision.current;
     const previous = savedRef.current;
     const next = !previous;
     savedRef.current = next;
     setSaved(next);
     if (!postId) return;
-    savePending.current = true;
+
     try {
-      await toggleSavedPost(postId, next);
+      await persist("save" + postId, () => toggleSavedPost(postId, next));
     } catch (error) {
+      if (rev !== likeRevision.current) return;
       savedRef.current = previous;
       setSaved(previous);
       Alert.alert(
@@ -552,7 +553,7 @@ export function PostCard({
         error instanceof Error ? error.message : "Please try again.",
       );
     } finally {
-      savePending.current = false;
+      if (!busy(postId)) changes.forEach((fn) => fn(postId));
     }
   };
   const closeFullscreenMedia = () => {
@@ -600,8 +601,8 @@ export function PostCard({
             <Heart
               size={21}
               strokeWidth={1.55}
-              fill="none"
-              color={liked ? colors.accent : inactiveColor}
+              fill={liked ? "#ed1744" : "none"}
+              color={liked ? "#ed1744" : inactiveColor}
             />
           </Animated.View>
           <Text style={liked ? styles.activeText : countStyle}>
@@ -629,7 +630,7 @@ export function PostCard({
         </Pressable>
         <Pressable
           onPress={() => void toggleRepost()}
-          disabled={repostSaving}
+
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={reposted ? "Remove reshare" : "Reshare post"}

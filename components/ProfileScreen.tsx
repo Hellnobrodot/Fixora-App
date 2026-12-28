@@ -16,7 +16,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { useWindowDimensions, Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal,useWindowDimensions, Alert, Share, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
@@ -35,7 +35,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const router = useRouter();
   const focused = useIsFocused();
   const { session } = useAuth();
-  const intro = useRef(new Animated.Value(0)).current;
+  const [photo,viewPhoto]=useState("");
   const x=useRef(new Animated.Value(0)).current,outer=useRef<ScrollView>(null); const pager=useRef<ScrollView>(null)
   const {width}=useWindowDimensions()
   const [heights,setHeights]=useState<Record<number,number>>({})
@@ -72,7 +72,6 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     setActivePostId(visibleVideo(postLayouts.current, videoIds, top, profileViewportHeight.current,record));
   };
 
-  useEffect(() => { Animated.spring(intro, { toValue: 1, damping: 17, stiffness: 105, mass: 0.8, useNativeDriver: true }).start(); }, [intro]);
   const targetProfileId = String(publicData?.profile?.id || profileId || session?.user.id || "");
   const isSelf = !profileId || profileId === session?.user.id || Boolean(publicData?.isSelf);
   useEffect(() => { if (!isSelf) return; return subscribeProfile(() => setProfile({ ...getProfile() })); }, [isSelf]);
@@ -80,7 +79,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   useEffect(() => {
     if(!focused)return;
     let mounted = true;
-    setPublicData(null);
+    setPublicData((old:any)=>old?.profile?.id===profileId?old:null);
     setLoading(true); setError("");
     if (!profileId || profileId === session?.user.id) {
       if (!session) { setLoading(false); return () => { mounted = false; }; }
@@ -110,7 +109,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     let active = true;
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
     listStories(targetProfileId).then(rows => {
-      if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId));
+      if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId).reverse());
     }).catch(() => { if (active) setActiveStories([]); });
     return () => { active = false; };
   }, [targetProfileId,focused,storiesVersion]);
@@ -142,7 +141,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const openMessage = () => {
     if (!targetProfileId || isSelf) return;
     if (!session?.user.id) { router.push("/sign-in" as never); return; }
-    router.push({ pathname: "/community", params: { messageTo: targetProfileId } } as never);
+    router.push({ pathname: "/chat", params: { messageTo: targetProfileId } } as never);
   };
 
   const displayProfile = !isSelf && publicData?.profile ? {
@@ -191,10 +190,10 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         <Text style={s.headerTitle}>Profile</Text>
         <View style={s.headerActions}><Pressable accessibilityLabel="Share profile" onPress={shareProfile} hitSlop={10}><Ionicons name="share-outline" size={22} color={colors.ink} /></Pressable>{!isSelf&&session&&<Pressable accessibilityLabel="Block member" onPress={()=>Alert.alert("Block member?","This removes follows and stops direct messages.",[{text:"Cancel"},{text:"Block",style:"destructive",onPress:async()=>{const {error}=await supabase.from("member_blocks").insert({blocked_id:targetProfileId});if(error&&error.code!=="23505")Alert.alert("Block failed",error.message);else router.back()}}])}><Ionicons name="person-remove" size={21} color={colors.ink}/></Pressable>}{isSelf&&<Pressable accessibilityLabel="Profile settings" onPress={()=>router.push("/profile/settings")} hitSlop={8}><Ionicons name="settings" size={22} color={colors.ink} /></Pressable>}</View>
       </View>
-      <Animated.View onLayout={event => { profileContentY.current = event.nativeEvent.layout.y; updateActivePost(); }} style={{ opacity: intro, transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}>
-        <View style={s.cover}>{displayProfile.coverImageUrl ? <Image source={{ uri: displayProfile.coverImageUrl }} style={s.coverImage} /> : null}<View style={s.coverOrb} /></View>
+      <Animated.View onLayout={event => { profileContentY.current = event.nativeEvent.layout.y; updateActivePost(); }}>
+        <Pressable onPress={()=>viewPhoto(displayProfile.coverImageUrl)} style={s.cover}>{displayProfile.coverImageUrl ? <Image source={{ uri: displayProfile.coverImageUrl }} style={s.coverImage} /> : null}</Pressable>
         <View style={s.identityBlock}>
-           <Pressable onPress={() => { if(activeStories[0])watch(true);else if(isSelf)addStory(true); }} accessibilityRole="button" accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={{ uri: displayProfile.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
+           <Pressable onPress={() => { if(activeStories[0]) Alert.alert(displayProfile.name,"",[{text:"View story",onPress:()=>watch(true)},{text:"View profile photo",onPress:()=>viewPhoto(displayProfile.avatarUrl)},{text:"Cancel",style:"cancel"}]);else viewPhoto(displayProfile.avatarUrl); }} accessibilityRole="button" onLongPress={()=>viewPhoto(displayProfile.avatarUrl)} accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={{ uri: displayProfile.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
           {isSelf&&session&&<Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={6} onPress={()=>addStory(true)} style={[s.avatarBadge,{left:75,top:12,width:29,height:29,borderRadius:15}]}><Ionicons name="add" color="white" size={21}/></Pressable>}
           <View style={s.nameRow}><Text style={s.name}>{displayProfile.name}</Text>{displayProfile.verified ? <View style={s.verified}><Ionicons name="checkmark" size={12} color="#fff" /></View> : isSelf ? <Pressable onPress={() => router.push("/profile/join" as never)} style={s.getVerified}><Ionicons name="checkmark-circle" size={15} color={colors.blue} /><Text style={s.getVerifiedText}>Get verified</Text></Pressable> : null}</View>
           {!!displayProfile.handle.trim() && <Text style={s.handle}>{displayProfile.handle}</Text>}
@@ -205,7 +204,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
           <View style={s.following}><Pressable onPress={() => openConnections("following")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.following + " following"}><Text style={s.followNumber}>{visibleStats.following}</Text><Text style={s.followLabel}> Following</Text></Pressable><Pressable onPress={() => openConnections("followers")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.followers + " followers"}><Text style={s.followNumber}>{visibleStats.followers}</Text><Text style={s.followLabel}> Followers</Text></Pressable></View>
           <View style={s.actions}>{isSelf ? <><Pressable onPress={shareProfile} style={s.secondaryButton}><Text style={s.secondaryText}>Share</Text></Pressable><Pressable onPress={() => router.push("/profile/edit" as never)} style={s.secondaryButton}><Text style={s.secondaryText}>Edit profile</Text></Pressable></> : <><Pressable onPress={openMessage} style={s.secondaryButton}><Text style={s.secondaryText}>Message</Text></Pressable><Pressable onPress={() => void toggleFollow()} style={[s.secondaryButton, s.publicFollow]}><Text style={[s.secondaryText, s.publicFollowText]}>{publicData?.isFollowing ? "Following" : "Follow"}</Text></Pressable></>}</View>
         </View>
-        {loading && <Text style={s.loading}>Loading profile…</Text>}
+        {loading && !displayProfile.name && <Text style={s.loading}>Loading profile…</Text>}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
         <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
@@ -218,6 +217,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
+    {!!photo&&<Modal visible animationType="fade" onRequestClose={()=>viewPhoto("")}><Pressable onPress={()=>viewPhoto("")} style={{flex:1,backgroundColor:"#09090c"}}><Image source={{uri:photo}} style={{flex:1}} resizeMode="contain"/><Text style={{position:"absolute",top:54,right:24,color:"white",fontSize:30}}>×</Text></Pressable></Modal>}
     {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {watching&&focused&&activeStories[0]&&<StoryViewer profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
@@ -243,12 +243,12 @@ function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, o
     {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
-function ShopTab({ profileId }: { profileId?: string }) {
+function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileProducts(profileId) : listMyProducts()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load products."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
-  return <View style={s.section}><SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <View key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></View>)}</View></View>;
+  return <View style={s.section}>{!profileId&&<Pressable onPress={()=>router.push("/vendor-shop" as never)}><Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my shop</Text></Pressable>}<SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <Pressable onPress={()=>router.push(("/product/"+item.id) as never)} key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></Pressable>)}</View></View>;
 }
 function ServicesTab({ profileId }: { profileId?: string }) {
   const [row, setRow] = useState<any>(null);
@@ -267,7 +267,7 @@ function ClassesTab({ profileId }: { profileId?: string }) {
   return <>{loading && <Text style={s.loading}>Loading tutorials…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="classes"/><SectionHead title="Class" copy="No tutorials published on this profile." /></View>}{!!items.length && <ListTab title="Class" copy="Tutorials published from this profile." items={items} />}</>;
 }
 function ListTab({ title, copy, items }: { title: string; copy: string; items: Array<{ title: string; meta: string; icon: keyof typeof Ionicons.glyphMap }> }) { return <View style={s.section}><SectionHead title={title} copy={copy} />{items.map(item => <Pressable key={item.title} style={s.listItem}><View style={s.listIcon}><Ionicons name={item.icon} size={21} color={colors.blue} /></View><View style={{ flex: 1 }}><Text style={s.productTitle}>{item.title}</Text><Text style={s.productMeta}>{item.meta}</Text></View></Pressable>)}</View>; }
-function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></View>; }
+function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View></View>; }
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.card }, content: { paddingBottom: 100 }, header: { height: 50, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.card }, headerTitle: { color: colors.ink, fontSize: 18, fontWeight: "800" }, headerActions: { flexDirection: "row", gap: 19 }, cover: { height: 106, backgroundColor: "#d4dce1", overflow: "hidden" }, coverImage: { width: "100%", height: "100%", position: "absolute" }, coverOrb: { width: 210, height: 210, borderRadius: 105, backgroundColor: "rgba(255,255,255,.23)", position: "absolute", right: -45, top: -90 }, identityBlock: { paddingHorizontal: 17, paddingBottom: 17, backgroundColor: colors.card }, avatarWrap: { width: 82, height: 82, borderRadius: 41, padding: 4, backgroundColor: colors.card, position: "absolute", top: -41, left: 17 }, avatarStoryRing: { borderWidth: 2, borderColor: colors.blue }, avatar: { width: "100%", height: "100%", borderRadius: 38 }, avatarPlaceholder: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, avatarBadge: { position: "absolute", right: -1, bottom: 3, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.card }, nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 47 },

@@ -1,3 +1,4 @@
+import { authorIndex } from "./storyFlow";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
@@ -57,13 +58,17 @@ export function StoryViewer(props: Props) {
       items.findIndex((s) => s.id === props.start),
     ),
   );
-  const item = items[index];
+  const [visible, show] = useState(index);
+  useEffect(() => {
+    for (const next of items.slice(index + 1, index + 3))
+      if (next.image && next.media_type !== "video")
+        Image.prefetch(next.image).catch(() => {});
+  }, [index, items]);
   const close = () => {
     props.close();
     props.refresh();
   };
-  if (!item) return null;
-  const group = items.filter((s) => s.author_id === item.author_id);
+  if (!items[index]) return null;
   return (
     <Modal
       visible
@@ -71,18 +76,39 @@ export function StoryViewer(props: Props) {
       animationType="fade"
       onRequestClose={close}
     >
-      <SafeAreaProvider>
-        <Frame
-          key={item.id}
-          {...props}
-          item={item}
-          group={group}
-          close={close}
-          move={(d) => {
-            if (index + d >= items.length) close();
-            else go(Math.max(0, index + d));
-          }}
-        />
+      <SafeAreaProvider style={{ backgroundColor: "#101114" }}>
+        {(index === visible ? [index] : [visible, index]).map((i) => {
+          const item = items[i],
+            active = i === index;
+          return (
+            <View
+              key={item.id}
+              pointerEvents={active ? "auto" : "none"}
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: i === visible ? 1 : 0 },
+              ]}
+            >
+              <Frame
+                {...props}
+                item={item}
+                active={active}
+                reveal={() => {
+                  if (active) show(i);
+                }}
+                group={items.filter((s) => s.author_id === item.author_id)}
+                close={close}
+                move={(d, swipe) => {
+                  if (!active) return;
+                  const target =
+                    swipe && !props.profile ? authorIndex(items, i, d) : i + d;
+                  if (target >= items.length) close();
+                  else go(Math.max(0, target));
+                }}
+              />
+            </View>
+          );
+        })}
       </SafeAreaProvider>
     </Modal>
   );
@@ -90,11 +116,19 @@ export function StoryViewer(props: Props) {
 function Frame({
   item,
   group,
+  active,
+  reveal,
   close,
   move,
   profile,
   onReply,
-}: Props & { item: Story; group: Story[]; move: (d: number) => void }) {
+}: Props & {
+  item: Story;
+  group: Story[];
+  active: boolean;
+  reveal: () => void;
+  move: (d: number, swipe?: boolean) => void;
+}) {
   const { session } = useAuth(),
     router = useRouter(),
     { width } = useWindowDimensions();
@@ -116,9 +150,18 @@ function Frame({
     ended = useRef(false),
     pending = useRef(false),
     done = useRef(false);
-  const paused = held || typing || away || sending;
+  const paused = !active || held || typing || away || sending;
   const video = item.media_type === "video",
     pos = group.findIndex((s) => s.id === item.id);
+  useEffect(() => {
+    if (!active) return;
+    if (loaded) {
+      reveal();
+      return;
+    }
+    const timeout = setTimeout(() => move(1), 15000);
+    return () => clearTimeout(timeout);
+  }, [active, loaded]);
   const advance = useRef(move);
   advance.current = move;
   const finish = useCallback(() => {
@@ -242,7 +285,8 @@ function Frame({
           muted={false}
           loop={false}
           paused={paused}
-          onSize={() => ready(true)}
+          onFirstFrame={() => ready(true)}
+          onSize={video ? undefined : () => ready(true)}
           onProgress={watch}
           onPlaybackEnd={videoDone}
         />
@@ -275,6 +319,11 @@ function Frame({
             return;
           }
           if (action === "close") close();
+          else if (
+            (action === "next" || action === "previous") &&
+            Math.abs(e.nativeEvent.pageX - x) > 55
+          )
+            move(action === "next" ? 1 : -1, true);
           else if (action === "next") finish();
           else if (action === "previous") move(-1);
           else if (action === "center") {
@@ -312,7 +361,7 @@ function Frame({
       </Animated.View>
       <SafeAreaView pointerEvents="box-none" style={{ flex: 1 }}>
         <KeyboardDock pointerEvents="box-none" style={{ flex: 1 }}>
-          <View style={{ backgroundColor: "#0006", padding: 12 }}>
+          <View style={{ padding: 12 }}>
             <View style={{ flexDirection: "row", gap: 4 }}>
               {group.map((g, i) => (
                 <View
@@ -384,7 +433,7 @@ function Frame({
             </View>
           </View>
           <View style={{ flex: 1 }} pointerEvents="none" />
-          <View style={{ padding: 14, backgroundColor: "#0006" }}>
+          <View style={{ padding: 14 }}>
             {item.media_type !== "text" && !!item.caption && (
               <Text numberOfLines={4} style={s.label}>
                 {item.caption}
@@ -450,7 +499,13 @@ const s = StyleSheet.create({
     fontSize: 32,
     textAlign: "center",
   },
-  label: { fontFamily: "JakartaBold", fontSize: 16, color: "white" },
+  label: {
+    textShadowColor: "#000",
+    textShadowRadius: 4,
+    fontFamily: "JakartaBold",
+    fontSize: 16,
+    color: "white",
+  },
   input: {
     flex: 1,
     minHeight: 48,

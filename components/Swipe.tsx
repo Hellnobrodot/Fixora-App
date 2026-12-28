@@ -136,10 +136,8 @@ export function SwipeProducts({
     ],
   }));
   const ink = useAnimatedStyle((): import("react-native").ViewStyle => ({
-    transform: [
-      { translateX: p.value * step },
-      { scaleX: 1 + 0.82 * Math.sin(Math.PI * (p.value % 1)) },
-    ],
+    width: step - 10 + step * 0.48 * Math.sin(Math.PI * (p.value % 1)),
+    left: 5 + p.value * step - step * 0.24 * Math.sin(Math.PI * (p.value % 1)),
   }));
   return (
     <View style={{ overflow: "hidden" }}>

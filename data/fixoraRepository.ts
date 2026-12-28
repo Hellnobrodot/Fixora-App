@@ -85,11 +85,12 @@ async function visibleMembers<T>(rows:T[],field:string):Promise<T[]>{
  const ids=new Set(data.map(row=>row.blocked_id))
  return rows.filter((row:any)=>!ids.has(row[field]))
 }
-export async function listCommunityFeed() {
+export async function listCommunityFeed(){return (await feedPage(0)).rows}
+export async function feedPage(offset:number) {
   requireSupabaseConfig();
   const { data, error } = await supabase.from("posts_feed").select("*")
-    .order("created_at", { ascending: false }).limit(50);
-  return visibleMembers(fail(error,data) as any[],"author_id");
+    .order("created_at", { ascending: false }).order("id",{ascending:false}).range(offset,offset+49);
+  return {rows:await visibleMembers(fail(error,data) as any[],"author_id"),more:data?.length===50};
 }
 
 export async function listComments(postId: string) {
@@ -429,7 +430,7 @@ export async function saveMyShopProfile(input: {
 
 export async function createVendorProduct(input: {
   name: string; price: number; description: string; category: string; image_urls: string[]; stock_quantity?: number;
-  is_auction?: boolean; auction_duration_days?: number; auction_ends_at?: string;
+  auction_enabled?: boolean; auction_duration_days?: number; auction_ends_at?: string;
 }) {
   const user_id = await currentUserId();
   const [applications, shop] = await Promise.all([listMyVendorApplications(), getMyShopProfile()]);
@@ -437,7 +438,7 @@ export async function createVendorProduct(input: {
     String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
   if (!approved || !shop?.id) throw new Error("Set up your approved vendor shop before publishing products.");
   if (input.image_urls.length < 4) throw new Error("Add at least four product photos before publishing.");
-  if (input.is_auction && (!Number.isInteger(input.auction_duration_days) || Number(input.auction_duration_days) < 1 || Number(input.auction_duration_days) > 6 || !input.auction_ends_at)) {
+  if (input.auction_enabled && (!Number.isInteger(input.auction_duration_days) || Number(input.auction_duration_days) < 1 || Number(input.auction_duration_days) > 6 || !input.auction_ends_at)) {
     throw new Error("Choose an auction duration from 1 to 6 days.");
   }
   const { data, error } = await supabase.from("products").insert({
@@ -448,7 +449,7 @@ export async function createVendorProduct(input: {
 
 export async function updateMyProduct(productId: string, input: {
   name: string; price: number; description: string; category: string; image_urls: string[]; stock_quantity?: number;
-  is_auction?: boolean; auction_duration_days?: number; auction_ends_at?: string;
+  auction_enabled?: boolean; auction_duration_days?: number; auction_ends_at?: string;
 }) {
   const seller_id = await currentUserId();
   if (!productId.trim()) throw new Error("Select a product to update.");
@@ -471,12 +472,12 @@ export async function placeProductBid(productId: string, amount: number) {
   const { data: product, error: productError } = await supabase.from("products").select("*")
     .eq("id", productId).eq("is_active", true).maybeSingle();
   if (productError) throw productError;
-  if (!product || !(product.is_auction || product.listing_type === "auction")) throw new Error("This listing is not an auction.");
+  if (!product || !(product.auction_enabled || product.listing_type === "auction")) throw new Error("This listing is not an auction.");
   if (product.seller_id === bidder_id) throw new Error("You cannot bid on your own listing.");
   const end = product.auction_ends_at || product.auction_end_at || product.ends_at;
   if (end && new Date(end).getTime() <= Date.now()) throw new Error("This auction has ended.");
   const bids = await listProductBids(productId) as any[];
-  const currentBid = bids.reduce((highest, bid) => Math.max(highest, Number(bid.amount) || 0), Number(product.price) || 0);
+  const currentBid = bids.reduce((highest, bid) => Math.max(highest, Number(bid.amount) || 0), Math.max(Number(product.current_bid)||0, Number(product.price)||0));
   if (amount <= currentBid) throw new Error(`Your bid must be higher than ${currentBid.toLocaleString()} GHS.`);
   const { data, error } = await supabase.from("product_bids").insert({
     product_id: productId, bidder_id, amount,
@@ -488,7 +489,7 @@ export function subscribeProductBids(productId: string, onChange: () => void) {
   requireSupabaseConfig();
   const channel = supabase.channel(`product-bids-${productId}`)
     .on("postgres_changes", {
-      event: "*", schema: "public", table: "product_bids", filter: `product_id=eq.${productId}`,
+      event: "*", schema: "public", table: "products", filter: `id=eq.${productId}`,
     }, onChange)
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
@@ -674,6 +675,7 @@ export async function addCartItem(productId: string, quantity = 1) {
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error("Quantity must be a positive whole number.");
   const product = await getProduct(productId);
   if (!product) throw new Error("This product is unavailable.");
+  if(product.auction_enabled)throw new Error("Place a bid to purchase auction listings.");
   if (product.stock_quantity != null && quantity > product.stock_quantity) {
     throw new Error("Requested quantity exceeds available stock.");
   }
@@ -715,7 +717,7 @@ export async function checkoutCart(deliveryAddress: string, deliveryFee = 0) {
   const customer_id = await currentUserId();
   const cart = await listMyCart();
   if (!cart.length) throw new Error("Your cart is empty.");
-  const unavailable = cart.find(item => !item.product?.is_active ||
+  const unavailable = cart.find(item => !item.product?.is_active || item.product.auction_enabled ||
     (item.product.stock_quantity != null && item.quantity > item.product.stock_quantity));
   if (unavailable) throw new Error(`${unavailable.product?.name ?? "An item"} is unavailable or out of stock.`);
   const currency = cart[0].product.currency || "GHS";

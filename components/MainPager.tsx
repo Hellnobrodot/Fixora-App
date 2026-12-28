@@ -1,3 +1,5 @@
+import {ChatWallpaper} from "./ChatWallpaper"
+import Store from "@react-native-async-storage/async-storage"
 import {CreateStory} from "./CreateStory"
 import {StoryViewer} from "./StoryViewer"
 import {Fragment} from "react"
@@ -25,7 +27,7 @@ import { useAuth } from "../data/AuthContext";
 import { getProfile as getStoredProfile, subscribeProfile } from "../data/profileStore";
 import {
   createPost, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
-  followingIds, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
+  followingIds, feedPage, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
   listMyVendorApplications, listProducts, listRepairers, listStories, markConversationRead, recordPostView,
   sendConversationMessage, subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
@@ -66,6 +68,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
   const [pageWidth, setPageWidth] = useState(0);
   const [activePageIndex, setActivePageIndex] = useState(initialIndex);
   const [visitedPages, setVisitedPages] = useState<Set<number>>(() => new Set([initialIndex]));
+  useEffect(()=>{const warm=setTimeout(()=>setVisitedPages(new Set([0,1,2,3])),400);return ()=>clearTimeout(warm)},[])
   const pageProgress = useRef(new Animated.Value(initialIndex)).current;
   const pageIndex = useRef(initialIndex);
   const trackPosition = useRef(new Animated.Value(0)).current;
@@ -80,8 +83,8 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
       return next;
     });
     pageProgress.stopAnimation();
-    pageProgress.setValue(selectedIndex);
-    trackPosition.setValue(-selectedIndex * pageWidth);
+    Animated.timing(pageProgress,{toValue:selectedIndex,duration:300,useNativeDriver:false}).start();
+    Animated.timing(trackPosition,{toValue:-selectedIndex*pageWidth,duration:300,easing:Easing.out(Easing.cubic),useNativeDriver:true}).start();
   }, [pageProgress, pageWidth, trackPosition]);
 
   useEffect(() => {
@@ -240,8 +243,8 @@ function StoryTile({ story, count = 1, onPress }: { story: CommunityStory; count
     <Text style={feedStyles.storyName} numberOfLines={2}>{story.name}</Text>
   </Pressable>;
 }
-function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSelected }: { onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
-  const slide = useRef(new Animated.Value(1)).current;
+export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
+  const slide = useRef(new Animated.Value(direct?0:1)).current;
   const [selected, setSelected] = useState<string | null>(initialSelected);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -351,11 +354,11 @@ function MessagesPage({ onClose, onOpenProfile, onUnreadCountChange, initialSele
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
       <KeyboardDock style={feedStyles.messageKeyboard}>
       <View style={feedStyles.messageHeader}>
-        <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? () => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
+        <Pressable onPress={assistantOpen ? () => setAssistantOpen(false) : selected ? direct?onClose:() => setSelected(null) : newMessageMode ? () => setNewMessageMode(false) : onClose} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         <View style={feedStyles.messageTitleWrap}><Text style={feedStyles.messageTitle}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : "Messages"}</Text>{(selected || assistantOpen) && <Text style={feedStyles.messageSubtitle}>{assistantOpen ? "Safe device repair advice" : "Conversation"}</Text>}</View>
         {!assistantOpen && !selected && !newMessageMode && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>
-      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}>
+      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/>
         <View style={feedStyles.chatIntro}>
           <Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={{ uri: active.other_user.avatar_url }} style={feedStyles.chatAvatar} /> : <View style={[feedStyles.chatAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
@@ -419,13 +422,31 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, []));
   const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
   const communityIsActive = isActive && routeFocused && appIsActive;
-  useFocusEffect(useCallback(()=>{let live=true;if(isActive)listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});if(isActive)listCommunityFeed().then(rows=>{if(live)setFeedRows(rows as any[])}).catch(()=>{});return ()=>{live=false}},[isActive]))
+  const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
+  const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
+  const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
+  const loadPage=useCallback(async(reset=false)=>{
+    if(!reset&&(fetching.current||cursor.current<0))return
+    const ticket=++epoch.current, offset=reset?0:cursor.current
+    fetching.current=true
+    try{
+      const {rows,more}=await feedPage(offset)
+      if(epoch.current!==ticket)return
+      cursor.current=more?offset+50:-1
+      setFeedRows(old=>reset?rows:[...old,...rows.filter(r=>!old.some(x=>x.id===r.id))])
+      markOffline(false)
+    }catch{if(ticket===epoch.current)markOffline(true)}
+    finally{if(ticket===epoch.current)fetching.current=false}
+  },[cacheKey])
+  useEffect(()=>{let active=true;setFeedRows([]);Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data)}}).catch(()=>{})
+   return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
+  useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
   const [story, setStory] = useState<CommunityStory | null>(null);
   const [stories, setStories] = useState<CommunityStory[]>([]);
   const storyGroups = Array.from(stories.reduce((groups, item) => {
     const key = item.author_id || item.id;
     const group = groups.get(key) || [];
-    group.push(item);
+    group.unshift(item);
     groups.set(key, group);
     return groups;
   }, new Map<string, CommunityStory[]>()).values());
@@ -443,6 +464,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, [communityIsActive,followingOnly,session?.user.id]);
   const feedList=useRef<ScrollView>(null)
   const [feedRows, setFeedRows] = useState<any[]>([]);
+  useEffect(()=>{if(cursor.current!==0&&!offline)void Store.setItem(cacheKey,JSON.stringify(feedRows.filter(r=>r.visibility==="public").slice(0,200))).catch(()=>{})},[feedRows,cacheKey,offline])
   const [activeFeedPostId, setActiveFeedPostId] = useState<string | null>(null);
   const [mediaViewer, setMediaViewer] = useState<MediaViewerSelection | null>(null);
   const postLayouts = useRef(new Map<string, { y: number; height: number }>());
@@ -480,6 +502,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   };
   const handleCommunityScroll = (event: any) => {
     onScroll(event);
+    const {contentSize,contentOffset,layoutMeasurement}=event.nativeEvent
+    if(!offline&&contentSize.height-contentOffset.y-layoutMeasurement.height<750)void loadPage()
     const nextY = Math.max(0, event.nativeEvent.contentOffset.y);
     feedScrollY.current = nextY; feedViewportHeight.current=event.nativeEvent.layoutMeasurement.height;
     checkVisiblePostViews();
@@ -633,7 +657,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
            {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={(id,index,uri)=>{recordPostViewOnce(id,"reels");openPostMedia(id,index,uri)}} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><Suggestions/></>}
            </Fragment>;
       })}
-      {!visiblePosts.length&&!query&&!followingOnly&&<Suggestions/>}
+      {offline?<Pressable onPress={()=>reload(n=>n+1)} style={{alignItems:"center",padding:22}}><Scene name="offline" width={146}/><Text style={{fontSize:18,fontWeight:"800"}}>Can’t refresh the feed</Text><Text style={{marginVertical:10}}>Check your connection for more posts.</Text><Text style={{color:colors.blue,fontWeight:"700"}}>Try again</Text></Pressable>:!visiblePosts.length&&!query&&!followingOnly&&<Suggestions/>}
       {!!query&&!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
@@ -641,7 +665,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
     {messagesOpen && <MessagesPage onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
     {storyPickerOpen&&<CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/>}
-    {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});listCommunityFeed().then(setFeedRows).catch(()=>Alert.alert("Reopen the feed to refresh"));listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
+    {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});void loadPage(true);listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
   </View>;
 }
 
@@ -841,7 +865,7 @@ const feedStyles = StyleSheet.create({
   chatAvatar: { width: 66, height: 66, borderRadius: 33 },
   chatName: { color: colors.ink, fontSize: 17, fontWeight: "800", marginTop: 10 },
   chatIntroText: { color: colors.muted, fontSize: 12, marginTop: 5 },
-  sentMessages: { flex: 1 },
+  sentMessages: { flex: 1,paddingHorizontal:9 },
   chatMessages: { flexGrow: 1, justifyContent: "flex-end", gap: 8, paddingBottom: 12 },
   sentBubble: { alignSelf: "flex-end", maxWidth: "82%", backgroundColor: colors.blue, borderRadius: 18, borderBottomRightRadius: 5, paddingHorizontal: 14, paddingVertical: 10 },
   receivedBubble: { alignSelf: "flex-start", backgroundColor: colors.soft, borderBottomRightRadius: 18, borderBottomLeftRadius: 5 },

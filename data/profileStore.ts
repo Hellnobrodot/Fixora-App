@@ -78,7 +78,7 @@ export async function updateProfile(changes: Partial<ProfileData>) {
   const username = changes.handle?.replace(/^@/, "");
   const row = await saveProfile({
     ...(changes.name !== undefined ? { full_name: changes.name } : {}),
-    ...(username !== undefined ? { username } : {}),
+    ...(username ? { username } : {}),
     ...(changes.bio !== undefined ? { bio: changes.bio } : {}),
     ...(changes.location !== undefined ? { location: changes.location } : {}),
     ...(changes.website !== undefined ? { website: changes.website } : {}),
@@ -90,8 +90,7 @@ export async function updateProfile(changes: Partial<ProfileData>) {
     } : {}),
   });
   profile = fromRow(row);
-  const rows = await listMyPosts().catch(() => null) as any[] | null;
-  if (rows) posts = fromPosts(rows);
+
   notify();
   return profile;
 }

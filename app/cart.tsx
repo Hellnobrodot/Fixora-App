@@ -82,6 +82,7 @@ export default function Cart() {
     0,
   );
   const changeQuantity = async (item: CartEntry, delta: number) => {
+    if (busyId) return;
     setBusyId(item.id);
     setError("");
     try {
@@ -95,7 +96,11 @@ export default function Cart() {
       }
       if (next < 1) await removeCartItem(item.id);
       else await updateCartQuantity(item.id, next);
-      setRefresh((value) => value + 1);
+      setCart((rows) =>
+        next < 1
+          ? rows.filter((r) => r.id !== item.id)
+          : rows.map((r) => (r.id === item.id ? { ...r, quantity: next } : r)),
+      );
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -122,15 +127,15 @@ export default function Cart() {
         <View style={s.header}>
           <IconButton name="chevron-back" onPress={() => router.back()} />
           <Text style={s.title}>Your basket</Text>
-          <View style={s.headerBag}>
-            <Ionicons name="bag-handle-outline" size={19} color={colors.ink} />
-          </View>
+          <View style={{ width: 42 }} />
         </View>
         {error ? <Text style={s.errorText}>{error}</Text> : null}
         {loading ? (
           <ActivityIndicator color={colors.blue} style={{ marginTop: 32 }} />
         ) : hasItem ? (
-          <Animated.View
+          <Animated.ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 32 }}
             style={{
               opacity: itemEntrance,
               transform: [
@@ -149,6 +154,11 @@ export default function Cart() {
               ],
             }}
           >
+            <Text
+              style={{ fontSize: 17, fontWeight: "700", marginVertical: 16 }}
+            >
+              Shopping bag · {cart.reduce((n, i) => n + i.quantity, 0)} items
+            </Text>
             {cart.map((item) => {
               const product = item.product;
               const image =
@@ -216,17 +226,17 @@ export default function Cart() {
             })}
             <View style={s.summary}>
               <View>
-                <Text style={s.summaryLabel}>SUBTOTAL</Text>
+                <Text style={s.summaryLabel}>Subtotal</Text>
                 <Text style={s.summaryValue}>{formatPrice(total)}</Text>
               </View>
-              <Text style={s.summaryHint}>Delivery calculated next</Text>
+              <Text style={s.summaryHint}>Review delivery at checkout</Text>
             </View>
             <Pressable
               disabled={Boolean(busyId)}
               onPress={() => router.push("/checkout" as never)}
               style={({ pressed }) => [s.cta, pressed && s.pressed]}
             >
-              <Text style={s.ctaText}>Choose pickup or delivery</Text>
+              <Text style={s.ctaText}>Checkout · {formatPrice(total)}</Text>
             </Pressable>
             <Pressable
               onPress={() => router.push("/shop" as never)}
@@ -234,7 +244,7 @@ export default function Cart() {
             >
               <Text style={s.keepText}>Continue shopping</Text>
             </Pressable>
-          </Animated.View>
+          </Animated.ScrollView>
         ) : (
           <ScrollView contentContainerStyle={s.empty}>
             <Scene name={error ? "offline" : "basket"} width={224} />

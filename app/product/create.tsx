@@ -17,6 +17,7 @@ export default function CreateProduct() {
   const [category, setCategory] = useState<string>(productCatalogCategories[0].value);
   const [brand, setBrand] = useState("Apple");
   const [model, setModel] = useState("");
+  const [stock,setStock]=useState("1");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [isAuction, setIsAuction] = useState(false);
@@ -39,9 +40,9 @@ export default function CreateProduct() {
       setCategory(nextCategory);
       setBrand(matchingBrand || "Other");
       setModel(matchingBrand ? String(product.name).slice(matchingBrand.length).trim() : String(product.name || ""));
-      setPrice(String(product.price ?? ""));
+      setStock(String(product.stock_quantity??0));setAuctionDays(product.auction_duration_days||3);setPrice(String(product.price ?? ""));
       setDescription(String(product.description || ""));
-      setIsAuction(Boolean(product.is_auction || product.listing_type === "auction"));
+      setIsAuction(Boolean(product.auction_enabled || product.listing_type === "auction"));
       const photos = Array.isArray(product.image_urls) ? product.image_urls : product.image_url ? [product.image_url] : [];
       setAssets(photos.slice(0, 4).map((uri: string) => ({ uri } as ImagePicker.ImagePickerAsset)));
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load this product."); })
@@ -63,6 +64,7 @@ export default function CreateProduct() {
 
   const publish = async () => {
     if (!category || !brand || !model || !description.trim() || !Number.isFinite(Number(price)) || Number(price) <= 0) { setError("Choose a category, brand, and model, then add a valid price and description."); return; }
+    if(!/^\d{1,7}$/.test(stock)){setError("Enter a whole number of units.");return;}
     if (assets.length < 4) { setError("Choose at least four product photos."); return; }
     setSaving(true); setError("");
     try {
@@ -74,7 +76,7 @@ export default function CreateProduct() {
       }));
       const input = {
         name: title, price: Number(price), description: description.trim(), category, image_urls,
-        is_auction: isAuction,
+        stock_quantity:isAuction?1:Number(stock),auction_enabled: isAuction,
         ...(isAuction ? {
           auction_duration_days: auctionDays,
           auction_ends_at: new Date(Date.now() + auctionDays * 24 * 60 * 60 * 1000).toISOString(),
@@ -110,6 +112,7 @@ export default function CreateProduct() {
         </View>
       </View>
       <View style={styles.titlePreview}><View style={{ flex: 1 }}><Text style={styles.titlePreviewLabel}>PRODUCT TITLE</Text><Text style={styles.titlePreviewValue}>{title || "Select a category, brand, and model"}</Text></View></View>
+      {!isAuction&&<><Text style={styles.label}>Units in stock</Text><TextInput style={styles.input} value={stock} keyboardType="number-pad" onChangeText={setStock} maxLength={7}/></>}
       <Text style={styles.label}>{isAuction ? "Starting bid (GHS)" : "Price (GHS)"}</Text><TextInput value={price} onChangeText={setPrice} placeholder="0.00" keyboardType="decimal-pad" style={styles.input} />
       <View style={styles.auctionCard}>
         <View style={styles.auctionHead}><View style={styles.auctionIcon}><Ionicons name="hammer" size={17} color="#fff" /></View><View style={{ flex: 1 }}><Text style={styles.auctionTitle}>Auction listing</Text><Text style={styles.auctionHint}>Your price becomes the starting bid</Text></View><Pressable onPress={() => setIsAuction(value => !value)} accessibilityRole="switch" accessibilityState={{ checked: isAuction }} style={[styles.toggle, isAuction && styles.toggleActive]}><View style={[styles.toggleKnob, isAuction && styles.toggleKnobActive]} /></Pressable></View>

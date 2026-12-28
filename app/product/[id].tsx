@@ -1,3 +1,4 @@
+import {useAuth} from "../../data/AuthContext";
 import { useEffect, useState } from "react";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { ActivityIndicator, ScrollView, Text, View, StyleSheet, Image, Pressable, TextInput, useWindowDimensions } from "react-native";
@@ -22,7 +23,7 @@ type Product = {
   shop_profile?: { shop_name?: string; logo_url?: string };
   category?: string;
   description?: string;
-  is_auction?: boolean;
+  current_bid?:number;bid_count?:number;auction_enabled?: boolean;
   listing_type?: string;
   auction_ends_at?: string;
   auction_end_at?: string;
@@ -39,6 +40,7 @@ export default function ProductDetails() {
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState(false);
+  const {session}=useAuth();
   const [bids, setBids] = useState<any[]>([]);
   const [bidInput, setBidInput] = useState("");
   const [placingBid, setPlacingBid] = useState(false);
@@ -61,17 +63,17 @@ export default function ProductDetails() {
     return () => { active = false; };
   }, [id]);
 
-  const isAuction = Boolean(product?.is_auction || product?.listing_type === "auction");
+  const isAuction = Boolean(product?.auction_enabled || product?.listing_type === "auction");
   const auctionEndsAt = product?.auction_ends_at || product?.auction_end_at || product?.ends_at || "";
   useEffect(() => {
     if (!isAuction || !id) { setBids([]); return; }
     let active = true;
-    const refresh = () => listProductBids(String(id)).then(rows => { if (active) setBids(rows as any[]); })
+    const refresh = () => getProduct(String(id)).then(row=>{if(active&&row)setProduct(row)})
       .catch(reason => { if (active) setActionError(reason instanceof Error ? reason.message : "Could not load auction bids."); });
     void refresh();
     const unsubscribe = subscribeProductBids(String(id), () => { void refresh(); });
     const timer = setInterval(() => setCountdownNow(Date.now()), 1000);
-    return () => { active = false; unsubscribe(); clearInterval(timer); };
+    const poll=setInterval(refresh,15000);return () => {clearInterval(poll); active = false; unsubscribe(); clearInterval(timer); };
   }, [id, isAuction]);
 
   const imageUrls = [...new Set([...(product?.image_urls || []), product?.image_url || product?.image || ""].filter(Boolean))];
@@ -89,7 +91,7 @@ export default function ProductDetails() {
     catch { return `${currency} ${amount.toLocaleString()}`; }
   };
   const startingPrice = Number(product?.price) || 0;
-  const currentBid = bids.reduce((highest, bid) => Math.max(highest, Number(bid.amount) || 0), startingPrice);
+  const currentBid = bids.reduce((highest, bid) => Math.max(highest, Number(bid.amount) || 0), Math.max(startingPrice,Number(product?.current_bid)||0));
   const formattedPrice = formatPrice(startingPrice);
   const auctionEndTime = auctionEndsAt ? new Date(auctionEndsAt).getTime() : Number.NaN;
   const hasAuctionEnd = Number.isFinite(auctionEndTime);
@@ -104,14 +106,14 @@ export default function ProductDetails() {
     const rest = seconds % 60;
     return `${days ? `${days}d ` : ""}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
   };
-  const addToBasket = async () => {
+  const addToBasket = async (buy=false) => {if(adding)return;if(!session)return router.push("/sign-in" as never);
     if (!product?.id) { setActionError("This product is not available to order yet."); return; }
     setAdding(true); setActionError("");
-    try { await addCartItem(product.id); router.push("/cart" as never); }
-    catch (reason) { setActionError(reason instanceof Error ? reason.message : "Could not add this item."); }
+    try { await addCartItem(product.id); router.push((buy?"/checkout":"/cart") as never); }
+    catch (reason) { setActionError((reason as any)?.message || "Could not add this item."); }
     finally { setAdding(false); }
   };
-  const placeBid = async () => {
+  const placeBid = async () => { if(!session)return router.push("/sign-in" as never);
     const amount = Number(bidInput);
     if (!Number.isFinite(amount) || amount <= currentBid) {
       setActionError(`Enter a bid higher than ${formatPrice(currentBid)}.`);
@@ -122,9 +124,9 @@ export default function ProductDetails() {
     try {
       await placeProductBid(String(id), amount);
       setBidInput("");
-      setBids(await listProductBids(String(id)) as any[]);
+      setProduct(await getProduct(String(id)));
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : "Could not place your bid.");
+      setActionError((reason as any)?.message || "Could not place your bid.");
     } finally { setPlacingBid(false); }
   };
 
@@ -143,23 +145,24 @@ export default function ProductDetails() {
         <View style={styles.titleRow}><View style={styles.titleCopy}><Text style={styles.name}>{product.name}</Text><Text style={styles.price}>{formattedPrice}</Text></View></View>
         <View style={styles.verified}><Ionicons name={isAuction ? "hammer-outline" : "storefront-outline"} size={16} color={colors.blue} /><Text style={styles.verifiedText}>{isAuction ? "Live auction" : product.stock_quantity === 0 ? "Out of stock" : "Listed by a Fixora vendor"}</Text></View>
         {isAuction && <View style={styles.auctionCard}>
-          <View style={styles.auctionTop}><View><Text style={styles.auctionEyebrow}>CURRENT BID</Text><Text style={styles.auctionPrice}>{formatPrice(currentBid)}</Text></View><View style={styles.bidCount}><Ionicons name="people-outline" size={16} color={colors.blue} /><Text style={styles.bidCountText}>{bids.length} {bids.length === 1 ? "bid" : "bids"}</Text></View></View>
+          <View style={styles.auctionTop}><View><Text style={styles.auctionEyebrow}>CURRENT BID</Text><Text style={styles.auctionPrice}>{formatPrice(currentBid)}</Text></View><View style={styles.bidCount}><Ionicons name="people-outline" size={16} color={colors.blue} /><Text style={styles.bidCountText}>{(product.bid_count||0)} {(product.bid_count||0) === 1 ? "bid" : "bids"}</Text></View></View>
           <View style={styles.auctionFooter}><View style={styles.countdownIcon}><Ionicons name="time-outline" size={16} color={auctionEnded ? colors.accent : colors.blue} /></View><View style={{ flex: 1 }}><Text style={styles.countdownLabel}>{auctionEnded ? "Auction ended" : hasAuctionEnd ? "Time remaining" : "Auction end unavailable"}</Text><Text style={[styles.countdownValue, auctionEnded && { color: colors.accent }]}>{hasAuctionEnd ? formatCountdown(remainingMs) : "—"}</Text></View><Text style={styles.startingBid}>Starts at {formatPrice(startingPrice)}</Text></View>
         </View>}
         <View style={styles.sellerRow}>
           {product.seller_profile?.avatar_url ? <Image source={{ uri: product.seller_profile.avatar_url }} style={styles.sellerAvatar} /> : <View style={[styles.sellerAvatar, styles.sellerAvatarFallback]}><Text style={styles.sellerInitial}>{String(seller).charAt(0)}</Text></View>}
           <View style={styles.sellerCopy}><Text style={styles.sellerLabel}>SELLER</Text><Text style={styles.sellerName}>{String(seller)}</Text></View>
-          {product.seller_profile?.id ? <View style={{ flexDirection: "row", gap: 7 }}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>View profile</Text></Pressable><Pressable onPress={() => router.push({ pathname: "/community", params: { messageTo: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>Message</Text></Pressable></View> : null}
+          {product.seller_profile?.id ? <View style={{ flexDirection: "row", gap: 7 }}><Pressable onPress={() => router.push({ pathname: "/profile/[id]", params: { id: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>View profile</Text></Pressable><Pressable onPress={() => router.push({ pathname: "/chat", params: { messageTo: product.seller_profile?.id } } as never)} style={styles.followButton}><Text style={styles.followText}>Message</Text></Pressable></View> : null}
         </View>
         <Text style={styles.heading}>About this item</Text>
         <Text style={styles.body}>{description}</Text>
         {specs.length ? <><Text style={styles.heading}>Specifications</Text><View style={styles.specGrid}>{specs.map(([label, value]) => <View key={label} style={styles.spec}><Text style={styles.specLabel}>{label}</Text><Text style={styles.specValue}>{value}</Text></View>)}</View></> : null}
-        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+
       </View>
     </ScrollView>
-    {isAuction
+    {!!actionError&&<Text accessibilityRole="alert" style={{color:"#bc1438",padding:12,fontSize:15}}>{actionError}</Text>}
+    {product.seller_profile?.id===session?.user.id&&session?<Pressable onPress={()=>router.push(("/product/create?edit="+product.id) as never)} style={{padding:18,backgroundColor:colors.blue,margin:15,borderRadius:26}}><Text style={{textAlign:"center",color:"white",fontSize:17,fontWeight:"700"}}>Edit listing and stock</Text></Pressable>:isAuction
       ? <View style={styles.auctionBidFooter}><TextInput value={bidInput} onChangeText={setBidInput} placeholder={`More than ${formatPrice(currentBid)}`} placeholderTextColor={colors.muted} keyboardType="decimal-pad" style={styles.bidInput} editable={!placingBid && !auctionEnded && hasAuctionEnd} accessibilityLabel="Your bid amount in Ghana cedis" /><Pressable disabled={placingBid || auctionEnded || !hasAuctionEnd} onPress={() => void placeBid()} style={[styles.placeBidButton, (placingBid || auctionEnded || !hasAuctionEnd) && styles.disabled]}><Ionicons name="hammer" size={17} color="#fff" /><Text style={styles.placeBidText}>{placingBid ? "Placing…" : auctionEnded ? "Auction ended" : "Place bid"}</Text></Pressable></View>
-      : <View style={styles.footer}><Pressable disabled={adding || product.stock_quantity === 0} testID="buy-now-button" onPress={addToBasket} style={styles.buyButton}><Text style={styles.buyText}>{product.stock_quantity === 0 ? "Out of stock" : adding ? "Adding…" : "Buy now"}</Text><Text style={styles.buyPrice}>{formattedPrice}</Text></Pressable><Pressable disabled={adding || product.stock_quantity === 0} testID="add-to-cart-button" onPress={addToBasket} style={styles.cartButton}><Ionicons name="bag-handle-outline" size={18} color="#fff" /><Text style={styles.cartText}>Add to cart</Text></Pressable></View>}
+      : <View style={styles.footer}><Pressable disabled={adding || product.stock_quantity === 0} testID="buy-now-button" onPress={()=>addToBasket(true)} style={styles.buyButton}><Text style={styles.buyText}>{product.stock_quantity === 0 ? "Out of stock" : adding ? "Adding…" : "Checkout"}</Text><Text style={styles.buyPrice}>{formattedPrice}</Text></Pressable><Pressable disabled={adding || product.stock_quantity === 0} testID="add-to-cart-button" onPress={()=>addToBasket()} style={styles.cartButton}><Ionicons name="bag-handle-outline" size={18} color="#fff" /><Text style={styles.cartText}>{product.stock_quantity===0?"Sold out":adding?"Adding…":"Add to cart"}</Text></Pressable></View>}
   </SafeAreaView>;
 }
 
