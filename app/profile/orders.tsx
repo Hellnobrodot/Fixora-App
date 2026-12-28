@@ -1,3 +1,4 @@
+import {useCachedRows} from "../../data/screenCache";
 import {OrderHelp} from "../../components/PurchaseSupport"
 import {Scene} from "../../components/Scene"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
@@ -10,8 +11,8 @@ import { listMyOrders } from "../../data/fixoraRepository";
 type Order = { id: string; order_number?: string; status?: string; created_at?: string; total?: number | string; currency?: string; delivery_address?: string; order_items?: Array<{ product_name?: string; quantity?: number }> };
 
 export default function Orders() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [orders,setOrders,cached,owner]=useCachedRows<Order>("Orders");
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -19,7 +20,7 @@ export default function Orders() {
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Could not load your orders."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [owner]);
   const formatPrice = (amount: number, currency = "GHS") => {
     try { return new Intl.NumberFormat("en-GH", { style: "currency", currency }).format(amount); }
     catch { return `${currency} ${amount.toLocaleString()}`; }

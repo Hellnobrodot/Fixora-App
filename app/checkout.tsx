@@ -26,7 +26,7 @@ type CartEntry = { id: string; quantity: number; product?: CartProduct | null };
 
 export default function Checkout() {
   const router = useRouter();
-  const {value:preference}=usePreference();
+  const {value:preference,selected}=usePreference();
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -178,7 +178,7 @@ export default function Checkout() {
         </>}
       </View>
 
-      <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{preference||"Choose"}</Text></Pressable>
+      <Pressable style={[styles.totalRow,{paddingVertical:16}]} onPress={()=>router.push("/profile/payments")}><Text style={styles.totalLabel}>Payment preference</Text><Text style={styles.deliveryValue}>{selected?selected.provider+(selected.last4?" · "+selected.last4:""):"Choose"}</Text></Pressable>
       <Safety/>
       {!!checkoutError && <Text accessibilityRole="alert" style={styles.error}>{checkoutError}</Text>}
       <Pressable

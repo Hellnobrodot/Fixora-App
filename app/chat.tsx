@@ -1,3 +1,6 @@
+import RouteErrorFallback from "../components/RouteErrorFallback";
+import {useAuth} from "../data/AuthContext";
+import {inbox} from "../data/chat";
 import {Pressable} from "../components/TouchFeedback";
 import { useState, useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,13 +12,16 @@ import { ChatWallpaper } from "../components/ChatWallpaper";
 export default function Chat() {
   const router = useRouter(),
     { messageTo } = useLocalSearchParams<{ messageTo: string }>();
-  const [id, set] = useState(""),
+  const uid=useAuth().session?.user.id||"";
+  const cached=inbox.get(uid)?.find(m=>m.other_user?.id===messageTo)?.id||"";
+  const [id, set] = useState(cached),
     [error, fail] = useState(false),
     [attempt, retry] = useState(0);
   useEffect(() => {
     let active = true;
     fail(false);
-    set("");
+    set(cached);
+    if(cached)return;
     getOrCreateConversation(messageTo)
       .then((v) => {
         if (active) set(v);
@@ -26,7 +32,7 @@ export default function Chat() {
     return () => {
       active = false;
     };
-  }, [messageTo, attempt]);
+  }, [messageTo, attempt,uid]);
   return (
     <SafeAreaView edges={["top","left","right"]} style={{ flex: 1, backgroundColor: "white" }}>
       <View style={{ flex: 1 }}>
@@ -56,4 +62,8 @@ export default function Chat() {
       </View>
     </SafeAreaView>
   );
+}
+
+export function ErrorBoundary({retry}:{retry:()=>void}) {
+ return <RouteErrorFallback title="Chat" retry={retry}/>;
 }

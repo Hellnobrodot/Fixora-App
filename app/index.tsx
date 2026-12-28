@@ -1,3 +1,4 @@
+import RouteErrorFallback from "../components/RouteErrorFallback";
 import {useEffect,useState} from "react";
 import Storage from "@react-native-async-storage/async-storage";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -37,3 +38,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
 });
+
+export function ErrorBoundary({retry}:{retry:()=>void}){
+ return <RouteErrorFallback title="Fixora" retry={retry}/>;
+}

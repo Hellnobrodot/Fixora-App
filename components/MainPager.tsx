@@ -85,6 +85,7 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
   const trackPosition = useRef(new Animated.Value(0)).current;
   const selectMenu = useCallback((target: number) => {
     const selectedIndex = Math.max(0, Math.min(menuRoutes.length - 1, target));
+    if(pageIndex.current===selectedIndex)return;
     pageIndex.current = selectedIndex;
     setActivePageIndex(selectedIndex);
     setVisitedPages(current => {
@@ -267,7 +268,23 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
   currentThread.current=selected;
   const [newMessageMode, setNewMessageMode] = useState(false);
   const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages,setMessages]=useState<any[]>(()=>threads.get(user+initialSelected)||[]);
+  const [earlier,showEarlier]=useState(false);
+  const [loadingOlder,older]=useState(false);
+  const expanded=useRef(false);
+  const latestReceipt=useRef("");
+  useEffect(()=>{expanded.current=false;showEarlier(false);latestReceipt.current=""},[selected]);
+  async function loadOlder(){
+    if(!selected||loadingOlder||!messages.length)return;
+    older(true);
+    try{
+      const rows=await listConversationMessages(selected,messages[0].created_at);
+      if(currentThread.current!==selected)return;
+      expanded.current=true;
+      setMessages(current=>[...rows,...current.filter(m=>!rows.some(r=>r.id===m.id))]);
+      showEarlier(rows.length===40);
+    }catch{setError("Unable to load older messages.")}finally{older(false)}
+  }
   const messagesScroll = useRef<ScrollView | null>(null);
   const [recipients, setRecipients] = useState<MessageRecipient[]>([]);
   const [recipientSearch, setRecipientSearch] = useState("");
@@ -301,12 +318,12 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     return unsubscribe;
   }, []);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => messagesScroll.current?.scrollToEnd({ animated: true }));
+    const frame = requestAnimationFrame(() => messagesScroll.current?.scrollToEnd({ animated: false }));
     return () => cancelAnimationFrame(frame);
-  }, [messages.length, selected]);
+  }, [messages[messages.length-1]?.id, selected]);
   useEffect(() => {
     if(!selected)setMessages([]);
-    else if(threads.has(user+selected))setMessages(threads.get(user+selected)!);
+    else if(!expanded.current)setMessages(threads.get(user+selected)||[]);
     setError("");
     if(!selected||!foreground||!focused)return;
     let live=true,version=0;
@@ -315,9 +332,17 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
       try{
         const rows=await listConversationMessages(selected!);
         if(!live||request!==version)return;
-        setMessages(prev=>{const tail=rows[rows.length-1];const pending=prev.filter(m=>m.conversation_id===selected&&m.is_mine&&tail&&m.created_at>tail.created_at);return [...rows,...pending]});
+        if(!expanded.current)showEarlier(rows.length===40);
+        setMessages(prev=>{
+          const tail=rows[rows.length-1];
+          if(!tail)return [];
+          const pending=prev.filter(m=>m.conversation_id===selected&&m.is_mine&&m.created_at>tail.created_at);
+          const history=expanded.current?prev.filter(m=>m.conversation_id===selected&&m.created_at<rows[0].created_at):[];
+          return [...history,...rows,...pending]
+        });
         const last=rows.filter(m=>!m.is_mine).pop();
-        if(last?.body&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
+        if(last?.body&&latestReceipt.current!==last.id&&!last.body.startsWith("🔒")&&AppState.currentState==="active"){
+          latestReceipt.current=last.id;
           await receipt(selected!,last.created_at,true);
           if(live)void loadConversations();
         }
@@ -337,23 +362,30 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
     });
     return () => { activeRequest = false; };
   }, [newMessageMode, recipientSearch]);
+  const picking=useRef(false);
   const openRecipient = async (recipient: MessageRecipient) => {
+    if(picking.current)return;
+    picking.current=true;
     try {
       setError("");
-      const conversationId = await getOrCreateConversation(recipient.id);
+      const conversationId=conversations.find(c=>c.other_user?.id===recipient.id)?.id||await getOrCreateConversation(recipient.id);
       setSelected(conversationId);
       void loadConversations();
       setNewMessageMode(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not start this conversation.");
-    }
+    }finally{picking.current=false}
   };
   const sendMessage = async (body:string) => {
     if(!selected||!body||sending||currentThread.current!==selected)return false;
     setSending(true);setError("");
     try{
       const sent=await sendConversationMessage(selected,body);
-      if(currentThread.current===selected)setMessages(rows=>rows.some(m=>m.id===sent.id)?rows:[...rows,{...sent,is_mine:true}]);
+      if(currentThread.current===selected){
+        const cached=threads.get(user+selected)||[];
+        if(!cached.some(m=>m.id===sent.id))threads.set(user+selected,[...cached.slice(-39),{...sent,is_mine:true}]);
+        setMessages(rows=>rows.some(m=>m.id===sent.id)?rows:[...rows,{...sent,is_mine:true}]);
+      }
       return true;
     }catch(e){setError(e instanceof Error?e.message:"Could not send message.");return false}
     finally{setSending(false)}
@@ -369,11 +401,12 @@ export function MessagesPage({ direct=false,onClose, onOpenProfile, onUnreadCoun
         {!assistantOpen && !selected && !newMessageMode && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
-        <ScrollView ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
+        <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
             <Text style={{backgroundColor:"white",padding:6,borderRadius:7,fontSize:12}}>{new Date(messages[0]?.created_at||Date.now()).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</Text>
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
           </View>
+          {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
           {messages.filter(m=>m.conversation_id===selected).map(message => {
             const storyReply = storyReplyParts(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");

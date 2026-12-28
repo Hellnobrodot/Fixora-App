@@ -1,3 +1,4 @@
+import {batchActivity} from "./batchActivity";
 import {sentSound} from "./chatSound";
 import {encodeBody,decodeBody,inbox,threads,receipt} from "./chat"
 import { isSupabaseConfigured, requireSupabaseConfig, supabase } from "../supabase";
@@ -112,27 +113,11 @@ export async function listComments(postId: string) {
   return comments.map(comment => ({ ...comment, author: byId.get(comment.author_id) ?? null }));
 }
 
-export async function getPostInteractionState(postId: string) {
-  const user_id = await currentUserId();
-  const [likes, comments, reposts, liked, reposted, saved] = await Promise.all([
-    supabase.from("post_likes").select("post_id", { count: "exact", head: true }).eq("post_id", postId),
-    supabase.from("comments").select("id,body,author:profiles!comments_author_id_fkey(full_name,username,avatar_url)", { count: "exact" }).eq("post_id", postId).order("created_at",{ascending:false}).limit(1),
-    supabase.from("post_reposts").select("post_id", { count: "exact", head: true }).eq("post_id", postId),
-    supabase.from("post_likes").select("post_id").eq("post_id", postId).eq("user_id", user_id).maybeSingle(),
-    supabase.from("post_reposts").select("post_id").eq("post_id", postId).eq("user_id", user_id).maybeSingle(),
-    supabase.from("saved_posts").select("post_id").eq("post_id", postId).eq("user_id", user_id).maybeSingle(),
-  ]);
-  const error = likes.error || comments.error || reposts.error || liked.error || reposted.error || saved.error;
-  if (error) throw error;
-  return {
-    likes: likes.count || 0,
-    comments: comments.count || 0,preview:comments.data?.[0],
-    reposts: reposts.count || 0,
-    liked: Boolean(liked.data),
-    reposted: Boolean(reposted.data),
-    saved: Boolean(saved.data),
-  };
-}
+export const getPostInteractionState=batchActivity(async ids=>{
+  const {data,error}=await supabase.rpc("fixora_post_activity",{post_ids:ids});
+  if(error)throw error;
+  return data;
+});
 
 export async function recordPostView(postId: string,origin:"feed"|"profile"|"reels"="feed") {
   const viewer_id = await currentUserId();
@@ -768,8 +753,16 @@ export async function askRepairAssistant(message: string, history: Array<{ role:
   };
 }
 
-export async function listMyConversations() {
-  const user_id = await currentUserId();
+const pendingInboxes=new Map<string,Promise<any[]>>();
+export async function listMyConversations(){
+ const uid=await currentUserId();
+ const existing=pendingInboxes.get(uid);
+ if(existing)return existing;
+ const request=fetchInbox(uid).finally(()=>pendingInboxes.delete(uid));
+ pendingInboxes.set(uid,request);
+ return request;
+}
+async function fetchInbox(user_id:string) {
   const {data,error}=await supabase.rpc("fixora_inbox");
   if(error)throw error;
   const rows=await Promise.all(data.map(async (item:any)=>{
@@ -786,12 +779,14 @@ export async function listMyConversations() {
   return rows;
 }
 
-export async function listConversationMessages(conversationId:string){
+export async function listConversationMessages(conversationId:string,before?:string){
  const user=await currentUserId();
- const {data,error}=await supabase.from("messages").select("*").eq("conversation_id",conversationId)
-  .is("deleted_at",null).order("created_at",{ascending:false}).limit(1000);
+ let query=supabase.from("messages").select("*").eq("conversation_id",conversationId).is("deleted_at",null);
+ if(before)query=query.lt("created_at",before);
+ const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(40);
  if(error)throw error;
  const rows=await Promise.all(data.reverse().map(async m=>({...m,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user})));
+ if(before)return rows;
  if(threads.size>=12)threads.delete(threads.keys().next().value!);
  threads.set(user+conversationId,rows);
  return rows;

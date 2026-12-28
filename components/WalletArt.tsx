@@ -20,6 +20,17 @@ import Svg, {
 import { FilledIcon } from "./FilledIcon";
 
 const logos: Record<string, number> = {
+  "Zenith Bank": require("../assets/payments/zenithbank.com.gh.png"),
+  "Universal Merchant Bank": require("../assets/payments/myumbbank.com.png"),
+  "UBA": require("../assets/payments/ubaghana.com.png"),
+  "Standard Chartered": require("../assets/payments/sc.com.png"),
+  "Société Générale Ghana": require("../assets/payments/societegenerale.com.gh.png"),
+  "OmniBSIC": require("../assets/payments/omnibsic.com.gh.png"),
+  "Fidelity Bank": require("../assets/payments/fidelitybank.com.gh.png"),
+  "Ecobank": require("../assets/payments/ecobank.com.png"),
+  "Consolidated Bank Ghana": require("../assets/payments/cbg.com.gh.png"),
+  "CalBank": require("../assets/payments/calbank.net.png"),
+  "ADB": require("../assets/payments/agricbank.com.png"),
   "MTN MoMo": require("../assets/payments/momo.png"),
   "Telecel Cash": require("../assets/payments/telecel.png"),
   "AT Money": require("../assets/payments/at.png"),
