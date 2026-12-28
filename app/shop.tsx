@@ -1,3 +1,4 @@
+import {Scene} from "../components/Scene"
 import { Search, SwipeProducts } from "../components/Swipe";
 import { canManageShop, matchesBrand } from "../components/shopFilters";
 import { useFocusEffect } from "expo-router";
@@ -495,9 +496,9 @@ export default function Shop() {
                       </Pressable>
                     ))}
                     {!results.length ? (
-                      <Text style={s.emptyText}>
+                      <View style={{width:"100%"}}><Scene name="search"/><Text style={s.emptyText}>
                         No products match this selection.
-                      </Text>
+                      </Text></View>
                     ) : null}
                   </View>
                 )}

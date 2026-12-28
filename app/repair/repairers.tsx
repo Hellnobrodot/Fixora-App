@@ -202,7 +202,7 @@ export default function MatchedRepairers() {
               backgroundColor: colors.soft,
             }}
           >
-            <Scene name="chat" />
+            <Scene name="repair" />
             <Text style={s.resultsTitle}>No approved repairers available</Text>
             <Text
               style={{

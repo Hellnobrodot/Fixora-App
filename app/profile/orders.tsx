@@ -40,7 +40,7 @@ export default function Orders() {
         </View></View>;
       })}
     </DetailSection>
-    {!loading && !error && orders.length === 0 ? <View style={detailStyles.empty}><Scene name="basket"/><Text style={detailStyles.emptyTitle}>No orders yet</Text><Text style={detailStyles.emptyCopy}>Your shop purchases will appear here.</Text></View> : null}
+    {!loading && !error && orders.length === 0 ? <View style={detailStyles.empty}><Scene name="orders"/><Text style={detailStyles.emptyTitle}>No orders yet</Text><Text style={detailStyles.emptyCopy}>Your shop purchases will appear here.</Text></View> : null}
   </ProfileDetailShell>;
 }
 

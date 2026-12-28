@@ -1,3 +1,4 @@
+import {Scene} from "../components/Scene"
 import { useCallback, useRef, useState } from "react";
 import {
   Alert,
@@ -399,7 +400,7 @@ export default function Delivery() {
         {historyError ? (
           <Text>Could not refresh requests.</Text>
         ) : (
-          !rows.length && <Text style={s.sub}>No requests yet.</Text>
+          !rows.length && <><Scene name="requests"/><Text style={s.sub}>No requests yet.</Text></>
         )}
         {rows.map((r) => (
           <A.View

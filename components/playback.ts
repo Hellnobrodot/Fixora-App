@@ -10,6 +10,7 @@ export function visibleVideo(
   let best = 0;
   let active: string | null = null;
   for (const [id, frame] of layouts) {
+    if (frame.height <= 0) continue;
     const visible =
       Math.min(frame.y + frame.height, top + viewport) - Math.max(frame.y, top);
     if (visible <= 0 || visible < Math.min(frame.height * 0.35, 140)) continue;

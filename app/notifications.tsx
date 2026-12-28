@@ -151,7 +151,7 @@ export default function Notifications() {
         )}
         {!loading && session && !items.length && !error && (
           <View style={styles.empty}>
-            <Scene name="chat" />
+            <Scene name="alerts" />
             <Text style={styles.emptyTitle}>You’re all caught up</Text>
             <Text style={styles.emptyCopy}>New updates will appear here.</Text>
           </View>

@@ -1,3 +1,6 @@
+import {Fragment} from "react"
+import {Suggestions,Reels} from "./Discover"
+import {Publish} from "./Publish"
 import {storyMedia} from "../data/storyMedia"
 import {SlideInRight,SlideOutRight} from "react-native-reanimated"
 import {Composer,KeyboardDock} from "./Composer"
@@ -115,7 +118,7 @@ function HomePage({ onScroll }: PageProps) {
   const router = useRouter();
   const { session } = useAuth();
   const { width } = useWindowDimensions();
-  const [repairers, setRepairers] = useState<any[]>([]);
+
   const [products, setProducts] = useState<any[]>([]);
   const [avatarUrl, setAvatarUrl] = useState(() => getStoredProfile().avatarUrl);
   const smallTileWidth = Math.floor((width - 36 - 16) / 3);
@@ -135,10 +138,10 @@ function HomePage({ onScroll }: PageProps) {
   }, [session?.user.id]);
   useEffect(() => {
     let active = true;
-    Promise.all([listRepairers(), listProducts()])
-      .then(([repairerRows, productRows]) => {
+    listProducts()
+      .then(productRows => {
         if (!active) return;
-        setRepairers(repairerRows as any[]);
+
         setProducts(productRows as any[]);
       })
       .catch(error => console.warn("Home listings unavailable:", error instanceof Error ? error.message : error));
@@ -170,24 +173,6 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/repair")} style={({ pressed }) => [homeTileStyles.bookTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.bookTitle}>Book a repairer</Text></Pressable>
     </View>
     <View style={homeTileStyles.tileRow}>{homeCategoryTiles.slice(3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
-    {repairers.length > 0 && <View style={homeStyles.popularSection}>
-      <SectionTitle title="Approved repairers" action="See all" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={homeStyles.listRow}>
-        {repairers.map(item => {
-          const id = String(item.user_id || item.profile?.id || item.id);
-          const name = item.business_name || item.profile?.full_name || item.profile?.username || "Repairer";
-          const image = item.profile?.avatar_url;
-          const area = item.service_area || item.profile?.location || "Location not listed";
-          const rating = Number(item.average_rating);
-          return <Pressable key={id} onPress={() => router.push({ pathname: "/profile/[id]", params: { id } } as never)} style={homeStyles.listCard}>
-            {image ? <Image source={{ uri: image }} style={homeStyles.listImage} /> : <View style={[homeStyles.listImage, homeStyles.listImageEmpty]}><Ionicons name="construct-outline" size={25} color={colors.blue} /></View>}
-            <Text style={homeStyles.listName} numberOfLines={1}>{name}</Text>
-            <Text style={homeStyles.listMeta} numberOfLines={1}>{area}</Text>
-            <Text style={homeStyles.listMeta}>{rating > 0 ? `★ ${rating.toFixed(1)}` : "Approved repairer"}</Text>
-          </Pressable>;
-        })}
-      </ScrollView>
-    </View>}
     {products.length > 0 && <View style={homeStyles.popularSection}>
       <SectionTitle title="Shop listings" action="Shop" />
       <View style={homeStyles.productRow}>{products.slice(0, 2).map(product => {
@@ -199,7 +184,7 @@ function HomePage({ onScroll }: PageProps) {
         </Pressable>;
       })}</View>
     </View>}
-  </ScrollView>;
+  <Suggestions/></ScrollView>;
 }
 
 function RepairPage({ onScroll }: PageProps) {
@@ -458,6 +443,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     });
     return () => {live=false};
   }, [communityIsActive,followingOnly,session?.user.id]);
+  const feedList=useRef<ScrollView>(null)
   const [feedRows, setFeedRows] = useState<any[]>([]);
   const [activeFeedPostId, setActiveFeedPostId] = useState<string | null>(null);
   const [mediaViewer, setMediaViewer] = useState<MediaViewerSelection | null>(null);
@@ -475,9 +461,6 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const composeFabVisibleRef = useRef(true);
   const composeFabOpacity = useRef(new Animated.Value(1)).current;
   const lastFeedScrollY = useRef(0);
-  const [postDraft, setPostDraft] = useState("");
-  const [postImages, setPostImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
-  const [uploadingPost, setUploadingPost] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [storyReplyText, setStoryReplyText] = useState("");
@@ -748,46 +731,6 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     });
     return () => subscription.remove();
   }, [story, messagesOpen, composeOpen, storyTextOpen, storyPickerOpen, searchOpen, storyReturn]);
-  const pickPostImages = async (source: "camera" | "library") => {
-    const permission = source === "camera"
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(source === "camera" ? "Camera access needed" : "Photo access needed",
-        source === "camera" ? "Allow camera access to take a post photo." : "Allow photo access to choose post photos.");
-      return;
-    }
-    const result = source === "camera"
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: true, selectionLimit: 4, quality: 0.85 });
-    if (!result.canceled) setPostImages(current => [...current, ...result.assets].slice(0, 4));
-  };
-  const publishPost = async () => {
-    const text = postDraft.trim();
-    if ((!text && !postImages.length) || uploadingPost) return;
-    setUploadingPost(true);
-    try {
-      const mediaUrls = await Promise.all(postImages.map(async (asset, index) => {
-        const extension = asset.fileName?.split(".").pop()?.toLowerCase() || asset.mimeType?.split("/")[1] || "jpg";
-        const uploaded = await uploadMediaFromUri(
-          "post-media",
-          `posts/${Date.now()}-${index}.${extension}`,
-          asset.uri,
-          asset.mimeType || (asset.type === "video" ? "video/mp4" : "image/jpeg"),
-        );
-        return getPublicMediaUrl("post-media", uploaded.path);
-      }));
-      await createPost(text, mediaUrls);
-      setPostDraft("");
-      setPostImages([]);
-      setComposeOpen(false);
-      setFeedRows(await listCommunityFeed() as any[]);
-    } catch (error) {
-      Alert.alert("Post not published", error instanceof Error ? error.message : "Please try again.");
-    } finally {
-      setUploadingPost(false);
-    }
-  };
   const posts = feedRows.map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
@@ -886,7 +829,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     return () => storyProgressValue.stopAnimation();
   }, [story?.id, story?.media_type, storyProgressValue]);
   return <View style={feedStyles.root}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
+    <ScrollView ref={feedList} showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
       <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
       {searchOpen && <Motion.View entering={SlideInRight.duration(330)} exiting={SlideOutRight.duration(230)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
       <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
@@ -896,14 +839,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
-        return <PostCard key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
+        return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
           mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyTextOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyTextOpen || storyPickerOpen)}
-           />;
+           />
+           {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={openPostMedia} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><Suggestions/></>}
+           </Fragment>;
       })}
-      {!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
+      {!visiblePosts.length&&!query&&!followingOnly&&<Suggestions/>}
+      {!!query&&!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={recordPostViewOnce}/>}
@@ -932,22 +878,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
             <Pressable onPress={() => { setStoryPickerOpen(false); setTimeout(()=>void createStoryFromLibrary("video"),350); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Upload a video story"><Ionicons name="videocam-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Video</Text></Pressable>
             <Pressable onPress={() => { setStoryPickerOpen(false); setStoryDraft(""); setStoryTextOpen(true); }} style={feedStyles.storyPickerOption} accessibilityRole="button" accessibilityLabel="Write a text story"><Ionicons name="text-outline" size={26} color={colors.blue} /><Text style={feedStyles.storyPickerOptionText}>Text</Text></Pressable>
 </View></Composer>}
-    {composeOpen&&<Composer close={()=>setComposeOpen(false)}>
-        <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Create post</Text><Pressable onPress={() => setComposeOpen(false)} hitSlop={8} accessibilityLabel="Close post composer"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
-        <TextInput autoFocus multiline value={postDraft} onChangeText={setPostDraft} placeholder="Share something with the community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />
-        <View style={feedStyles.composeMediaActions}>
-           <Pressable onPress={() => void pickPostImages("library")} style={feedStyles.addPhotoButton} accessibilityRole="button" accessibilityLabel="Choose photos or videos"><Ionicons name="images-outline" size={20} color={colors.blue} /><Text style={feedStyles.addPhotoText}>Photos & videos</Text></Pressable>
-           <Pressable onPress={() => void pickPostImages("camera")} style={feedStyles.addPhotoButton} accessibilityRole="button" accessibilityLabel="Take a photo"><Ionicons name="camera-outline" size={20} color={colors.blue} /><Text style={feedStyles.addPhotoText}>Camera</Text></Pressable>
-          <Text style={feedStyles.photoLimit}>{postImages.length}/4</Text>
-        </View>
-        {!!postImages.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.postPreviewRow}>
-          {postImages.map((asset, index) => <View key={`${asset.uri}-${index}`} style={feedStyles.postPreviewWrap}>
-             <MediaPreview uri={asset.uri} mediaType={asset.mimeType || (asset.type === "video" ? "video" : "image")} style={feedStyles.postPreview} contentFit="contain" />
-            <Pressable onPress={() => setPostImages(current => current.filter((_, itemIndex) => itemIndex !== index))} style={feedStyles.removePostPhoto} accessibilityLabel="Remove photo"><Ionicons name="close" size={13} color="#fff" /></Pressable>
-          </View>)}
-        </ScrollView>}
-        <View style={feedStyles.composeFooter}><Text style={feedStyles.composeHint}>{uploadingPost ? "Uploading photos…" : "Your post will appear in the community feed."}</Text><Pressable onPress={() => void publishPost()} disabled={(!postDraft.trim() && !postImages.length) || uploadingPost} style={[feedStyles.composeButton, ((!postDraft.trim() && !postImages.length) || uploadingPost) && feedStyles.composeButtonDisabled]} accessibilityRole="button" accessibilityLabel="Publish post"><Text style={feedStyles.composeButtonText}>{uploadingPost ? "Uploading…" : "Post"}</Text></Pressable></View>
-</Composer>}
+    {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});listCommunityFeed().then(setFeedRows).catch(()=>Alert.alert("Reopen the feed to refresh"));listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
     {storyTextOpen&&<Composer close={()=>setStoryTextOpen(false)}>
           <View style={feedStyles.composeHeader}><Text style={feedStyles.composeTitle}>Text story</Text><Pressable onPress={() => setStoryTextOpen(false)} hitSlop={8} accessibilityLabel="Close text story"><Ionicons name="close" size={22} color={colors.ink} /></Pressable></View>
           <TextInput autoFocus multiline value={storyDraft} onChangeText={setStoryDraft} placeholder="Write a story for your community..." placeholderTextColor={colors.muted} style={feedStyles.composeInput} textAlignVertical="top" />

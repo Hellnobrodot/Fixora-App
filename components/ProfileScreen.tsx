@@ -1,3 +1,4 @@
+import {Publish} from "./Publish"
 import {Composer} from "./Composer"
 import * as Picker from "expo-image-picker"
 import {getPublicMediaUrl,uploadMediaFromUri} from "../data/fixoraRepository"
@@ -165,27 +166,6 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     }
     updateActivePost();
   }, [layoutIds, tab]);
-  const [asset,attach]=useState<Picker.ImagePickerAsset>(),[sending,send]=useState(false)
-  async function choose(){
-    try{const result=await Picker.launchImageLibraryAsync({mediaTypes:["images","videos"],quality:.86})
-    if(!result.canceled)attach(result.assets[0])}catch{Alert.alert("Could not open media")}
-  }
-  const publish = async () => {
-    if ((!draft.trim()&&!asset)||sending) return;
-    send(true)
-    try {
-      const urls:string[]=[]
-      if(asset){const {mimeType,extension}=storyMedia(asset.type==="video"?"video":"image",asset)
-      const uploaded=await uploadMediaFromUri("post-media","posts/"+Date.now()+"."+extension,asset.uri,mimeType)
-      urls.push(getPublicMediaUrl("post-media",uploaded.path))}
-      await addProfilePost(draft.trim(),urls);
-      setDraft("");attach(undefined);setComposing(false);
-      void getMyProfileStats().then(setStats).catch(()=>{})
-      outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})
-    }catch(reason){ Alert.alert("Post not published", (reason as any)?.message||"Please try again."); }
-    finally{send(false)}
-  };
-
   if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.loading}>Loading profile…</Text></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 
@@ -227,12 +207,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
-    {isSelf&&composing&&<Composer close={()=>setComposing(false)}>
-    <View style={s.editorActions}><Text style={[s.sectionTitle,{flex:1}]}>Create post</Text><Pressable onPress={publish} disabled={sending} style={s.publish}><Text style={s.publishText}>{sending?"Publishing…":"Publish"}</Text></Pressable></View>
-    <TextInput autoFocus multiline value={draft} onChangeText={setDraft} style={[s.postInput,{fontSize:17,minHeight:112,maxHeight:210}]} placeholder="Share a repair, product, or lesson..."/>
-    {asset&&<Pressable onPress={()=>attach(undefined)}><Text style={s.sectionTitle}>{asset.fileName||"Attachment"}   ×</Text></Pressable>}
-    <Pressable onPress={choose} style={s.compose}><Ionicons name="images" size={22} color={colors.blue}/><Text style={s.sectionTitle}>Photo or video</Text></Pressable>
-    </Composer>}
+    {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
     {isSelf&&session&&tab==="Posts"&&!composing&&<Pressable onPress={()=>setComposing(true)} accessibilityLabel="Create a profile post" accessibilityRole="button" style={({pressed})=>({position:"absolute",right:18,bottom:32,width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable>}
   </SafeAreaView>;
 }
@@ -250,9 +225,9 @@ function Posts({ posts, profile, currentUserId, canCompose, activePostId, onSect
   useEffect(()=>{if(!focused)setViewer(null)},[focused]);
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
-    {posts.length === 0 && <View style={s.empty}><Scene name="saved"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
+    {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
-    {posts.map((post, index) => <PostCard onMediaOpen={mediaIndex=>setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) {
@@ -260,7 +235,7 @@ function ShopTab({ profileId }: { profileId?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileProducts(profileId) : listMyProducts()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load products."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
-  return <View style={s.section}><SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <Text style={s.emptyCopy}>No products listed.</Text>}<View style={s.shopGrid}>{rows.map(item => <View key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></View>)}</View></View>;
+  return <View style={s.section}><SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <View key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, s.avatarPlaceholder]} />}<Text style={s.productTitle}>{item.name}</Text><Text style={s.productMeta}>{item.stock_quantity ?? 0} in stock</Text><Text style={s.price}>{item.currency} {item.price}</Text></View>)}</View></View>;
 }
 function ServicesTab({ profileId }: { profileId?: string }) {
   const [row, setRow] = useState<any>(null);
@@ -268,7 +243,7 @@ function ServicesTab({ profileId }: { profileId?: string }) {
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? getRepairerProfile(profileId) : getMyRepairerProfile()).then(data => { if (mounted) setRow(data); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load services."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const items = (row?.services || []).map((title: string) => ({ title, meta: row.service_area || "", icon: "construct-outline" as const }));
-  return <>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><SectionHead title="Services" copy="No repair services listed on this profile." /></View>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
+  return <>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="services"/><SectionHead title="Services" copy="No repair services listed on this profile." /></View>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
 }
 function ClassesTab({ profileId }: { profileId?: string }) {
   const [rows, setRows] = useState<any[]>([]);
@@ -276,7 +251,7 @@ function ClassesTab({ profileId }: { profileId?: string }) {
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load tutorials."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const items = rows.map(row => ({ title: row.title, meta: `${row.difficulty || ""} · ${row.duration_minutes || 0} min`, icon: "school-outline" as const }));
-  return <>{loading && <Text style={s.loading}>Loading tutorials…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><SectionHead title="Class" copy="No tutorials published on this profile." /></View>}{!!items.length && <ListTab title="Class" copy="Tutorials published from this profile." items={items} />}</>;
+  return <>{loading && <Text style={s.loading}>Loading tutorials…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="classes"/><SectionHead title="Class" copy="No tutorials published on this profile." /></View>}{!!items.length && <ListTab title="Class" copy="Tutorials published from this profile." items={items} />}</>;
 }
 function ListTab({ title, copy, items }: { title: string; copy: string; items: Array<{ title: string; meta: string; icon: keyof typeof Ionicons.glyphMap }> }) { return <View style={s.section}><SectionHead title={title} copy={copy} />{items.map(item => <Pressable key={item.title} style={s.listItem}><View style={s.listIcon}><Ionicons name={item.icon} size={21} color={colors.blue} /></View><View style={{ flex: 1 }}><Text style={s.productTitle}>{item.title}</Text><Text style={s.productMeta}>{item.meta}</Text></View></Pressable>)}</View>; }
 function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></View>; }

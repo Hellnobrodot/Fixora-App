@@ -94,7 +94,7 @@ export function DetailEmpty({
 }) {
   return (
     <View style={styles.empty}>
-      <Scene name="saved"/>
+      <Scene name={emoji==="📚"?"learning":"saved"}/>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyCopy}>{copy}</Text>
     </View>

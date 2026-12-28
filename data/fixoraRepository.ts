@@ -110,7 +110,7 @@ export async function getPostInteractionState(postId: string) {
   const user_id = await currentUserId();
   const [likes, comments, reposts, liked, reposted, saved] = await Promise.all([
     supabase.from("post_likes").select("post_id", { count: "exact", head: true }).eq("post_id", postId),
-    supabase.from("comments").select("id", { count: "exact", head: true }).eq("post_id", postId),
+    supabase.from("comments").select("id,body,author:profiles!comments_author_id_fkey(full_name,username,avatar_url)", { count: "exact" }).eq("post_id", postId).order("created_at",{ascending:false}).limit(1),
     supabase.from("post_reposts").select("post_id", { count: "exact", head: true }).eq("post_id", postId),
     supabase.from("post_likes").select("post_id").eq("post_id", postId).eq("user_id", user_id).maybeSingle(),
     supabase.from("post_reposts").select("post_id").eq("post_id", postId).eq("user_id", user_id).maybeSingle(),
@@ -120,7 +120,7 @@ export async function getPostInteractionState(postId: string) {
   if (error) throw error;
   return {
     likes: likes.count || 0,
-    comments: comments.count || 0,
+    comments: comments.count || 0,preview:comments.data?.[0],
     reposts: reposts.count || 0,
     liked: Boolean(liked.data),
     reposted: Boolean(reposted.data),
@@ -263,10 +263,10 @@ export async function saveProfile(input: {
   return fail(error, data);
 }
 
-export async function createPost(body: string, mediaUrls: string[] = []) {
+export async function createPost(body: string, mediaUrls: string[] = [],options:{visibility?:string;comment_scope?:string;created_at?:string}={}) {
   const author_id = await currentUserId();
   const { data, error } = await supabase.from("posts").insert({
-    author_id, body: body.trim(), media_urls: mediaUrls,
+    ...options,author_id, body: body.trim(), media_urls: mediaUrls,
   }).select().single();
   return fail(error, data);
 }
@@ -397,7 +397,7 @@ export async function getRepairerProfile(userId: string) {
 
 export async function listMyPosts() {
   const author_id = await currentUserId();
-  const { data, error } = await supabase.from("posts").select("*")
+  const { data, error } = await supabase.from("posts_feed").select("*")
     .eq("author_id", author_id).order("created_at", { ascending: false });
   return fail(error, data);
 }
@@ -585,7 +585,7 @@ export async function listProfileTutorials(userId: string) {
 export async function getMyProfileStats() {
   const user_id = await currentUserId();
   const [posts, saved, orders, followers, following] = await Promise.all([
-    supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", user_id),
+    supabase.from("posts_feed").select("id", { count: "exact", head: true }).eq("author_id", user_id),
     supabase.from("saved_posts").select("post_id", { count: "exact", head: true }).eq("user_id", user_id),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", user_id),
     supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", user_id),
@@ -1092,4 +1092,12 @@ export async function removeMedia(
 
 export function supabaseConfigured() {
   return isSupabaseConfigured;
+}
+
+export async function suggestedPros(){
+ const [repairs,shops]=await Promise.all([listRepairers().catch(()=>[]),supabase.from("shop_profiles").select("user_id,shop_name,shop_avatar_url,banner_url,operating_area").limit(24)])
+ const candidates=[
+ ...repairs.map(r=>({id:String(r.user_id),role:"Repairer",area:r.service_area||r.profile?.location,photo:r.profile?.avatar_url,name:r.business_name||r.profile?.full_name||r.profile?.username})),
+ ...(shops.data||[]).map(r=>({id:String(r.user_id),role:"Vendor",area:r.operating_area,photo:r.shop_avatar_url||r.banner_url,name:r.shop_name}))]
+ return visibleMembers([...new Map(candidates.filter(r=>r.name&&r.id).map(r=>[r.id,r])).values()],"id")
 }

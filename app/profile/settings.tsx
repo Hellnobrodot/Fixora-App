@@ -164,7 +164,7 @@ export default function Settings() {
           onPress={() => open("Blocked users")}
         />
       </DetailSection>
-      <DetailSection title="Account">
+      <DetailSection title="Account"><SettingRow icon="archive" label="Manage posts" meta="Scheduled, archived and trashed posts" onPress={()=>router.push("/profile/manage-posts")}/>
         <SettingRow
           icon="person-outline"
           label="Edit profile"

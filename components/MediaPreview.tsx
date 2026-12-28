@@ -21,6 +21,7 @@ export function MediaPreview({
   loop = true,
   playing = true,
   paused = false,
+  onSize,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -32,6 +33,7 @@ export function MediaPreview({
   loop?: boolean;
   playing?: boolean;
   paused?: boolean;
+  onSize?: (width: number, height: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   return isVideoMedia(uri, mediaType) ? (
@@ -44,11 +46,15 @@ export function MediaPreview({
       loop={loop}
       playing={playing}
       paused={paused}
+      onSize={onSize}
       onPlaybackEnd={onPlaybackEnd}
     />
   ) : (
     <Image
-      fadeDuration={210}
+      onLoad={(e) =>
+        onSize?.(e.nativeEvent.source.width, e.nativeEvent.source.height)
+      }
+      fadeDuration={120}
       source={{ uri }}
       style={style as any}
       resizeMode={contentFit === "contain" ? "contain" : "cover"}
@@ -65,6 +71,7 @@ function AutoplayVideo({
   loop,
   playing,
   paused,
+  onSize,
   onPlaybackEnd,
 }: {
   uri: string;
@@ -75,6 +82,7 @@ function AutoplayVideo({
   loop: boolean;
   playing: boolean;
   paused?: boolean;
+  onSize?: (width: number, height: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   if (!playing) {
@@ -142,6 +150,7 @@ function AutoplayVideo({
         loop={loop}
         playing={playing}
         paused={paused}
+        onSize={onSize}
         onPlaybackEnd={onPlaybackEnd}
       />
     </VideoPlayerErrorBoundary>
@@ -174,6 +183,7 @@ function AutoplayVideoPlayer({
   loop,
   playing,
   paused,
+  onSize,
   onPlaybackEnd,
 }: {
   videoModule: any;
@@ -185,12 +195,30 @@ function AutoplayVideoPlayer({
   loop: boolean;
   playing: boolean;
   paused?: boolean;
+  onSize?: (width: number, height: number) => void;
   onPlaybackEnd?: () => void;
 }) {
   const player = videoModule.useVideoPlayer(uri, (videoPlayer: any) => {
     videoPlayer.loop = loop;
     videoPlayer.muted = muted;
   });
+  useEffect(() => {
+    if (!onSize) return;
+    const report = (track: any) => {
+      if (track?.size) onSize(track.size.width, track.size.height);
+    };
+    const track = player.addListener("videoTrackChange", (e: any) =>
+      report(e.videoTrack),
+    );
+    const load = player.addListener("sourceLoad", (e: any) =>
+      report(e.availableVideoTracks?.[0]),
+    );
+    report(player.videoTrack || player.availableVideoTracks?.[0]);
+    return () => {
+      track.remove();
+      load.remove();
+    };
+  }, [player, onSize]);
   const [foreground, setForeground] = useState(
     AppState.currentState !== "background",
   );

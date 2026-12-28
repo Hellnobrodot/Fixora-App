@@ -1,3 +1,6 @@
+import { PostOptions } from "./PostOptions";
+import { mediaRatio, pageHeight } from "./mediaSize";
+import { useWindowDimensions } from "react-native";
 import { Composer } from "./Composer";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import Motion, { FadeInUp } from "react-native-reanimated";
@@ -89,6 +92,9 @@ function formatPostTimestamp(value: string | undefined, now: number) {
 
 export function PostCard({
   postId,
+  onRemove,
+  onEdit,
+  gutter = 0,
   authorId,
   authorImage,
   commenterAvatar = "",
@@ -116,6 +122,9 @@ export function PostCard({
   viewerMedia = null,
 }: {
   postId?: string;
+  onRemove?: () => void;
+  onEdit?: (body: string) => void;
+  gutter?: number;
   authorId?: string;
   authorImage?: string;
   commenterAvatar?: string;
@@ -198,6 +207,22 @@ export function PostCard({
       (images?.length ? images : image ? [image] : []).filter(Boolean),
     ),
   ];
+  const { width: windowWidth } = useWindowDimensions();
+  const [cardWidth, measureWidth] = useState(0);
+  const width = cardWidth || windowWidth;
+  const [ratios, resize] = useState<Record<string, number>>({});
+  function measure(uri: string, w: number, h: number) {
+    const ratio = mediaRatio(w, h);
+    if (ratio)
+      resize((old) => (old[uri] === ratio ? old : { ...old, [uri]: ratio }));
+  }
+  const current = imageUris[previewMediaIndex] || imageUris[0] || "";
+  const mediaHeight = pageHeight(width, ratios[current], isVideoMedia(current));
+  const [previewComment, preview] = useState<any>();
+  const [removed, hide] = useState(false),
+    [edited, edit] = useState<string>(),
+    [expanded, more] = useState(false);
+  const caption = edited ?? text;
   const viewerCarouselUris = fullscreenMedia
     ? imageUris.filter((uri) => isVideoMedia(uri) === fullscreenMedia.isVideo)
     : [];
@@ -238,6 +263,7 @@ export function PostCard({
           setLikeCount(state.likes);
           setRepostCount(state.reposts);
           setCommentCount(state.comments);
+          preview(state.preview);
           likedRef.current = state.liked;
           setLiked(state.liked);
           repostedRef.current = state.reposted;
@@ -491,7 +517,11 @@ export function PostCard({
     } catch (error) {
       Alert.alert(
         "Comment not posted",
-        error instanceof Error ? error.message : "Please try again.",
+        (error as any)?.code === "42501"
+          ? "The author has limited who can comment."
+          : error instanceof Error
+            ? error.message
+            : "Please try again.",
       );
     }
   };
@@ -543,6 +573,7 @@ export function PostCard({
     typeof comment === "string" ? comment : String(comment?.body || "");
   const commentAuthor = (comment: any) =>
     comment?.author?.full_name || comment?.author?.username || "Fixora member";
+  const latest = topLevelComments[topLevelComments.length - 1] || previewComment;
   const renderActionBar = (inViewer = false) => {
     const inactiveColor = inViewer ? "#fff" : colors.muted;
     const countStyle = inViewer ? styles.viewerCount : styles.count;
@@ -673,11 +704,13 @@ export function PostCard({
     </View>
   );
 
+  if (removed) return null;
   return (
     <>
       {!viewerMedia ? (
         <Animated.View
           onLayout={(event) => {
+            measureWidth(event.nativeEvent.layout.width);
             if (postId) {
               const { y, height } = event.nativeEvent.layout;
               cardY.current = y;
@@ -685,7 +718,7 @@ export function PostCard({
               onPostLayout?.(postId, y + (m?.y ?? 0), m?.height ?? height);
             }
           }}
-          style={[styles.card, { opacity: entry }]}
+          style={[styles.card, { opacity: entry, marginHorizontal: -gutter }]}
         >
           <View pointerEvents="none" style={styles.bubbles}>
             {bubbleValues.map((value, index) => {
@@ -730,40 +763,75 @@ export function PostCard({
               );
             })}
           </View>
-          <Pressable
-            onPress={openProfile}
-            accessibilityRole="button"
-            accessibilityLabel={"View " + name + " profile"}
-            style={styles.head}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 16,
+              marginBottom: 10,
+            }}
           >
-            {authorImage ? (
-              <Image source={{ uri: authorImage }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, styles.avatarFallback]}>
-                <Ionicons name="person" size={18} color={colors.muted} />
+            <Pressable
+              onPress={openProfile}
+              accessibilityRole="button"
+              accessibilityLabel={"View " + name + " profile"}
+              style={[styles.head, { flex: 1 }]}
+            >
+              {authorImage ? (
+                <Image source={{ uri: authorImage }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]}>
+                  <Ionicons name="person" size={18} color={colors.muted} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <View style={styles.nameRow}>
+                  <Text style={styles.name}>{name}</Text>
+                  {verified && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>✓</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.handle}>
+                  {handle}
+                  {createdLabel ? " · " + createdLabel : ""}
+                </Text>
               </View>
+            </Pressable>
+            {postId && (
+              <PostOptions
+                id={postId}
+                owner={!!session && session.user.id === authorId}
+                saved={saved}
+                save={toggleSaved}
+                edit={(body) => {
+                  edit(body);
+                  onEdit?.(body);
+                }}
+                hide={() => {
+                  hide(true);
+                  if (postId) onPostLayout?.(postId, 0, 0);
+                  onRemove?.();
+                }}
+              />
             )}
-            <View style={{ flex: 1 }}>
-              <View style={styles.nameRow}>
-                <Text style={styles.name}>{name}</Text>
-                {verified && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>✓</Text>
-                  </View>
+          </View>
+          {!!caption?.trim() && (
+            <Pressable
+              disabled={caption.length <= 155}
+              onPress={() => more(!expanded)}
+            >
+              <Text style={styles.text}>
+                {!expanded && caption.length > 155
+                  ? caption.slice(0, 155) + "… "
+                  : caption}
+                {!expanded && caption.length > 155 && (
+                  <Text style={{ color: colors.muted }}>more</Text>
                 )}
-              </View>
-              <Text style={styles.handle}>
-                {handle}
-                {createdLabel ? " · " + createdLabel : ""}
               </Text>
-            </View>
-            <Ionicons
-              name="ellipsis-horizontal"
-              size={19}
-              color={colors.muted}
-            />
-          </Pressable>
-          <Text style={styles.text}>{text}</Text>
+            </Pressable>
+          )}
           {imageUris.length === 1 ? (
             <Pressable
               onLayout={measureMedia}
@@ -776,14 +844,12 @@ export function PostCard({
               }
               accessibilityHint="Double tap to like"
               testID="post-media-open-0"
-              style={[
-                styles.postImageTap,
-                isVideoMedia(imageUris[0]) && styles.postVideoTap,
-              ]}
+              style={[styles.postImageTap, { height: mediaHeight }]}
             >
               <MediaPreview
                 uri={imageUris[0]}
                 style={styles.postImage}
+                onSize={(w, h) => measure(imageUris[0], w, h)}
                 muted={false}
                 playing={
                   mediaPlaybackActive &&
@@ -791,7 +857,7 @@ export function PostCard({
                   !fullscreenMedia &&
                   !commentsOpen
                 }
-                contentFit="contain"
+                contentFit="cover"
               />
               {imageHeartOverlay(0)}
             </Pressable>
@@ -799,7 +865,14 @@ export function PostCard({
             <ScrollView
               onLayout={measureMedia}
               horizontal
-              snapToInterval={248}
+              pagingEnabled
+              style={{ height: mediaHeight }}
+              onScroll={(e) =>
+                setPreviewMediaIndex(
+                  Math.round(e.nativeEvent.contentOffset.x / width),
+                )
+              }
+              scrollEventThrottle={16}
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.postImageRow}
@@ -807,7 +880,7 @@ export function PostCard({
                 setPreviewMediaIndex(
                   Math.max(
                     0,
-                    Math.round(event.nativeEvent.contentOffset.x / 248),
+                    Math.round(event.nativeEvent.contentOffset.x / width),
                   ),
                 )
               }
@@ -815,7 +888,7 @@ export function PostCard({
                 setPreviewMediaIndex(
                   Math.max(
                     0,
-                    Math.round(event.nativeEvent.contentOffset.x / 248),
+                    Math.round(event.nativeEvent.contentOffset.x / width),
                   ),
                 )
               }
@@ -834,12 +907,13 @@ export function PostCard({
                   testID={"post-media-open-" + index}
                   style={[
                     styles.postImageMultipleTap,
-                    isVideoMedia(uri) && styles.postVideoMultipleTap,
+                    { width, height: mediaHeight },
                   ]}
                 >
                   <MediaPreview
                     uri={uri}
                     style={styles.postImageMultiple}
+                    onSize={(w, h) => measure(uri, w, h)}
                     muted={false}
                     playing={
                       mediaPlaybackActive &&
@@ -848,14 +922,53 @@ export function PostCard({
                       !commentsOpen &&
                       previewMediaIndex === index
                     }
-                    contentFit="contain"
+                    contentFit="cover"
                   />
                   {imageHeartOverlay(index)}
                 </Pressable>
               ))}
             </ScrollView>
           ) : null}
-          {renderActionBar()}
+          <View style={{ paddingHorizontal: 16 }}>
+            {renderActionBar()}
+            {latest && commentCount > 0 && (
+              <Pressable
+                onPress={toggleComments}
+                style={{ flexDirection: "row", gap: 9, marginTop: 12 }}
+              >
+                {latest.author?.avatar_url ? (
+                  <Image
+                    style={{ height: 34, width: 34, borderRadius: 17 }}
+                    source={{ uri: latest.author.avatar_url }}
+                  />
+                ) : (
+                  <Ionicons
+                    name="person-circle"
+                    size={34}
+                    color={colors.muted}
+                  />
+                )}
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: colors.soft,
+                    borderRadius: 18,
+                    padding: 12,
+                  }}
+                >
+                  <Text style={{ fontFamily: "JakartaBold", fontSize: 14 }}>
+                    {commentAuthor(latest)}
+                  </Text>
+                  <Text
+                    style={{ fontSize: 15, lineHeight: 21 }}
+                    numberOfLines={3}
+                  >
+                    {commentBody(latest)}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+          </View>
         </Animated.View>
       ) : (
         <View style={styles.mediaViewerRoot}>
@@ -1064,9 +1177,9 @@ const styles = StyleSheet.create({
   card: {
     position: "relative",
     backgroundColor: "#fff",
-    borderBottomWidth: 1,
+    borderBottomWidth: 6,
     borderBottomColor: colors.line,
-    paddingVertical: 18,
+    paddingVertical: 13,
   },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20 },
@@ -1092,27 +1205,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: colors.ink,
-    marginTop: 12,
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    marginBottom: 10,
   },
-  postImageTap: {
-    width: "100%",
-    height: 215,
-    borderRadius: radius.md,
-    overflow: "hidden",
-    position: "relative",
-  },
-  postVideoTap: { height: 330 },
+  postImageTap: { width: "100%", overflow: "hidden" },
   postImage: { width: "100%", height: "100%" },
-  postImageRow: { gap: 8 },
-  postImageMultipleTap: {
-    width: 240,
-    height: 215,
-    borderRadius: radius.md,
-    overflow: "hidden",
-    position: "relative",
-  },
-  postVideoMultipleTap: { height: 300 },
+  postImageRow: { gap: 0 },
+  postImageMultipleTap: { overflow: "hidden" },
   postImageMultiple: { width: "100%", height: "100%" },
   mediaViewerRoot: { flex: 1, backgroundColor: "#101114" },
   mediaViewerContent: { width: "100%", height: "100%" },

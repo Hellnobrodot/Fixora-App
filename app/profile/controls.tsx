@@ -73,7 +73,7 @@ const pages: Record<string, [string, string[]]> = {
   ],
 };
 export default function Controls() {
-  const { page } = useLocalSearchParams<{ page: string }>(),
+  const { page,post } = useLocalSearchParams<{ page: string;post?:string }>(),
     router = useRouter(),
     { session } = useAuth();
   const [copy, links] = pages[page] || pages["Privacy center"];
@@ -155,7 +155,7 @@ export default function Controls() {
           .from("member_requests")
           .insert({
             kind: deletion ? "deletion" : "problem",
-            details: deletion ? "Account deletion requested" : details.trim(),
+            details: deletion ? "Account deletion requested" : ((post?"Post "+post+"\n":"")+details.trim()).slice(0,2000),
           });
         if (error) throw error;
         done(true);
@@ -175,7 +175,7 @@ export default function Controls() {
       {!!error && <Text style={s.body}>{error}</Text>}
       {!busy && !error && !rows.length && page === "Blocked users" && (
         <View style={{ alignItems: "center" }}>
-          <Scene name="chat" />
+          <Scene name="blocked" />
           <Text style={s.body}>No blocked users</Text>
         </View>
       )}

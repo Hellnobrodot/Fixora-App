@@ -278,7 +278,7 @@ export default function ProfileConnectionsPage() {
               })}
               {!lists[key].length && (
                 <>
-                  <Scene name="chat" />
+                  <Scene name={key} />
                   <Text style={styles.empty}>
                     {key === "followers"
                       ? "No followers yet."
