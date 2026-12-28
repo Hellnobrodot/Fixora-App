@@ -46,7 +46,12 @@ export default function SignUp() {
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState(initialEmail || "");
-  const [country,choose]=useState(""),[picker,open]=useState(false),[search,find]=useState("");
+  const [country,choose]=useState(()=>{
+    try {
+      const zones:Record<string,string>={"Africa/Accra":"GH","Africa/Lagos":"NG","Africa/Nairobi":"KE","Africa/Kampala":"UG","Africa/Johannesburg":"ZA"};
+      return zones[Intl.DateTimeFormat().resolvedOptions().timeZone]||"";
+    }catch{return ""}
+  }),[picker,open]=useState(false),[search,find]=useState("");
   const [location, setLocation] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

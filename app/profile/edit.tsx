@@ -1,6 +1,7 @@
 import {Image} from "../../components/DeviceImage"
 import {Dialog as Alert} from "../../components/Dialogs"
-import {identitySource} from "../../components/identity"
+import { ProfilePhotoPreview } from "../../components/ProfilePhotoPreview";
+import {defaultsUrl, identitySource} from "../../components/identity"
 import {Places} from "../../components/Places"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useRouter } from "expo-router";
@@ -158,9 +159,11 @@ export default function EditProfile() {
       setUploading(false);
     }
   };
+  const [preview, setPreview] = useState("");
   const [kind, chooseProfileImage] = useState<"avatar" | "cover" | null>(null);
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
+      {!!preview && <ProfilePhotoPreview uri={preview} close={() => setPreview("")} />}
       {!!kind && (
         <Modal
           visible
@@ -200,6 +203,9 @@ export default function EditProfile() {
             ))}
             <ScrollView
               contentContainerStyle={{
+                width: "100%",
+                maxWidth: 400,
+                alignSelf: "center",
                 flexDirection: "row",
                 flexWrap: "wrap",
                 justifyContent: "space-between",
@@ -207,16 +213,15 @@ export default function EditProfile() {
               }}
             >
               {Array.from({ length: kind === "cover" ? 10 : 16 }, (_, i) => {
-                const uri =
-                  "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/main/assets/identities/" +
-                  kind +
-                  i +
-                  ".jpg";
+                const uri = defaultsUrl + kind + i + ".jpg";
+                const selected = (kind === "avatar" ? draft.avatarUrl : draft.coverImageUrl) === uri;
                 return (
                   <Pressable
                     key={uri}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     accessibilityLabel={kind + " " + (i + 1)}
-                    style={{ width: kind === "cover" ? "100%" : "23%" }}
+                    style={kind === "cover" ? s.coverTile : s.avatarTile}
                     onPress={() => {
                       setField(
                         kind === "avatar" ? "avatarUrl" : "coverImageUrl",
@@ -227,12 +232,10 @@ export default function EditProfile() {
                   >
                     <Image
                       source={identitySource(uri)}
-                      style={{
-                        width: "100%",
-                        aspectRatio: kind === "cover" ? 2.5 : 1,
-                        borderRadius: kind === "cover" ? 18 : 80,
-                      }}
+                      resizeMode="contain"
+                      style={s.tileImage}
                     />
+                    {selected && <View pointerEvents="none" style={s.selectedTile} />}
                   </Pressable>
                 );
               })}
@@ -272,13 +275,21 @@ export default function EditProfile() {
             </Pressable>
           </View>
           <View style={s.cover}>
-            {draft.coverImageUrl ? (
-              <Image
-                source={identitySource(draft.coverImageUrl)}
-                style={s.coverImage}
-              />
-            ) : null}
+            {!!draft.coverImageUrl && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View cover photo"
+                style={StyleSheet.absoluteFill}
+                onPress={() => setPreview(draft.coverImageUrl)}
+              >
+                <Image
+                  source={identitySource(draft.coverImageUrl)}
+                  style={s.tileImage}
+                />
+              </Pressable>
+            )}
             <Pressable
+              accessibilityRole="button"
               accessibilityLabel="Change cover photo"
               style={s.coverCamera}
               onPress={() => chooseProfileImage("cover")}
@@ -417,10 +428,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  coverImage: { position: "absolute", width: "100%", height: "100%" },
+  avatarTile: { width: "22%", aspectRatio: 1, borderRadius: 16, overflow: "hidden" },
+  coverTile: { width: "100%", aspectRatio: 2.5, borderRadius: 16, overflow: "hidden" },
+  tileImage: { width: "100%", height: "100%" },
+  selectedTile: { ...StyleSheet.absoluteFillObject, borderWidth: 3, borderColor: colors.blue, borderRadius: 16 },
   coverCamera: {
-    width: 53,
-    height: 53,
+    position: "absolute",
+    top: 10,
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(0,0,0,0.48)",
     alignItems: "center",
     justifyContent: "center",
   },

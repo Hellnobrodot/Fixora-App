@@ -140,9 +140,10 @@ function decode(raw: string | null, country: string): Wallet {
 export function usePreference() {
   const { session } = useAuth();
   const meta = session?.user.user_metadata;
-  const initial = registrationCountry(
-    String(meta?.country || meta?.country_code || meta?.location || ""),
-  );
+  const initial =
+    [meta?.country, meta?.country_code, meta?.location]
+      .map((value) => registrationCountry(String(value || "")))
+      .find(Boolean) || "GH";
   const key = session ? "payment-preference:" + session.user.id : "";
   const [state, set] = useState<{
     key: string;

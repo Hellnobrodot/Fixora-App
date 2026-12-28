@@ -1,12 +1,11 @@
-import {Dialog as Alert} from "./Dialogs"
+import { Dialog as Alert } from "./Dialogs";
 import { useState, useEffect, useCallback } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import {
   View,
   Text,
   Modal,
-
-  Linking,
+  Platform,
   Switch,
   TextInput,
   StyleSheet,
@@ -14,10 +13,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Radio, Calendar, EyeOff, Video, X } from "lucide-react-native";
-import { supabase, supabaseConfig } from "../supabase";
+import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 import { listMessageRecipients } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
+import { LiveStage } from "./LiveStage";
 type Room = {
   id: string;
   title: string;
@@ -41,7 +41,7 @@ export function LiveRooms({
     [open, show] = useState(false),
     [privacy, hide] = useState(false),
     [title, type] = useState(""),
-    [record, save] = useState(false),
+    [stage, setStage] = useState<{ room?: Room }>(),
     [date, when] = useState(""),
     [later, schedule] = useState(false),
     [busy, lock] = useState(false),
@@ -81,6 +81,12 @@ export function LiveRooms({
         "Choose a future date",
         "Use local time, for example 2027-03-18 17:30.",
       );
+    if (!scheduled) {
+      if (Platform.OS !== "android")
+        return Alert.alert("Live is available on Android");
+      setStage({ room });
+      return;
+    }
     lock(true);
     try {
       const { data, error } = await supabase.rpc("fixora_live_ticket", {
@@ -100,14 +106,6 @@ export function LiveRooms({
         );
         return;
       }
-      await Linking.openURL(
-        "https://fixora-live.minimarigold1024.chatgpt.site/#ticket=" +
-          encodeURIComponent(data) +
-          "&key=" +
-          encodeURIComponent(supabaseConfig.publishableKey) +
-          "&record=" +
-          (record ? "1" : "0"),
-      );
     } catch (e: any) {
       Alert.alert(
         "Could not open Live",
@@ -142,6 +140,18 @@ export function LiveRooms({
       </Pressable>
     );
   }
+  if (stage)
+    return (
+      <LiveStage
+        roomId={stage.room?.id}
+        host={!stage.room || stage.room.host === uid}
+        title={stage.room?.title || title.trim() || "Live on Fixora"}
+        close={() => {
+          setStage(undefined);
+          void reload();
+        }}
+      />
+    );
   if (profile)
     return rooms.length ? (
       <ScrollView horizontal>{rooms.map(card)}</ScrollView>
@@ -199,9 +209,9 @@ export function LiveRooms({
                   <Text
                     style={{ color: "white", fontSize: 16, lineHeight: 23 }}
                   >
-                    Your browser opens a private camera preview. When you go
-                    live, signed-in members can watch unless you’ve hidden your
-                    story from them.
+                    Preview your camera privately in Fixora. When you go live,
+                    signed-in members can watch unless you’ve hidden your story
+                    from them.
                   </Text>
                 </View>
                 <TextInput
@@ -232,15 +242,7 @@ export function LiveRooms({
                       style={s.input}
                     />
                   </>
-                ) : (
-                  <View style={s.setting}>
-                    <Text style={[s.copy, { flex: 1 }]}>
-                      Offer a recording to download after Live (first 10
-                      minutes)
-                    </Text>
-                    <Switch value={record} onValueChange={save} />
-                  </View>
-                )}
+                ) : null}
                 <Pressable
                   disabled={busy}
                   onPress={() => launch()}

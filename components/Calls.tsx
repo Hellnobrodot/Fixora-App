@@ -1,5 +1,5 @@
-import {Image} from "./DeviceImage"
-import {Dialog as Alert} from "./Dialogs"
+import { Image } from "./DeviceImage";
+import { Dialog as Alert } from "./Dialogs";
 import React, {
   createContext,
   useCallback,
@@ -10,7 +10,9 @@ import React, {
 } from "react";
 import {
   AppState,
-
+  Animated,
+  PanResponder,
+  useWindowDimensions,
   Modal,
   Text,
   Vibration,
@@ -25,6 +27,7 @@ import { identitySource } from "./identity";
 import { Pressable } from "./TouchFeedback";
 
 type Call = {
+  parent_id?: string | null;
   id: string;
   caller: string;
   callee: string;
@@ -46,6 +49,7 @@ export function Calls({ children }: React.PropsWithChildren) {
     [peer, identify] = useState<Peer>(),
     [pending, wait] = useState(false);
   const active = useRef<Call | null>(null),
+    answering = useRef<string | null>(null),
     starting = useRef(false);
   const sync = useCallback((c: Call | null) => {
     active.current = c;
@@ -57,6 +61,8 @@ export function Calls({ children }: React.PropsWithChildren) {
       const old = active.current;
       if (
         !old &&
+        !starting.current &&
+        Date.parse(c.created_at) > Date.now() - 45000 &&
         c.callee === uid &&
         c.state === "ringing" &&
         AppState.currentState === "active"
@@ -72,8 +78,11 @@ export function Calls({ children }: React.PropsWithChildren) {
             if (data && active.current?.id === c.id) identify(data);
           });
       } else if (old?.id === c.id && old.state !== c.state) {
-        if (c.state === "accepted") sync(c);
-        else if (c.state !== "ringing") {
+        if (c.state === "accepted") {
+          // Another device may have answered. Only the accepting phone opens media.
+          if (c.caller === uid) sync(c);
+          else if (answering.current !== c.id) sync(null);
+        } else if (c.state !== "ringing") {
           sync(null);
           if (c.state === "declined") Alert.alert("Call declined");
         }
@@ -85,8 +94,21 @@ export function Calls({ children }: React.PropsWithChildren) {
     sync(null);
     if (!uid) return;
     let live = true;
-    function check() {
-      if (AppState.currentState !== "active" || active.current) return;
+    function check(state = AppState.currentState) {
+      if (state !== "active") return;
+      const existing = active.current;
+      if (existing) {
+        void supabase
+          .from("fixora_calls")
+          .select("*")
+          .eq("id", existing.id)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (live && data && active.current?.id === existing.id)
+              update(data);
+          });
+        return;
+      }
       void supabase
         .from("fixora_calls")
         .select("*")
@@ -112,6 +134,7 @@ export function Calls({ children }: React.PropsWithChildren) {
       .subscribe((status) => {
         if (status === "SUBSCRIBED") check();
       });
+    check();
     const sub = AppState.addEventListener("change", check);
     return () => {
       live = false;
@@ -152,16 +175,19 @@ export function Calls({ children }: React.PropsWithChildren) {
           if (data && active.current?.id === call.id) update(data);
         });
     }, 2600);
-    const timer = setTimeout(() => {
-      if (active.current?.state === "ringing") {
-        sync(null);
-        if (outgoing)
-          Alert.alert(
-            "No answer",
-            "The other person needs Fixora open with calling enabled.",
-          );
-      }
-    }, 45000);
+    const timer = setTimeout(
+      () => {
+        if (
+          answering.current !== call.id &&
+          active.current?.id === call.id &&
+          active.current?.state === "ringing"
+        ) {
+          sync(null);
+          if (outgoing) Alert.alert("No answer", "The call timed out.");
+        }
+      },
+      Math.max(0, Date.parse(call.created_at) + 45000 - Date.now()),
+    );
     return () => {
       clearInterval(poll);
       clearTimeout(timer);
@@ -169,19 +195,24 @@ export function Calls({ children }: React.PropsWithChildren) {
     };
   }, [call, outgoing, update, sync]);
   async function answer(accept: boolean) {
-    if (!call || pending) return;
+    if (!call || pending || answering.current) return;
+    if (accept) answering.current = call.id;
     wait(true);
     const { data, error } = await supabase.rpc("fixora_answer", {
       call_id: call.id,
       decision: accept ? "accepted" : outgoing ? "cancelled" : "declined",
     });
+    answering.current = null;
     wait(false);
+    if (active.current?.id !== call.id || active.current.state !== "ringing")
+      return;
     if (error) {
       sync(null);
       Alert.alert("Call unavailable", "The call may have ended.");
       return;
     }
-    update(data);
+    if (accept && data?.state === "accepted") sync(data);
+    else update(data);
   }
   return (
     <Dial.Provider value={dial}>
@@ -197,65 +228,68 @@ export function Calls({ children }: React.PropsWithChildren) {
         >
           {call.state === "accepted" ? (
             <NativeMedia
+              key={call.id}
               room={call.id}
+              root={call.parent_id || call.id}
+              uid={uid!}
+              peer={peer || { id: outgoing ? call.callee : call.caller }}
               caller={outgoing}
               video={call.video}
               finish={() => sync(null)}
             />
           ) : (
             <View style={s.screen}>
-              <Text style={{ color: "#d5e3ff", fontWeight: "700" }}>
-                FIXORA · {call.video ? "VIDEO" : "VOICE"}
+              <Text style={s.kind}>
+                {outgoing
+                  ? "Calling…"
+                  : (call.parent_id ? "Group " : "") +
+                    (call.video ? "Video call" : "Voice call")}
               </Text>
-              <View style={{ alignItems: "center", gap: 15 }}>
+              <Text numberOfLines={2} adjustsFontSizeToFit style={s.name}>
+                {peer?.full_name || peer?.username || "Fixora member"}
+              </Text>
+              {!!peer?.username && <Text style={s.kind}>@{peer.username}</Text>}
+              <View style={s.portrait}>
                 {peer?.avatar_url ? (
                   <Image
+                    resizeMode="contain"
                     source={identitySource(peer.avatar_url)}
-                    style={{ width: 118, height: 118, borderRadius: 60 }}
+                    style={{ height: "100%", width: "100%", borderRadius: 36 }}
                   />
                 ) : (
-                  <Ionicons name="person-circle" size={116} color="#a1c3ff" />
-                )}
-                <Text
-                  style={{ color: "white", fontWeight: "700", fontSize: 28 }}
-                >
-                  {peer?.full_name || peer?.username || "Fixora member"}
-                </Text>
-                <Text style={{ color: "#d6e6ff", fontSize: 17 }}>
-                  {outgoing
-                    ? "Calling…"
-                    : "Incoming " + (call.video ? "video" : "voice") + " call"}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", gap: 78 }}>
-                <Pressable
-                  accessibilityLabel={outgoing ? "Cancel call" : "Decline"}
-                  disabled={pending}
-                  style={s.end}
-                  onPress={() => answer(false)}
-                >
-                  <Ionicons
-                    name="call"
-                    size={28}
-                    color="white"
-                    style={{ transform: [{ rotate: "135deg" }] }}
-                  />
-                </Pressable>
-                {!outgoing && (
-                  <Pressable
-                    accessibilityLabel="Answer"
-                    disabled={pending}
-                    style={[s.end, { backgroundColor: "#16af72" }]}
-                    onPress={() => answer(true)}
-                  >
-                    <Ionicons
-                      name={call.video ? "videocam" : "call"}
-                      size={29}
-                      color="white"
-                    />
-                  </Pressable>
+                  <Ionicons name="person-circle" size={160} color="#baadfc" />
                 )}
               </View>
+              <Text style={s.kind}>
+                {call.parent_id
+                  ? "You’re invited to a group call"
+                  : outgoing
+                    ? call.video
+                      ? "Video call"
+                      : "Voice call"
+                    : "The caller can invite up to two guests"}
+              </Text>
+              {!outgoing && (
+                <Slide
+                  pending={pending}
+                  video={call.video}
+                  answer={() => answer(true)}
+                />
+              )}
+              <Pressable
+                accessibilityLabel={outgoing ? "Cancel call" : "Decline"}
+                disabled={pending}
+                style={s.end}
+                onPress={() => answer(false)}
+              >
+                <Ionicons
+                  name="call"
+                  size={24}
+                  color="white"
+                  style={{ transform: [{ rotate: "135deg" }] }}
+                />
+                <Text style={s.decline}>{outgoing ? "Cancel" : "Decline"}</Text>
+              </Pressable>
             </View>
           )}
         </Modal>
@@ -263,20 +297,121 @@ export function Calls({ children }: React.PropsWithChildren) {
     </Dial.Provider>
   );
 }
+
+function Slide({
+  answer,
+  pending,
+  video,
+}: {
+  answer: () => void;
+  pending: boolean;
+  video: boolean;
+}) {
+  const offset = useRef(new Animated.Value(0)).current;
+  const width = Math.min(useWindowDimensions().width - 48, 370);
+  const travel = width - 64;
+  function reset() {
+    Animated.spring(offset, { toValue: 0, useNativeDriver: true }).start();
+  }
+  const responder = React.useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !pending,
+        onPanResponderMove: (_, g) =>
+          offset.setValue(Math.min(travel, Math.max(0, g.dx))),
+        onPanResponderRelease: (_, g) => {
+          if (g.dx >= travel * 0.72) {
+            offset.setValue(travel);
+            answer();
+          } else reset();
+        },
+        onPanResponderTerminate: reset,
+      }),
+    [pending, travel, answer],
+  );
+  return (
+    <View
+      style={[s.track, { width }]}
+      accessible
+      accessibilityLabel="Answer call"
+      accessibilityRole="button"
+      accessibilityActions={[{ name: "activate" }]}
+      onAccessibilityAction={() => {
+        if (!pending) answer();
+      }}
+    >
+      <Text style={s.decline}>
+        {pending ? "Connecting…" : "Slide to answer   ››"}
+      </Text>
+      <Animated.View
+        {...responder.panHandlers}
+        style={[s.thumb, { transform: [{ translateX: offset }] }]}
+      >
+        <Ionicons
+          name={video ? "videocam" : "call"}
+          size={26}
+          color="#139d63"
+        />
+      </Animated.View>
+    </View>
+  );
+}
 const s = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#102954",
-    paddingVertical: 80,
-    justifyContent: "space-between",
+    backgroundColor: "#16132c",
+    paddingTop: 64,
+    paddingBottom: 34,
+    paddingHorizontal: 24,
     alignItems: "center",
+    gap: 12,
+  },
+  kind: {
+    color: "#ccc7e4",
+    fontFamily: "JakartaSemi",
+    fontSize: 14,
+    textAlign: "center",
+  },
+  name: {
+    color: "white",
+    fontSize: 30,
+    fontFamily: "JakartaBold",
+    textAlign: "center",
+  },
+  portrait: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 400,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    borderRadius: 38,
+  },
+  track: {
+    height: 64,
+    borderRadius: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#37314d",
+  },
+  thumb: {
+    position: "absolute",
+    left: 5,
+    width: 54,
+    height: 54,
+    borderRadius: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "white",
   },
   end: {
-    height: 68,
-    width: 68,
-    borderRadius: 34,
-    backgroundColor: "#ec4655",
-    justifyContent: "center",
+    flexDirection: "row",
+    gap: 10,
     alignItems: "center",
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    backgroundColor: "#d93c54",
+    borderRadius: 32,
   },
+  decline: { color: "white", fontSize: 15, fontFamily: "JakartaSemi" },
 });

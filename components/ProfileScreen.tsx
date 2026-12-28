@@ -1,3 +1,4 @@
+import { ProfilePhotoPreview } from "./ProfilePhotoPreview";
 import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import {useCachedRows} from "../data/screenCache"
@@ -24,7 +25,7 @@ import { FilledIcon as Ionicons } from "./FilledIcon";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
-import { Modal,useWindowDimensions,  Share, Animated,  ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useWindowDimensions,  Share, Animated,  ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
@@ -202,7 +203,17 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         <View style={s.headerActions}><Pressable accessibilityLabel="Share profile" onPress={shareProfile} hitSlop={10}><Ionicons name="share-outline" size={22} color={colors.ink} /></Pressable>{!isSelf&&session&&<Pressable accessibilityLabel="Block member" onPress={()=>Alert.alert("Block member?","This removes follows and stops direct messages.",[{text:"Cancel"},{text:"Block",style:"destructive",onPress:async()=>{const {error}=await supabase.from("member_blocks").insert({blocked_id:targetProfileId});if(error&&error.code!=="23505")Alert.alert("Block failed",error.message);else router.back()}}])}><Ionicons name="person-remove" size={21} color={colors.ink}/></Pressable>}{isSelf&&<Pressable accessibilityLabel="Profile settings" onPress={()=>router.push("/profile/settings")} hitSlop={8}><Ionicons name="settings" size={22} color={colors.ink} /></Pressable>}</View>
       </View>
       <Animated.View onLayout={event => { profileContentY.current = event.nativeEvent.layout.y; updateActivePost(); }}>
-        <Pressable onPress={()=>viewPhoto(displayProfile.coverImageUrl)} style={s.cover}>{displayProfile.coverImageUrl ? <Image source={identitySource(displayProfile.coverImageUrl)} style={s.coverImage} /> : null}</Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View cover photo"
+          disabled={!displayProfile.coverImageUrl}
+          onPress={() => viewPhoto(displayProfile.coverImageUrl)}
+          style={s.cover}
+        >
+          {!!displayProfile.coverImageUrl && (
+            <Image source={identitySource(displayProfile.coverImageUrl)} style={s.coverImage} />
+          )}
+        </Pressable>
         <View style={s.identityBlock}>
            <Pressable onPress={() => { if(activeStories[0]) Alert.alert(displayProfile.name,"",[{text:"View story",onPress:()=>watch(true)},{text:"View profile photo",onPress:()=>viewPhoto(displayProfile.avatarUrl)},{text:"Cancel",style:"cancel"}]);else viewPhoto(displayProfile.avatarUrl); }} accessibilityRole="button" onLongPress={()=>viewPhoto(displayProfile.avatarUrl)} accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing]}>{displayProfile.avatarUrl ? <Image source={identitySource(displayProfile.avatarUrl)} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
           {isSelf&&session&&<Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={6} onPress={()=>addStory(true)} style={[s.avatarBadge,{left:75,top:12,width:29,height:29,borderRadius:15}]}><Ionicons name="add" color="white" size={21}/></Pressable>}
@@ -229,7 +240,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
-    {!!photo&&<Modal visible animationType="fade" onRequestClose={()=>viewPhoto("")}><Pressable quiet onPress={()=>viewPhoto("")} style={{flex:1,backgroundColor:"#09090c"}}><Image source={identitySource(photo)} style={{flex:1}} resizeMode="contain"/><Text style={{position:"absolute",top:54,right:24,color:"white",fontSize:30}}>×</Text></Pressable></Modal>}
+    {!!photo && <ProfilePhotoPreview uri={photo} close={() => viewPhoto("")} />}
     {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {watching&&focused&&activeStories[0]&&<StoryViewer profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}

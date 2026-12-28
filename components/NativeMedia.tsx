@@ -1,4 +1,4 @@
-import {Dialog as Alert} from "./Dialogs"
+import { Dialog as Alert } from "./Dialogs";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   BackHandler,
@@ -20,10 +20,13 @@ import {
   RTCView,
 } from "react-native-webrtc";
 import { supabase } from "../supabase";
-import { colors } from "../constants/theme";
+import { GroupStage, type Person, type Link, type Remote } from "./GroupStage";
 
 type Props = {
   room: string;
+  root: string;
+  peer: Person;
+  uid: string;
   caller: boolean;
   video: boolean;
   finish: () => void;
@@ -46,6 +49,8 @@ type Signal =
   | { type: "offer" | "answer"; sdp: string }
   | { type: "ice"; candidate: Candidate }
   | { type: "bye" }
+  | { type: "mute"; enabled: boolean }
+  | { type: "reaction"; emoji: string }
   | { type: "camera"; enabled: boolean };
 type Row = { id: number; payload_out: Signal };
 type Server = {
@@ -144,74 +149,255 @@ function Action({
   );
 }
 
-export function NativeMedia({ room, caller, video, finish }: Props) {
+function connect(
+  room: string,
+  caller: boolean,
+  media: MediaStream,
+  iceServers: Server[],
+  patch: (state: Partial<Remote>) => void,
+  finish: (failed: boolean) => void,
+) {
+  let closed = false,
+    connected = false;
+  let pc: NativePeer;
+  let poll: ReturnType<typeof setTimeout> | undefined,
+    deadline: ReturnType<typeof setTimeout> | undefined;
+  let cursor = 0,
+    failures = 0,
+    running = false;
+  const side = caller ? "caller" : "callee";
+  const outgoing: Signal[] = [];
+  const early: Candidate[] = [];
+  const observed = new Set<string>();
+  let pending: AbortController | undefined;
+  async function exchange(payload: Signal | null) {
+    const controller = new AbortController();
+    pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    try {
+      const { data, error } = await supabase
+        .rpc("fixora_signal", { room, side, payload, after_id: cursor })
+        .abortSignal(controller.signal);
+      if (error) throw error;
+      return (data || []) as Row[];
+    } finally {
+      clearTimeout(timeout);
+      if (pending === controller) pending = undefined;
+    }
+  }
+  function stop(notify: boolean, leave: boolean, message?: string) {
+    if (closed) return;
+    closed = true;
+    clearTimeout(poll);
+    clearTimeout(deadline);
+    pending?.abort();
+    if (notify) void exchange({ type: "bye" }).catch(() => {});
+    try {
+      pc?.close();
+    } catch {}
+
+    if (leave) finish(!!message);
+  }
+  const fail = () =>
+    stop(
+      true,
+      true,
+      "The call couldn’t connect. Check your network and try again.",
+    );
+  function enqueue(message: Signal) {
+    if (closed) return;
+    outgoing.push(message);
+    if (!running) {
+      clearTimeout(poll);
+      poll = setTimeout(pump, 0);
+    }
+  }
+  async function describe(peer: RTCPeerConnection, type: "offer" | "answer") {
+    const description =
+      type === "offer" ? await peer.createOffer() : await peer.createAnswer();
+    if (closed) return;
+    await peer.setLocalDescription(description);
+    if (!closed) enqueue({ type, sdp: description.sdp });
+  }
+  async function receive(peer: RTCPeerConnection, msg: Signal) {
+    if (msg.type === "bye") {
+      stop(false, true);
+      return;
+    }
+    if (msg.type === "camera") {
+      patch({ camera: msg.enabled });
+      return;
+    }
+    if (msg.type === "mute") {
+      patch({ muted: msg.enabled });
+      return;
+    }
+    if (msg.type === "reaction") {
+      if (reactions.includes(msg.emoji)) patch({ reaction: msg.emoji });
+      return;
+    }
+    if (msg.type === "ice") {
+      const key = JSON.stringify(msg.candidate);
+      if (observed.has(key)) return;
+      observed.add(key);
+      if (!peer.remoteDescription) early.push(msg.candidate);
+      else await peer.addIceCandidate(new RTCIceCandidate(msg.candidate));
+      return;
+    }
+    if (peer.remoteDescription || msg.type !== (caller ? "answer" : "offer"))
+      return;
+    await peer.setRemoteDescription({ type: msg.type, sdp: msg.sdp });
+    if (closed) return;
+    for (const ice of early) {
+      if (closed) return;
+      await peer.addIceCandidate(new RTCIceCandidate(ice));
+    }
+    early.length = 0;
+    if (!caller && !closed) await describe(peer, "answer");
+  }
+  // A send also returns incoming rows. Only this worker advances the cursor.
+  async function pump() {
+    if (closed || running || !pc) return;
+    running = true;
+    let delay = 0;
+    try {
+      const payload = outgoing[0] ?? null;
+      let rows: Row[];
+      try {
+        rows = await exchange(payload);
+      } catch {
+        if (!closed && ++failures >= 5) fail();
+        delay = Math.min(4000, 400 * 2 ** failures);
+        return;
+      }
+      if (closed) return;
+      failures = 0;
+      if (payload) outgoing.shift();
+      for (const row of rows) {
+        if (closed) return;
+        if (row.id <= cursor) continue;
+        await receive(pc, row.payload_out);
+        cursor = row.id;
+      }
+      delay = rows.length >= 100 ? 0 : connected ? 1300 : 400;
+    } catch {
+      fail();
+    } finally {
+      running = false;
+      if (!closed)
+        poll = setTimeout(pump, outgoing.length && !failures ? 0 : delay);
+    }
+  }
+
+  async function start() {
+    const peer = new RTCPeerConnection({ iceServers }) as NativePeer;
+    pc = peer;
+    deadline = setTimeout(fail, 45000);
+    peer.addEventListener("icecandidate", (event) => {
+      if (event.candidate?.candidate)
+        enqueue({ type: "ice", candidate: event.candidate.toJSON() });
+    });
+    peer.addEventListener("track", (event) => {
+      if (!closed && event.track?.kind === "video" && event.streams[0])
+        patch({ url: event.streams[0].toURL() });
+    });
+    peer.addEventListener("connectionstatechange", () => {
+      if (closed) return;
+      switch (peer.connectionState) {
+        case "connected": {
+          connected = true;
+          clearTimeout(deadline);
+
+          patch({ status: "" });
+          break;
+        }
+        case "disconnected":
+          connected = false;
+          patch({ status: "Reconnecting…" });
+          clearTimeout(deadline);
+          deadline = setTimeout(fail, 20000);
+          break;
+        case "failed":
+        case "closed":
+          fail();
+          break;
+      }
+    });
+    media.getTracks().forEach((track) => peer.addTrack(track, media));
+    if (caller) await describe(peer, "offer");
+    if (!closed && !running) {
+      clearTimeout(poll);
+      void pump();
+    }
+  }
+
+  void start().catch(fail);
+  return { send: enqueue, close: (notify: boolean) => stop(notify, false) };
+}
+const reactions = ["❤️", "👍", "😂", "👏", "🔥", "🎉"];
+
+export function NativeMedia({
+  room,
+  root,
+  peer,
+  uid,
+  caller,
+  video,
+  finish,
+}: Props) {
   const insets = useSafeAreaInsets();
   const done = useRef(finish);
   done.current = finish;
   const hang = useRef(() => done.current());
-  const send = useRef<(message: Signal) => void>(() => {});
+  const links = useRef(new Map<string, ReturnType<typeof connect>>());
+  const [remotes, setRemotes] = useState<Record<string, Remote>>({});
+  const [ringing, setRinging] = useState<Person[]>([]);
   const [local, setLocal] = useState<MediaStream>();
-  const [remote, setRemote] = useState<string>();
-  const [showRemote, setShowRemote] = useState(true);
-  const [muted, setMuted] = useState(false);
-  const [speaker, setSpeaker] = useState(video);
-  const [camera, setCamera] = useState(video);
-  const [front, setFront] = useState(true);
-  const [status, setStatus] = useState("Preparing call…");
+  const [me, setMe] = useState<Person>({ id: uid });
+  const [muted, setMuted] = useState(false),
+    [speaker, setSpeaker] = useState(video),
+    [camera, setCamera] = useState(video),
+    [front, setFront] = useState(true);
+  const flags = useRef({ muted: false, camera: video });
   const [elapsed, setElapsed] = useState(0);
-
+  const [mine, react] = useState("");
+  const [picker, pick] = useState(false);
+  const [groupReady, ready] = useState(false);
+  const refresh = useRef(() => {});
+  useEffect(() => {
+    if (mine) {
+      const timer = setTimeout(() => react(""), 2400);
+      return () => clearTimeout(timer);
+    }
+  }, [mine]);
+  function broadcast(message: Signal) {
+    links.current.forEach((link) => link.send(message));
+  }
   useEffect(() => {
     let closed = false,
       started = false,
-      connected = false;
-    let pc: RTCPeerConnection | undefined, stream: MediaStream | undefined;
-    let poll: ReturnType<typeof setTimeout> | undefined,
-      deadline: ReturnType<typeof setTimeout> | undefined;
-    let clock: ReturnType<typeof setInterval> | undefined;
-    let cursor = 0,
-      failures = 0,
-      running = false;
-    const side = caller ? "caller" : "callee";
-    const outgoing: Signal[] = [];
-    const early: Candidate[] = [];
-    const observed = new Set<string>();
-    let pending: AbortController | undefined;
-    setLocal(undefined);
-    setRemote(undefined);
-    setMuted(false);
-    setSpeaker(video);
-    setCamera(video);
-    setFront(true);
-    setShowRemote(true);
-    setStatus("Preparing call…");
-    setElapsed(0);
-
-    async function exchange(payload: Signal | null) {
-      const controller = new AbortController();
-      pending = controller;
-      const timeout = setTimeout(() => controller.abort(), 7000);
-      try {
-        const { data, error } = await supabase
-          .rpc("fixora_signal", { room, side, payload, after_id: cursor })
-          .abortSignal(controller.signal);
-        if (error) throw error;
-        return (data || []) as Row[];
-      } finally {
-        clearTimeout(timeout);
-        if (pending === controller) pending = undefined;
-      }
-    }
+      stream: MediaStream | undefined,
+      clock: ReturnType<typeof setInterval> | undefined,
+      poll: ReturnType<typeof setTimeout> | undefined;
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const peers = links.current;
     function stop(notify: boolean, leave: boolean, message?: string) {
       if (closed) return;
       closed = true;
-      clearTimeout(poll);
-      clearTimeout(deadline);
       clearInterval(clock);
-      pending?.abort();
-      if (notify) void exchange({ type: "bye" }).catch(() => {});
-      try {
-        pc?.close();
-      } catch {}
+      clearTimeout(poll);
+      timers.forEach(clearTimeout);
+      if (notify && !peers.has(room))
+        void supabase
+          .rpc("fixora_signal", {
+            room,
+            side: caller ? "caller" : "callee",
+            payload: { type: "bye" },
+            after_id: 0,
+          })
+          .then(() => {});
+      peers.forEach((link) => link.close(notify));
+      peers.clear();
       try {
         if (stream) release(stream);
       } catch {}
@@ -231,89 +417,7 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
       hang.current();
       return true;
     });
-    const fail = () =>
-      stop(
-        true,
-        true,
-        "The call couldn’t connect. Check your network and try again.",
-      );
-    function enqueue(message: Signal) {
-      if (closed) return;
-      outgoing.push(message);
-      if (!running) {
-        clearTimeout(poll);
-        poll = setTimeout(pump, 0);
-      }
-    }
-    send.current = enqueue;
-    async function describe(peer: RTCPeerConnection, type: "offer" | "answer") {
-      const description =
-        type === "offer" ? await peer.createOffer() : await peer.createAnswer();
-      if (closed) return;
-      await peer.setLocalDescription(description);
-      if (!closed) enqueue({ type, sdp: description.sdp });
-    }
-    async function receive(peer: RTCPeerConnection, msg: Signal) {
-      if (msg.type === "bye") {
-        stop(false, true);
-        return;
-      }
-      if (msg.type === "camera") {
-        setShowRemote(msg.enabled);
-        return;
-      }
-      if (msg.type === "ice") {
-        const key = JSON.stringify(msg.candidate);
-        if (observed.has(key)) return;
-        observed.add(key);
-        if (!peer.remoteDescription) early.push(msg.candidate);
-        else await peer.addIceCandidate(new RTCIceCandidate(msg.candidate));
-        return;
-      }
-      if (peer.remoteDescription || msg.type !== (caller ? "answer" : "offer"))
-        return;
-      await peer.setRemoteDescription({ type: msg.type, sdp: msg.sdp });
-      if (closed) return;
-      for (const ice of early) {
-        if (closed) return;
-        await peer.addIceCandidate(new RTCIceCandidate(ice));
-      }
-      early.length = 0;
-      if (!caller && !closed) await describe(peer, "answer");
-    }
-    // A send also returns incoming rows. Only this worker advances the cursor.
-    async function pump() {
-      if (closed || running || !pc) return;
-      running = true;
-      let delay = 0;
-      try {
-        const payload = outgoing[0] ?? null;
-        let rows: Row[];
-        try {
-          rows = await exchange(payload);
-        } catch {
-          if (!closed && ++failures >= 5) fail();
-          delay = Math.min(4000, 400 * 2 ** failures);
-          return;
-        }
-        if (closed) return;
-        failures = 0;
-        if (payload) outgoing.shift();
-        for (const row of rows) {
-          if (closed) return;
-          if (row.id <= cursor) continue;
-          await receive(pc, row.payload_out);
-          cursor = row.id;
-        }
-        delay = rows.length >= 100 ? 0 : connected ? 1300 : 400;
-      } catch {
-        fail();
-      } finally {
-        running = false;
-        if (!closed)
-          poll = setTimeout(pump, outgoing.length && !failures ? 0 : delay);
-      }
-    }
+
     async function start() {
       if (!(await permissions(video))) {
         if (!closed)
@@ -331,7 +435,7 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
       const media = await mediaDevices.getUserMedia({
         audio: true,
         video: video
-          ? { facingMode: "user", width: 720, height: 1280, frameRate: 30 }
+          ? { facingMode: "user", width: 540, height: 960, frameRate: 24 }
           : false,
       });
       if (closed) {
@@ -348,54 +452,102 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
       InCallManager.start({ media: video ? "video" : "audio", auto: true });
       InCallManager.setKeepScreenOn(true);
       setLocal(media);
-      setStatus("Connecting…");
+
       const iceServers = await ice;
       if (closed) return;
-      const peer = new RTCPeerConnection({ iceServers }) as NativePeer;
-      pc = peer;
-      deadline = setTimeout(fail, 45000);
-      peer.addEventListener("icecandidate", (event) => {
-        if (event.candidate?.candidate)
-          enqueue({ type: "ice", candidate: event.candidate.toJSON() });
-      });
-      peer.addEventListener("track", (event) => {
-        if (!closed && event.track?.kind === "video" && event.streams[0])
-          setRemote(event.streams[0].toURL());
-      });
-      peer.addEventListener("connectionstatechange", () => {
-        if (closed) return;
-        switch (peer.connectionState) {
-          case "connected": {
-            connected = true;
-            clearTimeout(deadline);
-            setStatus("");
-            if (!clock) {
-              const time = Date.now();
-              clock = setInterval(
-                () => setElapsed(Math.floor((Date.now() - time) / 1000)),
-                1000,
-              );
-            }
-            break;
+
+      void supabase
+        .from("profiles")
+        .select("id,full_name,username,avatar_url")
+        .eq("id", uid)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data && !closed) setMe(data);
+        });
+      function attach({ link, initiator, person }: Link) {
+        if (peers.has(link)) return;
+        function patch(state: Partial<Remote>) {
+          if (closed) return;
+          setRemotes((old) => ({ ...old, [link]: { ...old[link], ...state } }));
+          if (state.status === "" && !clock) {
+            const t = Date.now();
+            clock = setInterval(
+              () => setElapsed(Math.floor((Date.now() - t) / 1000)),
+              1000,
+            );
           }
-          case "disconnected":
-            connected = false;
-            setStatus("Reconnecting…");
-            clearTimeout(deadline);
-            deadline = setTimeout(fail, 20000);
-            break;
-          case "failed":
-          case "closed":
-            fail();
-            break;
+          if (state.reaction) {
+            clearTimeout(timers.get(link));
+            timers.set(
+              link,
+              setTimeout(() => patch({ reaction: "" }), 2400),
+            );
+          }
         }
-      });
-      media.getTracks().forEach((track) => peer.addTrack(track, media));
-      if (caller) await describe(peer, "offer");
-      if (!closed && !running) {
-        clearTimeout(poll);
-        void pump();
+        patch({ person, status: "Connecting…", camera: video, muted: false });
+        const connection = connect(
+          link,
+          initiator,
+          media,
+          iceServers,
+          patch,
+          (failed) => {
+            if (link === room)
+              stop(
+                false,
+                true,
+                failed ? "Connection lost. Try calling again." : undefined,
+              );
+            else
+              patch({
+                status: failed ? "Unavailable" : "Left",
+                url: undefined,
+              });
+          },
+        );
+        peers.set(link, connection);
+        if (flags.current.muted)
+          connection.send({ type: "mute", enabled: true });
+        if (video && !flags.current.camera)
+          connection.send({ type: "camera", enabled: false });
       }
+      attach({ link: room, initiator: caller, person: peer, ringing: false });
+      let busy = false;
+      async function check() {
+        if (closed || busy) return;
+        busy = true;
+        clearTimeout(poll);
+        try {
+          const { data, error } = await supabase.rpc("fixora_links", {
+            room: root,
+          });
+          if (closed || error || !data) return;
+          const rows = data as Link[];
+          if (!rows.some((r) => r.link === room)) {
+            stop(false, true);
+            return;
+          }
+          ready(true);
+          setRinging(rows.filter((r) => r.ringing).map((r) => r.person));
+          for (const row of rows) if (!row.ringing) attach(row);
+          peers.forEach((connection, id) => {
+            if (rows.some((r) => r.link === id)) return;
+            connection.close(false);
+            peers.delete(id);
+            clearTimeout(timers.get(id));
+            setRemotes((old) => {
+              const next = { ...old };
+              delete next[id];
+              return next;
+            });
+          });
+        } finally {
+          busy = false;
+          if (!closed) poll = setTimeout(check, 2200);
+        }
+      }
+      refresh.current = check;
+      void check();
     }
     // Defer native setup so an immediately discarded effect never rings or hangs up.
     let mounted = false;
@@ -419,8 +571,8 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
   const duration = [Math.floor(elapsed / 60), elapsed % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
-  const preview = video && camera && local;
-  const full = video && remote && showRemote;
+
+  const status = remotes[room]?.status ?? "Preparing call…";
   const toggleSpeaker = () => {
     try {
       InCallManager.setForceSpeakerphoneOn(!speaker);
@@ -431,50 +583,38 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
   };
   return (
     <View style={s.root}>
-      {full ? (
-        <RTCView
-          style={StyleSheet.absoluteFill}
-          streamURL={remote}
-          objectFit="cover"
-          zOrder={0}
-        />
-      ) : (
-        <View style={s.center}>
-          <View style={s.halo}>
-            <View style={s.avatar}>
-              <Ionicons
-                name={video ? "videocam" : "call"}
-                size={45}
-                color="white"
-              />
-            </View>
-          </View>
-          <Text style={s.heading}>
-            {video && !showRemote
-              ? "Camera off"
-              : video
-                ? "Video call"
-                : "Voice call"}
-          </Text>
-        </View>
-      )}
-      <View style={[s.top, { top: insets.top + 14 }]}>
-        <Ionicons name="shield-checkmark" size={16} color="#86bbff" />
-        <Text style={s.brand}>Fixora</Text>
+      <GroupStage
+        me={me}
+        mine={mine}
+        local={camera ? local?.toURL() : undefined}
+        front={front}
+        muted={muted}
+        remotes={Object.values(remotes)}
+        peer={peer}
+        video={video}
+        duration={status || duration}
+        room={root}
+        ringing={ringing}
+        canInvite={groupReady && caller && room === root && !status}
+        refresh={() => refresh.current()}
+        toggle={() => pick(!picker)}
+      />
+      {picker && (
         <View
-          style={[s.dot, { backgroundColor: status ? "#fac461" : "#4bd7aa" }]}
-        />
-        <Text style={s.time}>{status || duration}</Text>
-      </View>
-      {preview && (
-        <View style={[s.pip, { top: insets.top + 72 }]}>
-          <RTCView
-            style={StyleSheet.absoluteFill}
-            streamURL={preview.toURL()}
-            mirror={front}
-            objectFit="cover"
-            zOrder={1}
-          />
+          style={[s.reactions, { bottom: Math.max(insets.bottom, 12) + 108 }]}
+        >
+          {reactions.map((emoji) => (
+            <Pressable
+              key={emoji}
+              onPress={() => {
+                react(emoji);
+                broadcast({ type: "reaction", emoji });
+                pick(false);
+              }}
+            >
+              <Text style={{ fontSize: 26 }}>{emoji}</Text>
+            </Pressable>
+          ))}
         </View>
       )}
       <View style={[s.dock, { bottom: Math.max(insets.bottom, 12) }]}>
@@ -487,6 +627,8 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
             local?.getAudioTracks().forEach((t) => {
               t.enabled = muted;
             });
+            flags.current.muted = !muted;
+            broadcast({ type: "mute", enabled: !muted });
             setMuted(!muted);
           }}
         />
@@ -509,7 +651,8 @@ export function NativeMedia({ room, caller, video, finish }: Props) {
                   t.enabled = !camera;
                 });
                 setCamera(!camera);
-                send.current({ type: "camera", enabled: !camera });
+                flags.current.camera = !camera;
+                broadcast({ type: "camera", enabled: !camera });
               }}
             />
             <Action
@@ -536,53 +679,13 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  top: {
+  reactions: {
     position: "absolute",
-    alignSelf: "center",
+    backgroundColor: "#29283e",
+    padding: 14,
+    borderRadius: 30,
     flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 28,
-    backgroundColor: "#101c30dc",
-  },
-  brand: { color: "white", fontFamily: "JakartaBold", fontSize: 15 },
-  dot: { height: 6, width: 6, borderRadius: 3, marginLeft: 5 },
-  time: {
-    color: "#dfebfe",
-    fontFamily: "JakartaSemi",
-    fontSize: 14,
-    fontVariant: ["tabular-nums"],
-  },
-  center: { alignItems: "center", gap: 22, marginBottom: 56 },
-  halo: {
-    padding: 21,
-    borderRadius: 90,
-    backgroundColor: "#152e55",
-    borderWidth: 1,
-    borderColor: "#1f4375",
-  },
-  avatar: {
-    height: 106,
-    width: 106,
-    borderRadius: 55,
-    backgroundColor: colors.blue,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heading: { fontFamily: "JakartaBold", fontSize: 25, color: "white" },
-  pip: {
-    position: "absolute",
-    right: 16,
-    width: "29%",
-    maxWidth: 132,
-    aspectRatio: 0.69,
-    borderRadius: 19,
-    overflow: "hidden",
-    borderColor: "#ffffff80",
-    borderWidth: 1.5,
-    backgroundColor: "#16233b",
+    gap: 10,
   },
   dock: {
     position: "absolute",

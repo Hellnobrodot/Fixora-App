@@ -1,12 +1,20 @@
-import {Image} from "./DeviceImage"
+import { Image } from "./DeviceImage";
 import { useEffect } from "react";
-import { View, Text, StyleSheet, type ViewStyle, } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  type ViewStyle,
+  useWindowDimensions,
+} from "react-native";
 import A, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
   interpolate,
+  useReducedMotion,
+  type SharedValue,
   cancelAnimation,
   Easing,
 } from "react-native-reanimated";
@@ -125,7 +133,7 @@ export function Wash({
   );
 }
 function Coin({ small = false }: { small?: boolean }) {
-  const size = small ? 55 : 74;
+  const size = small ? 42 : 58;
   return (
     <Svg width={size} height={size} viewBox="0 0 80 80">
       <Defs>
@@ -160,100 +168,182 @@ function Coin({ small = false }: { small?: boolean }) {
     </Svg>
   );
 }
-function FloatingCard({ back = false }: { back?: boolean }) {
-  const phase = useSharedValue(0);
-  useEffect(() => {
-    phase.value = withRepeat(
-      withTiming(1, { duration: 4300, easing: Easing.linear }),
-      -1,
-      true,
-    );
-    return () => cancelAnimation(phase);
-  }, [phase]);
+function FloatingCard({
+  mobile,
+  network,
+  width,
+  phase,
+}: {
+  mobile: boolean;
+  network?: string;
+  width: number;
+  phase: SharedValue<number>;
+}) {
+  const height = width / 1.586;
   const motion = useAnimatedStyle((): ViewStyle => {
-    const t = interpolate(phase.value, [0, 0.26, 0.74, 1], [0, 0, 1, 1]);
-    const p = back ? 1 - t : t;
+    const t = mobile ? 1 - phase.value : phase.value;
     return {
-      zIndex: p < 0.5 ? 2 : 1,
+      opacity: interpolate(t, [0, 0.34, 0.66, 1], [1, 1, 0, 0]),
       transform: [
-        { translateX: 25 - 54 * p },
         {
-          translateY: 8 + 38 * p + (back ? -1 : 1) * 48 * Math.sin(Math.PI * t),
+          translateY: interpolate(
+            t,
+            [0, 0.28, 0.55, 1],
+            [0, 0, mobile ? -34 : 34, mobile ? -34 : 34],
+          ),
         },
-        { rotate: 12 - 20 * p + "deg" },
-        { scale: 1 - 0.1 * p },
+        { rotate: (mobile ? -5 : 5) + "deg" },
       ],
     };
   });
-  const float = useAnimatedStyle((): ViewStyle => ({
-    transform: [
-      { translateY: 10 * Math.sin(phase.value * Math.PI * 4) },
-      { rotate: -30 + phase.value * 48 + "deg" },
-    ],
-  }));
-  const spin = useAnimatedStyle((): ViewStyle => ({
-    transform: [
-      { translateY: -8 * Math.sin(phase.value * Math.PI * 4) },
-      { scaleX: 0.55 + 0.4 * Math.abs(Math.cos(phase.value * Math.PI * 3)) },
-      { rotate: "30deg" },
-    ],
-  }));
   return (
     <A.View
       style={[
-        { position: "absolute", width: "73%", aspectRatio: 1.65 },
+        {
+          position: "absolute",
+          width,
+          height,
+          shadowColor: "#16377b",
+          shadowOpacity: 0.24,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 9 },
+          borderRadius: 16,
+          backgroundColor: mobile ? "#101734" : "#103ab8",
+          elevation: 6,
+        },
         motion,
       ]}
     >
       <View
         style={{
-          flex: 1,
-          borderRadius: 20,
+          width,
+          height,
+          borderRadius: 16,
           overflow: "hidden",
-          padding: 18,
+          padding: width * 0.065,
           justifyContent: "space-between",
         }}
       >
-        <Wash dark={back} />
-        <Text
-          style={{ color: "white", fontFamily: "JakartaBold", fontSize: 20 }}
-        >
-          Fixora
-        </Text>
-        <Text
-          style={{
-            color: "white",
-            fontFamily: "JakartaSemi",
-            letterSpacing: 1,
-          }}
-        >
-          {back ? "Mobile money" : "Bank card"}
-        </Text>
+        <Wash dark={mobile} />
+        <View style={art.row}>
+          <Text style={art.brand}>Fixora</Text>
+          <Svg width={24} height={21} viewBox="0 0 24 21">
+            {[0, 1, 2, 3].map((i) => (
+              <Path
+                key={i}
+                d={`M${3 + i * 4} ${7 - i * 2} q${3 + i * 1.5} ${3.5 + i * 2} 0 ${7 + i * 4}`}
+                fill="none"
+                stroke="#fff"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              />
+            ))}
+          </Svg>
+        </View>
+        {mobile ? (
+          <View style={{ alignSelf: "flex-start" }}>
+            <ProviderIcon mobile name={network} />
+          </View>
+        ) : (
+          <Svg width={36} height={26} viewBox="0 0 36 26">
+            <Defs>
+              <LinearGradient id="chip" x2="90%" y2="100%">
+                <Stop stopColor="#fff5cd" />
+                <Stop offset=".55" stopColor="#e3bc70" />
+                <Stop offset="1" stopColor="#fff2bb" />
+              </LinearGradient>
+            </Defs>
+            <Rect
+              x=".5"
+              y=".5"
+              width="35"
+              height="25"
+              rx="5"
+              fill="url(#chip)"
+              stroke="#9c793b"
+            />
+            <Path
+              d="M12 0v6l-3 3v8l3 3v6M24 0v6l3 3v8l-3 3v6M0 9h9m18 0h9M0 17h9m18 0h9M12 6h12M12 20h12"
+              stroke="#957341"
+              strokeWidth=".9"
+              fill="none"
+            />
+          </Svg>
+        )}
+        <View style={art.row}>
+          <Text style={art.caption}>
+            {mobile ? "Mobile money" : "Bank card"}
+          </Text>
+          <Text style={art.mask}>•••• ••••</Text>
+        </View>
       </View>
-      <A.View style={[{ position: "absolute", right: 20, top: -38 }, float]}>
-        <Coin />
-      </A.View>
-      <A.View style={[{ position: "absolute", right: "38%", top: 12 }, spin]}>
-        <Coin small />
-      </A.View>
     </A.View>
   );
 }
-export function WalletArt() {
+const art = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  brand: { fontFamily: "JakartaBold", fontSize: 17, color: "white" },
+  caption: { fontFamily: "JakartaSemi", fontSize: 12, color: "white" },
+  mask: { fontSize: 13, color: "white", letterSpacing: 1 },
+});
+export function WalletArt({ network }: { network?: string }) {
+  const reduced = useReducedMotion();
+  const phase = useSharedValue(0);
+  const width = Math.min(264, (useWindowDimensions().width - 40) * 0.79);
+  useEffect(() => {
+    if (!reduced)
+      phase.value = withRepeat(
+        withTiming(1, { duration: 3400, easing: Easing.inOut(Easing.quad) }),
+        -1,
+        true,
+      );
+    return () => cancelAnimation(phase);
+  }, [reduced, phase]);
+  const top = useAnimatedStyle((): ViewStyle => ({
+    transform: [
+      { translateY: 7 * Math.sin(phase.value * Math.PI * 4) },
+      { rotate: -20 + phase.value * 50 + "deg" },
+    ],
+  }));
+  const low = useAnimatedStyle((): ViewStyle => ({
+    transform: [
+      { translateY: 6 * Math.cos(phase.value * Math.PI * 4) },
+      { scaleX: 0.65 + 0.35 * Math.abs(Math.cos(phase.value * Math.PI * 4)) },
+    ],
+  }));
   return (
     <View
-      accessible={false}
+      pointerEvents="none"
       style={{
-        width: "100%",
-        maxWidth: 320,
-        aspectRatio: 1.22,
-        alignSelf: "center",
         alignItems: "center",
         justifyContent: "center",
+        width: "100%",
+        height: Math.ceil(width / 1.586) + 126,
+        flexShrink: 0,
       }}
     >
-      <FloatingCard back />
-      <FloatingCard />
+      <FloatingCard width={width} phase={phase} mobile={false} />
+      <FloatingCard width={width} phase={phase} mobile network={network} />
+      <A.View
+        style={[
+          { position: "absolute", left: "61%", top: 11, elevation: 9 },
+          top,
+        ]}
+      >
+        <Coin />
+      </A.View>
+      <A.View
+        style={[
+          { position: "absolute", left: "17%", bottom: 15, elevation: 9 },
+          low,
+        ]}
+      >
+        <Coin small />
+      </A.View>
     </View>
   );
 }

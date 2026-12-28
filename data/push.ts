@@ -15,6 +15,12 @@ export function nativePush(): typeof import("expo-notifications") | null {
 export async function registerPush(uid: string, ask = false) {
   const api = nativePush();
   if (!api) return false;
+  await api.setNotificationChannelAsync("incoming-calls", {
+    name: "Incoming calls",
+    importance: api.AndroidImportance.MAX,
+    sound: "default",
+    vibrationPattern: [0, 600, 250, 600],
+  });
   await api.setNotificationChannelAsync("activity", {
     name: "Fixora activity",
     importance: api.AndroidImportance.HIGH,

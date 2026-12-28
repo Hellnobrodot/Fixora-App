@@ -1,9 +1,8 @@
-import {Dialog as Alert} from "../../components/Dialogs"
+import { Dialog as Alert } from "../../components/Dialogs";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   ActivityIndicator,
-
   BackHandler,
   StyleSheet,
   Text,
@@ -123,8 +122,18 @@ export default function Payments() {
   const [phone, setPhone] = useState("");
   const [item, pick] = useState<PaymentMethod>();
   const [hidden, hide] = useState(false);
-  const width = Math.min(useWindowDimensions().width - 36, 360);
+  const { width: screen, fontScale } = useWindowDimensions();
+  const [available, measure] = useState(screen - 36);
+  const width = Math.floor(Math.min(available, screen - 36, 360));
+  const pager = useRef<ScrollView>(null);
+  const [slide, setSlide] = useState(0);
   const market = markets[country];
+  const cards = ["Bank card", ...(market?.momo || [])];
+  function setupNetwork(provider: string) {
+    setPhone("");
+    pick({ country, kind: "momo", provider });
+    go("setup");
+  }
   const countryName = nations[country]?.[0];
   const welcome = !wallet.seen && page === "home";
   const back = useCallback(() => {
@@ -216,7 +225,7 @@ export default function Payments() {
                 <Text style={s.bold}>Skip</Text>
               </Pressable>
             </View>
-            <WalletArt />
+            <WalletArt network={market?.momo[0]} />
             <View style={{ gap: 14 }}>
               <Text style={[s.title, { textAlign: "center" }]}>
                 Your payment methods
@@ -282,25 +291,46 @@ export default function Payments() {
             <View style={s.row}>
               <Text style={s.heading}>Payment options</Text>
             </View>
-            <View style={{ gap: 14, alignItems: "center" }}>
-              {(["bank", "momo"] as const)
-                .filter((k) => k === "bank" || !!market?.momo.length)
-                .map((kind) => {
-                  const mobile = kind === "momo",
-                    entry = saved.find((x) => x.kind === kind);
+            <View
+              onLayout={(e) => measure(e.nativeEvent.layout.width)}
+              style={{ alignItems: "center", gap: 10 }}
+            >
+              <ScrollView
+                ref={pager}
+                key={width}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                style={{ width, flexGrow: 0, flexShrink: 0 }}
+                contentOffset={{ x: slide * width, y: 0 }}
+                onMomentumScrollEnd={(e) =>
+                  setSlide(Math.round(e.nativeEvent.contentOffset.x / width))
+                }
+              >
+                {cards.map((name, index) => {
+                  const mobile = index > 0,
+                    entry = saved.find((x) =>
+                      mobile
+                        ? x.kind === "momo" && x.provider === name
+                        : x.kind === "bank",
+                    );
                   return (
                     <Pressable
-                      key={kind}
+                      key={name}
+                      accessibilityRole="button"
+                      accessibilityLabel={name}
                       onPress={() => {
                         if (entry) {
                           pick(entry);
                           go("details");
-                        } else open(kind);
+                        } else if (mobile) setupNetwork(name);
+                        else open("bank");
                       }}
                       style={{
-                        width: "100%",
-                        maxWidth: width,
-                        minHeight: Math.max(155, width / 1.85),
+                        width,
+                        flexShrink: 0,
+                        backgroundColor: mobile ? "#101734" : "#103ab8",
+                        minHeight: Math.max(176 * fontScale, width / 1.65),
                         gap: 12,
                         padding: 18,
                         overflow: "hidden",
@@ -313,7 +343,10 @@ export default function Payments() {
                         <Text style={[s.heading, { color: "white" }]}>
                           Fixora
                         </Text>
-                        <ProviderIcon mobile={mobile} name={entry?.provider} />
+                        <ProviderIcon
+                          mobile={mobile}
+                          name={mobile ? name : entry?.provider}
+                        />
                       </View>
                       <Text
                         numberOfLines={1}
@@ -341,8 +374,7 @@ export default function Payments() {
                             numberOfLines={1}
                             style={[s.bold, { color: "white" }]}
                           >
-                            {entry?.provider ||
-                              (mobile ? "Choose network" : "Choose bank")}
+                            {entry?.provider || (mobile ? name : "Choose bank")}
                           </Text>
                         </View>
                         <Text style={s.badge}>
@@ -352,6 +384,42 @@ export default function Payments() {
                     </Pressable>
                   );
                 })}
+              </ScrollView>
+              {cards.length > 1 && (
+                <View style={{ width, flexDirection: "row", gap: 6 }}>
+                  {cards.map((name, i) => (
+                    <Pressable
+                      key={name}
+                      accessibilityRole="button"
+                      accessibilityLabel={name}
+                      accessibilityState={{ selected: slide === i }}
+                      onPress={() => {
+                        setSlide(i);
+                        pager.current?.scrollTo({
+                          x: i * width,
+                          animated: true,
+                        });
+                      }}
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        paddingVertical: 6,
+                        backgroundColor: "white",
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: i === slide ? colors.blue : "transparent",
+                      }}
+                    >
+                      <ProviderIcon mobile={i > 0} name={name} />
+                      <Text
+                        style={[s.bold, { fontSize: 11, textAlign: "center" }]}
+                      >
+                        {name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
             {!!saved.length && <Text style={s.heading}>Saved methods</Text>}
             {saved.map((x, i) => (
@@ -391,14 +459,15 @@ export default function Payments() {
               mobile={false}
               onPress={() => open("bank")}
             />
-            {!!market?.momo.length && (
+            {market?.momo.map((name) => (
               <Row
-                title="Mobile money"
-                caption="Choose your network"
+                key={name}
+                title={name}
+                caption="Mobile money"
                 mobile
-                onPress={() => open("momo")}
+                onPress={() => setupNetwork(name)}
               />
-            )}
+            ))}
           </>
         )}
         {(page === "bank" || page === "momo") && (
@@ -586,7 +655,14 @@ export default function Payments() {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f5f7fb" },
   body: { padding: 18, gap: 12, flexGrow: 1, paddingBottom: 28 },
-  panel: { backgroundColor: "white", padding: 14, borderRadius: 16, gap: 9 },
+  panel: {
+    alignSelf: "stretch",
+    flexShrink: 0,
+    backgroundColor: "white",
+    padding: 14,
+    borderRadius: 16,
+    gap: 9,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -605,14 +681,14 @@ const s = StyleSheet.create({
     fontSize: 18,
     letterSpacing: -0.6,
   },
-  bold: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 15 },
+  bold: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 14 },
   sub: {
     fontFamily: "Jakarta",
     color: "#5f6879",
     fontSize: 14,
     lineHeight: 21,
   },
-  link: { fontFamily: "JakartaBold", color: "#185fcc", fontSize: 15 },
+  link: { fontFamily: "JakartaBold", color: "#185fcc", fontSize: 14 },
   button: {
     backgroundColor: colors.ink,
     padding: 13,
@@ -634,7 +710,7 @@ const s = StyleSheet.create({
     backgroundColor: "white",
     color: colors.ink,
     padding: 13,
-    fontSize: 15,
+    fontSize: 14,
     borderRadius: 16,
   },
 });
