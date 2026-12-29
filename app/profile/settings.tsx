@@ -97,7 +97,7 @@ export default function Settings() {
   };
   const open = (page: string) =>
     router.push({ pathname: "/profile/controls", params: { page } });
-  const deleteAccount = () => open("Request deletion");
+  const prefs=(page:string)=>router.push({pathname:"/profile/preferences",params:{page}});const deleteAccount = () => open("Request deletion");
   return (
     <ProfileDetailShell
       title="Settings and privacy"
@@ -108,7 +108,8 @@ export default function Settings() {
         <SettingRow icon="time-outline" label="Activity center" meta="Watch history, comments and likes" onPress={()=>router.push("/studio?page=Activity%20center" as never)}/>
         <SettingRow icon="shield-checkmark-outline" label="Security and permissions" meta="Devices, verification and phone permissions" onPress={()=>router.push("/studio?page=Security%20and%20permissions" as never)}/>
       </DetailSection>
-      <DetailSection title="Notifications">
+      <DetailSection title="Content and display"><SettingRow icon="options-outline" label="Display and playback" meta="Video autoplay, chat previews and wallpaper" onPress={()=>prefs("Display and playback")}/></DetailSection>
+<DetailSection title="Notifications"><SettingRow icon="options-outline" label="In-app alerts" meta="Likes, followers, Live and quiet hours" onPress={()=>prefs("In-app alerts")}/>
         <ToggleRow icon="volume-medium" label="Message sent sound" meta="Play a soft pop after sending a message on this device." value={sound} disabled={!session} onPress={()=>{setSound(!sound);Storage.setItem(key,sound?"off":"on").catch(()=>{setSound(sound);Alert.alert("Could not save sound setting")})}}/>
         <ToggleRow
           disabled={pending || settingsLoading}
@@ -143,7 +144,7 @@ export default function Settings() {
           onPress={() => setToggle("activity")}
         />
       </DetailSection>
-      <DetailSection title="Privacy & security"><LiveRooms settings/><ReelSaving/>
+      <DetailSection title="Privacy & security"><SettingRow icon="shield-checkmark-outline" label="Security checkup" meta="Review your account protection" onPress={()=>prefs("Security checkup")}/><SettingRow icon="options-outline" label="Permissions" meta="Review device access" onPress={()=>prefs("Permissions")}/><LiveRooms settings/><ReelSaving/>
         <ToggleRow
           disabled={pending || settingsLoading}
           icon="location-outline"

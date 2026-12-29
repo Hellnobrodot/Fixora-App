@@ -1,3 +1,4 @@
+import {allowBanner} from "../data/localPreferences"
 import { Image } from "./DeviceImage";
 import { useEffect, useState } from "react";
 import { Pressable } from "./TouchFeedback";
@@ -52,7 +53,7 @@ export function Alerts() {
           )
             return;
           const settings = await getMySettings().catch(() => null);
-          if (!live || !showAlert(n, settings)) return;
+          if (!live || !allowBanner(n.type,n.entity_type) || !showAlert(n, settings)) return;
           if (
             n.actor_id &&
             ["like", "follow", "comment", "reply", "repost"].includes(n.type)

@@ -1,3 +1,4 @@
+import { usePreferences } from "../data/localPreferences";
 import { memo } from "react";
 import { View, StyleSheet, useWindowDimensions } from "react-native";
 import {
@@ -35,48 +36,54 @@ const icons = [
   BatteryCharging,
 ];
 export const ChatWallpaper = memo(function ChatWallpaper() {
+  const prefs = usePreferences();
   const { width, height } = useWindowDimensions();
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: "#f6f1e8", overflow: "hidden", borderRadius: 0 },
+        {
+          backgroundColor: prefs.wallpaper,
+          overflow: "hidden",
+          borderRadius: 0,
+        },
       ]}
     >
-      {Array.from({ length: Math.ceil(height / 48) }, (_, y) => (
-        <View
-          key={y}
-          style={{
-            flexDirection: "row",
-            height: 48,
-            marginLeft: y % 2 ? -16 : 8,
-          }}
-        >
-          {Array.from({ length: Math.ceil(width / 48) + 1 }, (_, x) => {
-            const Icon = icons[(x * 7 + y * 4 + x * y) % icons.length];
-            return (
-              <View
-                key={x}
-                style={{
-                  width: 48,
-                  flexShrink: 0,
-                  justifyContent: "center",
-                  transform: [
-                    { rotate: ((x * 31 + y * 47) % 95) - 45 + "deg" },
-                  ],
-                }}
-              >
-                <Icon
-                  size={25 + ((x + y * 3) % 5) * 5}
-                  strokeWidth={1.05}
-                  color="#e6dfd3"
-                />
-              </View>
-            );
-          })}
-        </View>
-      ))}
+      {prefs.pattern &&
+        Array.from({ length: Math.ceil(height / 48) }, (_, y) => (
+          <View
+            key={y}
+            style={{
+              flexDirection: "row",
+              height: 48,
+              marginLeft: y % 2 ? -16 : 8,
+            }}
+          >
+            {Array.from({ length: Math.ceil(width / 48) + 1 }, (_, x) => {
+              const Icon = icons[(x * 7 + y * 4 + x * y) % icons.length];
+              return (
+                <View
+                  key={x}
+                  style={{
+                    width: 48,
+                    flexShrink: 0,
+                    justifyContent: "center",
+                    transform: [
+                      { rotate: ((x * 31 + y * 47) % 95) - 45 + "deg" },
+                    ],
+                  }}
+                >
+                  <Icon
+                    size={25 + ((x + y * 3) % 5) * 5}
+                    strokeWidth={1.05}
+                    color="#e6dfd3"
+                  />
+                </View>
+              );
+            })}
+          </View>
+        ))}
     </View>
   );
 });

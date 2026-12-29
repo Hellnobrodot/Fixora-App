@@ -238,6 +238,7 @@ export function Studio({
     <>
       {tabs}
       {summary}
+      {panel("View history", <Trend days={days} counts={d?.daily || {}} />)}
       {panel(
         "Content",
         <>
@@ -299,6 +300,7 @@ export function Studio({
           "Your tools",
           <>
             {row(History, "Activity center", "Activity center")}
+            {row(Search, "Inspiration", "Inspiration", "Trending public posts")}
             {row(BookOpen, "Academy", "/learn")}
             {row(
               ShieldCheck,
@@ -307,6 +309,26 @@ export function Studio({
             )}
             {row(Settings, "Settings and privacy", "/profile/settings")}
           </>,
+        )}
+      </>
+    ),
+    Inspiration: (
+      <>
+        {tabs}
+        {panel(
+          "Trending posts",
+          d?.trending?.length ? (
+            d.trending.map((x: any, i: number) =>
+              row(
+                TrendingUp,
+                i + 1 + ". " + (x.title || "Media post"),
+                "/community?post=" + x.id,
+                x.n + " viewers",
+              ),
+            )
+          ) : (
+            <Scene name="posts" />
+          ),
         )}
       </>
     ),
@@ -452,6 +474,16 @@ export function Studio({
           "Signed-in devices",
           control("Login devices / active sessions"),
         )}
+        {row(
+          ShieldCheck,
+          "Security checkup",
+          "/profile/preferences?page=Security%20checkup",
+        )}
+        {row(
+          History,
+          "Sign-in history",
+          "/profile/preferences?page=Sign-in%20history",
+        )}
         {row(Users, "Blocked accounts", control("Blocked users"))}
         <Pressable style={s.row} onPress={() => Linking.openSettings()}>
           <Settings color={blue} />
@@ -545,3 +577,63 @@ const s = StyleSheet.create({
   label: { fontFamily: "JakartaSemi", fontSize: 14, color: colors.ink },
   meta: { fontSize: 12, color: "#576479", lineHeight: 18 },
 });
+function Trend({
+  days,
+  counts,
+}: {
+  days: number;
+  counts: Record<string, number>;
+}) {
+  const [index, set] = useState(-1);
+  const dates = Array.from({ length: days }, (_, i) =>
+    new Date(Date.now() - (days - 1 - i) * 86400000).toISOString().slice(0, 10),
+  );
+  const size = Math.ceil(days / 28);
+  const bins = Array.from({ length: Math.ceil(days / size) }, (_, i) =>
+    dates.slice(i * size, (i + 1) * size),
+  );
+  const values = bins.map((group) =>
+    group.reduce((n, date) => n + (counts[date] || 0), 0),
+  );
+  const max = Math.max(1, ...values);
+  const active = index < 0 || index >= bins.length ? bins.length - 1 : index;
+  const fmt = (date: string) =>
+    new Date(date).toLocaleDateString("en-GB", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  return (
+    <View style={{ gap: 12 }}>
+      <Text style={s.meta}>
+        {fmt(bins[active][0])}
+        {bins[active].length > 1
+          ? " – " + fmt(bins[active].slice(-1)[0])
+          : ""}{" "}
+        · {values[active]} views
+      </Text>
+      <View style={{ height: 108, flexDirection: "row", gap: 3 }}>
+        {values.map((n, i) => (
+          <Pressable
+            key={i}
+            onPress={() => set(i)}
+            accessibilityLabel={n + " views"}
+            style={{ flex: 1, justifyContent: "flex-end" }}
+          >
+            <View
+              style={{
+                borderRadius: 5,
+                height: n ? Math.max(5, (n * 108) / max) : 2,
+                backgroundColor: i === active ? blue : "#b6d4ff",
+              }}
+            />
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={s.meta}>{fmt(dates[0])}</Text>
+        <Text style={s.meta}>Today · UTC</Text>
+      </View>
+    </View>
+  );
+}

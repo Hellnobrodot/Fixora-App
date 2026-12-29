@@ -239,10 +239,10 @@ export async function listProfileConnections(profileId: string, type: "followers
     followingIds = new Set((viewerFollows || []).map(row => row.following_id));
   }
   const profilesById = new Map((profilesResult.data || []).map(profile => [profile.id, profile]));
-  return personIds.flatMap(id => {
+  return visibleMembers(personIds.flatMap(id => {
     const profile = profilesById.get(id);
     return profile ? [{ ...profile, is_following: followingIds.has(id) }] : [];
-  });
+  }),"id");
 }
 
 export async function getCurrentProfile() {

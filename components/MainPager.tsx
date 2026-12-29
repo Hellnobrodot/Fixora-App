@@ -1,3 +1,4 @@
+import {usePreferences} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "lucide-react-native"
 import {Studio} from "./Studio"
 import {usePins} from "./Pins";import {Pin} from "lucide-react-native";import {TextInput as InboxSearch} from "react-native";
@@ -334,7 +335,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
     onMoveShouldSetPanResponderCapture:(event,g)=>event.nativeEvent.pageX-g.dx<32&&g.dx>12&&g.dx>Math.abs(g.dy)*1.5,
     onPanResponderRelease:(_,g)=>{if(g.dx>64||g.vx>.65){Keyboard.dismiss();setSelected(null);setNewMessageMode(false);setError("")}}
   })).current
-  const pins=usePins(user,"chat"); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
+  const prefs=usePreferences();const pins=usePins(user,"chat"); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
   const [messages,setMessages]=useState<any[]>(()=>(threads.get(user+initialSelected)||[]).slice(-40));
   const [earlier,showEarlier]=useState(false);
   const [loadingOlder,older]=useState(false);
@@ -542,7 +543,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
             const name = user?.full_name || user?.username || "Fixora member";
             return <Pressable key={item.id} onLongPress={()=>pins.toggle(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{messagePreview(item.last_message?.body)}</Text></View>
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
@@ -575,7 +576,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     return () => setRouteFocused(false);
   }, []));
   const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
-  const communityIsActive = isActive && routeFocused && appIsActive;
+  const playFeed=usePreferences().autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
   const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
   const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
   const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
@@ -864,7 +865,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
         return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
-          mediaPlaybackActive={communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}
+          mediaPlaybackActive={playFeed && communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyPickerOpen)}
            />
            {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={(id,index,uri)=>{recordPostViewOnce(id,"reels");openPostMedia(id,index,uri)}} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><MarketHighlights/><Suggestions/></>}
