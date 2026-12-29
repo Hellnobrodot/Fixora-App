@@ -307,7 +307,7 @@ function ClassesTab({ profileId }: { profileId?: string }) {
  {!profileId&&<Pressable style={s.listItem} onPress={()=>router.push("/learn")}><Text style={s.productTitle}>Open Fixora Academy</Text></Pressable>}
  {loading&&<Text style={s.loading}>Loading courses…</Text>}{!!error&&<Text style={s.error}>{error}</Text>}
  {!loading&&!rows.length&&<Text style={s.sectionCopy}>No courses published yet.</Text>}
- <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",gap:8}}>{rows.map(x=><CourseCard key={x.id} item={x}/>)}</View></View>
+ <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:8}}>{rows.map(x=><CourseCard key={x.id} item={x}/>)}</View></View>
 }
 function ListTab({ title, copy, items }: { title: string; copy: string; items: Array<{ title: string; meta: string; icon: keyof typeof Ionicons.glyphMap }> }) { return <View style={s.section}><SectionHead title={title} copy={copy} />{items.map(item => <Pressable key={item.title} style={s.listItem}><View style={s.listIcon}><Ionicons name={item.icon} size={21} color={colors.blue} /></View><View style={{ flex: 1 }}><Text style={s.productTitle}>{item.title}</Text><Text style={s.productMeta}>{item.meta}</Text></View></Pressable>)}</View>; }
 function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View></View>; }

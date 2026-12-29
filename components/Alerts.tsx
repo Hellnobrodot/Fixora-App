@@ -88,7 +88,7 @@ export function Alerts() {
         .eq("id", id)
         .eq("recipient_id", uid)
         .maybeSingle();
-      if (live && data && data.type !== "message") {
+      if (live && data && (data.type !== "message" || data.entity_type === "conversation")) {
         open(data);
         void api?.clearLastNotificationResponseAsync();
       }

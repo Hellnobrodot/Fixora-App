@@ -1,12 +1,12 @@
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { Platform } from "react-native";
+import { NativeModules, Platform } from "react-native";
 import { supabase } from "../supabase";
 let token = "";
 export function nativePush(): typeof import("expo-notifications") | null {
   if (
     Platform.OS !== "android" ||
-    !Constants.expoConfig?.extra?.pushEnabled ||
+    !(NativeModules.FixoraLiveEffects?.firebaseMessaging ?? Constants.expoConfig?.extra?.pushEnabled) ||
     !requireOptionalNativeModule("ExpoNotificationPermissionsModule")
   )
     return null;
@@ -25,8 +25,8 @@ export async function registerPush(uid: string, ask = false) {
     name: "Fixora activity",
     importance: api.AndroidImportance.HIGH,
   });
-  let { granted } = await api.getPermissionsAsync();
-  if (!granted && ask) granted = (await api.requestPermissionsAsync()).granted;
+  let { granted, status } = await api.getPermissionsAsync();
+  if (!granted && (ask || status === "undetermined")) granted = (await api.requestPermissionsAsync()).granted;
   if (!granted) return false;
   const value = (
     await api.getExpoPushTokenAsync({

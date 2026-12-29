@@ -68,11 +68,13 @@ export function Cover({ item: x }: { item: any }) {
     ? covers[Number(x.slug.slice(13))]
     : null;
   return x.cover_url || photo ? (
+    <View style={{ width: "100%", aspectRatio: 1.42, borderRadius: 14, overflow: "hidden" }}>
     <Image
       source={x.cover_url ? { uri: x.cover_url } : photo}
-      style={{ width: "100%", aspectRatio: 1.42, borderRadius: 14 }}
+      style={{ position: "absolute", width: "100%", height: "100%" }}
       resizeMode="cover"
     />
+    </View>
   ) : (
     <Art cover title={x.title} />
   );
@@ -91,7 +93,7 @@ export function CourseCard({
   return (
     <Pressable
       onPress={() => router.push(("/lesson?id=" + x.id) as never)}
-      style={{ width: wide ? 164 : "48%", gap: 5, marginBottom: 9 }}
+      style={[ui.card, { width: wide ? 215 : "48.5%", padding: 9, gap: 7, marginBottom: 9, overflow: "hidden" }]}
     >
       <Cover item={x} />
       <Text

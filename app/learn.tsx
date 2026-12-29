@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, TextInput, ScrollView } from "react-native";
+import { View, Text, TextInput, ScrollView, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
@@ -10,6 +10,7 @@ import { ui, OrderPager, FilterRail, useSwipe } from "../components/OrderKit";
 import { Pressable } from "../components/TouchFeedback";
 import { supabase } from "../supabase";
 export default function Learn() {
+  const { width, height } = useWindowDimensions();
   const { rows, ready, error, uid } = useAcademy(),
     router = useRouter(),
     [tab, pick] = useState("All courses"),
@@ -53,22 +54,25 @@ export default function Learn() {
           flex: 1,
           padding: 26,
           alignItems: "center",
-          backgroundColor: "white",
+          backgroundColor: "#225aff",
         }}
       >
         <Svg
           style={{ position: "absolute", top: 0, left: 0 }}
-          width="120%"
-          height="100%"
+          width={width}
+          height={height}
+          pointerEvents="none"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
         >
           <Defs>
             <LinearGradient id="blue" x1="0%" y1="0%" x2="0%" y2="100%">
               <Stop offset="0" stopColor="#264aff" />
-              <Stop offset=".33" stopColor="#337aff" />
-              <Stop offset=".77" stopColor="#fff" />
+              <Stop offset="40%" stopColor="#337aff" />
+              <Stop offset="77%" stopColor="#fff" />
             </LinearGradient>
           </Defs>
-          <Rect width="100%" height="100%" fill="url(#blue)" />
+          <Rect width={100} height={100} fill="url(#blue)" />
         </Svg>
         <Pressable
           style={{ alignSelf: "flex-start" }}

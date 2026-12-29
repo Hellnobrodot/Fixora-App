@@ -1,3 +1,4 @@
+import { nativePush } from "../data/push";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
 import React, {
@@ -136,10 +137,15 @@ export function Calls({ children }: React.PropsWithChildren) {
         if (status === "SUBSCRIBED") check();
       });
     check();
+    // A notification is only a wake-up hint. Recheck the signed-in callee and expiry.
+    const tap = nativePush()?.addNotificationResponseReceivedListener((response) => {
+      if (response.notification.request.content.data.callId) check();
+    });
     const sub = AppState.addEventListener("change", check);
     return () => {
       live = false;
       sub.remove();
+      tap?.remove();
       void supabase.removeChannel(ch);
     };
   }, [uid, update, sync]);

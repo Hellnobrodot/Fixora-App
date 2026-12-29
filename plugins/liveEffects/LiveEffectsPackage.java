@@ -61,7 +61,13 @@ public final class LiveEffectsPackage implements ReactPackage {
 
         @Override public String getName() { return "FixoraLiveEffects"; }
         @Override public Map<String, Object> getConstants() {
-            return Collections.singletonMap("version", 4);
+            // OTA metadata can change independently of the installed Google services resources.
+            ReactApplicationContext app = getReactApplicationContext();
+            Map<String, Object> values = new java.util.HashMap<>();
+            values.put("version", 4);
+            values.put("firebaseMessaging", app.getResources().getIdentifier(
+                "gcm_defaultSenderId", "string", app.getPackageName()) != 0);
+            return values;
         }
     }
 }
