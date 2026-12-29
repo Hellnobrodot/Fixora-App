@@ -1,6 +1,7 @@
+import { Pressable } from "../components/TouchFeedback";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { View, Text, TextInput, Vibration, Pressable } from "react-native";
+import { View, Text, TextInput, Vibration } from "react-native";
 import { Page, Btn, CopyId, Help, ui } from "../components/OrderKit";
 import { supabase } from "../supabase";
 import { useCachedRows } from "../data/screenCache";

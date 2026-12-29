@@ -650,7 +650,7 @@ export async function listMyCart() {
     .select("*").in("id", productIds);
   if (productError) throw productError;
   const byId = new Map((products || []).map(product => [product.id, product]));
-  return cart.map(item => ({ ...item, product: byId.get(item.product_id) ?? null }));
+  return cart.filter(item=>byId.get(item.product_id)?.seller_id!==user_id).map(item => ({ ...item, product: byId.get(item.product_id) ?? null }));
 }
 
 export async function addCartItem(productId: string, quantity = 1) {
@@ -658,6 +658,7 @@ export async function addCartItem(productId: string, quantity = 1) {
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error("Quantity must be a positive whole number.");
   const product = await getProduct(productId);
   if (!product) throw new Error("This product is unavailable.");
+  if(product.seller_id===user_id)throw new Error("You own this listing.");
   if(product.auction_enabled)throw new Error("Place a bid to purchase auction listings.");
   if (product.stock_quantity != null && quantity > product.stock_quantity) {
     throw new Error("Requested quantity exceeds available stock.");
@@ -808,7 +809,7 @@ export async function sendConversationMessage(conversationId: string, body: stri
 
 export async function getOrCreateConversation(otherUserId: string) {
   const user_id = await currentUserId();
-  if (!otherUserId || otherUserId === user_id) throw new Error("Choose another Fixora member.");
+  if (!otherUserId || otherUserId === user_id) throw new Error("This conversation is unavailable.");
   const {data,error}=await supabase.rpc("fixora_open_chat",{peer:otherUserId});
   return fail(error,data) as string;
 }

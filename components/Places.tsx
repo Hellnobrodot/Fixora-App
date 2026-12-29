@@ -171,7 +171,7 @@ export function Places({
         }}
       >
         <MapPin color={colors.blue} size={19} />
-        <Text style={{ color: colors.blue, fontWeight: "700", fontSize: 15 }}>
+        <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
           {title}
         </Text>
       </Pressable>
@@ -220,7 +220,7 @@ export function Places({
             >
               <LocateFixed size={20} color={colors.blue} />
               <Text
-                style={{ fontSize: 16, color: colors.blue, fontWeight: "700" }}
+                style={{ fontSize: 16, color: colors.ink, fontWeight: "700" }}
               >
                 {busy ? "Finding location…" : "Use current location"}
               </Text>

@@ -1,6 +1,7 @@
+import { Pressable } from "../components/TouchFeedback";
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { Text, Pressable, View } from "react-native";
+import { Text, View } from "react-native";
 import { Page, Btn, Help, ui, CopyId } from "../components/OrderKit";
 import {
   useParcels,

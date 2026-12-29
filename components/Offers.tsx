@@ -1,5 +1,6 @@
+import { Pressable } from "./TouchFeedback";
 import { useState, useCallback } from "react";
-import { Text, View, Pressable, ScrollView } from "react-native";
+import { Text, View, ScrollView } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { supabase } from "../supabase";
 import { useCachedRows } from "../data/screenCache";

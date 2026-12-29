@@ -238,7 +238,7 @@ function RepairPage({ onScroll }: PageProps) {
   const slideWidth = Math.max(width - 36, 280);
   const icons = ["phone-portrait-outline", "battery-half-outline", "flash-outline", "camera-outline", "volume-medium-outline", "water-outline", "code-slash-outline", "hardware-chip-outline"];
   const issues = ["Broken screen", "Battery", "Charging port", "Camera", "Speaker", "Water damage", "Software", "Motherboard"];
-  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Pressable onPress={()=>router.push("/repair-orders" as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaBold",color:colors.blue}}>My repair orders →</Text></Pressable><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
+  return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Pressable onPress={()=>router.push("/repair-orders" as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaBold",color:colors.ink}}>My repair orders →</Text></Pressable><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue and we’ll match you with verified repairers.</Text><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
 }
 
 type CommunityStory = {
@@ -420,7 +420,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
   }, [newMessageMode, recipientSearch]);
   const picking=useRef(false);
   const openRecipient = async (recipient: MessageRecipient) => {
-    if(picking.current)return;
+    if(picking.current||recipient.id===user)return;
     picking.current=true;
     try {
       setError("");
@@ -492,7 +492,7 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
-          {recipients.map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+          {recipients.filter(r=>r.id!==user).map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
             <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Fixora member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
           </Pressable>)}
@@ -703,7 +703,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, [session?.user.id]);
   useEffect(() => { onOverlayChange?.(Boolean(story || messagesOpen || composeOpen || storyPickerOpen)); }, [story, messagesOpen, composeOpen, storyPickerOpen, onOverlayChange]);
   useEffect(() => {
-    if (!messageTo) return;
+    if (!messageTo||!session||messageTo===session.user.id) return;
     let active = true;
     getOrCreateConversation(messageTo).then(conversationId => {
       if (!active) return;
@@ -713,7 +713,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       if (active) Alert.alert("Message not started", reason instanceof Error ? reason.message : "Please try again.");
     });
     return () => { active = false; };
-  }, [messageTo]);
+  }, [messageTo,session?.user.id]);
   const closeStory=()=>setStory(null)
   const refreshStories=()=>listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})
   const opened=useRef("")

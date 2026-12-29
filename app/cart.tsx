@@ -25,7 +25,7 @@ import {
 type CartEntry = {
   id: string;
   quantity: number;
-  product?: {
+  product?: { seller_id?:string;
     id: string;
     is_active: boolean;
     auction_enabled?: boolean;
@@ -41,7 +41,7 @@ type CartEntry = {
 
 export default function Cart() {
   const router = useRouter();
-  const [cart, setCart,cached] = useCachedRows<CartEntry>("cart");
+  const [basket,setCart,cached,uid]=useCachedRows<CartEntry>("cart"); const cart=basket.filter(row=>!uid||row.product?.seller_id!==uid);
   const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");

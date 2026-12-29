@@ -33,7 +33,7 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [repairers, setRepairers,cached] = useCachedRows<any>("repairers");
+  const [allRepairers, setRepairers,cached,uid] = useCachedRows<any>("repairers");const repairers=allRepairers.filter(r=>(r.user_id||r.profile?.id||r.id)!==uid);
   const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -320,7 +320,7 @@ const s = StyleSheet.create({
   reviews: { fontSize: 14, color: colors.muted },
   price: {
     fontFamily: "JakartaBold",
-    color: colors.blue,
+    color: colors.ink,
     fontSize: 14,
     marginTop: 4,
   },

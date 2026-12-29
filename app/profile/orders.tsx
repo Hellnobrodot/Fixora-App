@@ -1,11 +1,17 @@
-import { Btn, CopyId, Help, useSwipe } from "../../components/OrderKit";
+import { Pressable } from "../../components/TouchFeedback";
+import {
+  Btn,
+  CopyId,
+  Help,
+  FilterRail,
+  useSwipe,
+} from "../../components/OrderKit";
 import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Text,
   View,
   ScrollView,
-  Pressable,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
@@ -103,41 +109,11 @@ export default function Orders() {
         </View>
       )}
       {!purchase && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0 }}
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingBottom: 14,
-            gap: 8,
-          }}
-        >
-          {["All", "In progress", "Delivered", "Closed"].map((k) => (
-            <Pressable
-              key={k}
-              onPress={() => select(k)}
-              style={{
-                paddingHorizontal: 17,
-                paddingVertical: 11,
-                borderRadius: 30,
-                backgroundColor: k === group ? "#10213c" : "white",
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: "JakartaBold",
-                  color: k === group ? "white" : "#455471",
-                  fontSize: 13,
-                }}
-              >
-                {k}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      <View style={{ flex: 1 }} {...(purchase ? {} : swipe)}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <FilterRail swipe={swipe} />
+        </View>
+      )}{" "}
+      <View style={{ flex: 1 }} {...(purchase ? {} : swipe.handlers)}>
         <ScrollView
           key={group}
           contentContainerStyle={{
@@ -163,7 +139,7 @@ export default function Orders() {
                     : "No orders in this view"}
               </Text>
               <Pressable onPress={() => router.push("/shop")}>
-                <Text style={{ color: colors.blue, fontFamily: "JakartaBold" }}>
+                <Text style={{ color: colors.ink, fontFamily: "JakartaBold" }}>
                   Explore the shop
                 </Text>
               </Pressable>

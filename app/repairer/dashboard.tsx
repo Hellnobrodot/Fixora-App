@@ -1,4 +1,9 @@
-import { BusinessLinks, Btn } from "../../components/OrderKit";
+import {
+  BusinessLinks,
+  Btn,
+  FilterRail,
+  useSwipe,
+} from "../../components/OrderKit";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { Image } from "../../components/DeviceImage";
 import { Scene } from "../../components/Scene";
@@ -97,6 +102,11 @@ export default function RepairerDashboard() {
     ].includes(j.status),
   );
   const done = all.filter((j) => j.status === "completed");
+  const sw = useSwipe(
+    ["All", "New", "Active", "Completed"],
+    filter,
+    applyFilter,
+  );
   const jobs =
     filter === "New"
       ? waiting
@@ -132,7 +142,7 @@ export default function RepairerDashboard() {
         <A.View
           entering={FadeInDown.duration(260)}
           style={{
-            backgroundColor: "#102542",
+            backgroundColor: "#050505",
             borderRadius: 26,
             padding: 19,
             marginVertical: 18,
@@ -143,7 +153,7 @@ export default function RepairerDashboard() {
             <View style={{ flex: 1, gap: 6 }}>
               <Text
                 style={{
-                  color: "#b5cff3",
+                  color: "#d5d5d5",
                   fontFamily: "Jakarta",
                   fontSize: 13,
                 }}
@@ -163,7 +173,7 @@ export default function RepairerDashboard() {
               <Pressable onPress={() => select("New")}>
                 <Text
                   style={{
-                    color: "#96d6ff",
+                    color: "#fafafa",
                     fontSize: 13,
                     fontFamily: "JakartaBold",
                   }}
@@ -179,7 +189,7 @@ export default function RepairerDashboard() {
             />
           </View>
           <View
-            style={{ height: 6, backgroundColor: "#304563", borderRadius: 6 }}
+            style={{ height: 6, backgroundColor: "#303030", borderRadius: 6 }}
           >
             <View
               style={{
@@ -190,7 +200,7 @@ export default function RepairerDashboard() {
               }}
             />
           </View>
-          <Text style={{ color: "#cee0f7", fontSize: 12 }}>
+          <Text style={{ color: "#dedede", fontSize: 12 }}>
             {done.length} of {all.length} jobs completed
           </Text>
         </A.View>
@@ -219,7 +229,7 @@ export default function RepairerDashboard() {
                   {
                     label: "Active",
                     value: working.length,
-                    color: colors.blue,
+                    color: colors.ink,
                     icon: "construct",
                     note: "In the workshop",
                   },
@@ -304,75 +314,81 @@ export default function RepairerDashboard() {
               )}
               <Text style={styles.sectionCount}>{jobs.length}</Text>
             </View>
-            {jobs.map((job, index) => (
-              <A.View
-                key={job.id}
-                entering={FadeInDown.duration(190).delay(
-                  Math.min(index, 4) * 40,
-                )}
-                layout={LinearTransition.duration(200)}
-                style={{
-                  backgroundColor: "white",
-                  borderRadius: 20,
-                  paddingHorizontal: 14,
-                  paddingBottom: 13,
-                  marginBottom: 12,
-                  boxShadow: "0 3px 16px #0b2a4c09",
-                }}
-              >
-                <View style={styles.jobRow}>
-                  <View style={styles.jobIcon}>
-                    <Ionicons
-                      name="phone-portrait-outline"
-                      size={17}
-                      color={colors.blue}
+            <FilterRail swipe={sw} />
+            <View
+              {...sw.handlers}
+              style={{ minHeight: 245, paddingTop: 10, gap: 10 }}
+            >
+              {jobs.map((job, index) => (
+                <A.View
+                  key={job.id}
+                  entering={FadeInDown.duration(190).delay(
+                    Math.min(index, 4) * 40,
+                  )}
+                  layout={LinearTransition.duration(200)}
+                  style={{
+                    backgroundColor: "white",
+                    borderRadius: 20,
+                    paddingHorizontal: 14,
+                    paddingBottom: 13,
+                    marginBottom: 12,
+                    boxShadow: "0 3px 16px #0b2a4c09",
+                  }}
+                >
+                  <View style={styles.jobRow}>
+                    <View style={styles.jobIcon}>
+                      <Ionicons
+                        name="phone-portrait-outline"
+                        size={17}
+                        color={colors.blue}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>
+                        {[job.device_brand, job.device_model]
+                          .filter(Boolean)
+                          .join(" ") ||
+                          job.device_category ||
+                          "Repair request"}
+                      </Text>
+                      <Text style={styles.cardCopy} numberOfLines={1}>
+                        {job.issue || "Repair request"}
+                      </Text>
+                    </View>
+                    <Text style={styles.jobStatus}>
+                      {String(job.status || "New").replace(/_/g, " ")}
+                    </Text>
+                  </View>
+                  <View
+                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                  >
+                    <Btn
+                      label="Review order"
+                      onPress={() =>
+                        router.push(("/repair-orders?id=" + job.id) as never)
+                      }
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>
-                      {[job.device_brand, job.device_model]
-                        .filter(Boolean)
-                        .join(" ") ||
-                        job.device_category ||
-                        "Repair request"}
-                    </Text>
-                    <Text style={styles.cardCopy} numberOfLines={1}>
-                      {job.issue || "Repair request"}
-                    </Text>
-                  </View>
-                  <Text style={styles.jobStatus}>
-                    {String(job.status || "New").replace(/_/g, " ")}
+                </A.View>
+              ))}
+              {!jobs.length && (
+                <View
+                  style={{
+                    backgroundColor: "white",
+                    borderRadius: 24,
+                    alignItems: "center",
+                    padding: 16,
+                  }}
+                >
+                  <Scene name="services" width={154} />
+                  <Text style={styles.empty}>
+                    {filter === "All"
+                      ? "New repair requests will appear here."
+                      : "No " + filter.toLowerCase() + " jobs right now."}
                   </Text>
                 </View>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                >
-                  <Btn
-                    label="Review order"
-                    onPress={() =>
-                      router.push(("/repair-orders?id=" + job.id) as never)
-                    }
-                  />
-                </View>
-              </A.View>
-            ))}
-            {!jobs.length && (
-              <View
-                style={{
-                  backgroundColor: "white",
-                  borderRadius: 24,
-                  alignItems: "center",
-                  padding: 16,
-                }}
-              >
-                <Scene name="services" width={154} />
-                <Text style={styles.empty}>
-                  {filter === "All"
-                    ? "New repair requests will appear here."
-                    : "No " + filter.toLowerCase() + " jobs right now."}
-                </Text>
-              </View>
-            )}
+              )}
+            </View>
           </>
         )}
       </ScrollView>
@@ -485,7 +501,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: { color: colors.ink, fontSize: 16, fontWeight: "800" },
-  sectionCount: { color: colors.blue, fontSize: 12, fontWeight: "800" },
+  sectionCount: { color: colors.ink, fontSize: 12, fontWeight: "800" },
   serviceList: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   servicePill: {
     flexDirection: "row",
@@ -515,7 +531,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   jobStatus: {
-    color: colors.blue,
+    color: colors.ink,
     fontSize: 10,
     fontWeight: "800",
     textTransform: "capitalize",

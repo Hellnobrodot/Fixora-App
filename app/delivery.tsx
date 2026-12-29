@@ -556,7 +556,7 @@ const s = StyleSheet.create({
     borderRadius: 16,
     minHeight: 52,
   },
-  link: { fontFamily: "JakartaBold", color: colors.blue, fontSize: 14 },
+  link: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 14 },
   cta: {
     backgroundColor: colors.blue,
     borderRadius: 18,

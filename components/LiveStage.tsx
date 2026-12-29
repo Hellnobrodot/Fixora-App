@@ -1,5 +1,8 @@
-import { reactions, Reaction } from "./ReactionPack";
-import { Alert, FlatList, Keyboard } from "react-native";
+import { Pressable } from "./TouchFeedback";
+import { FixoraSticker, stickerNames } from "./FixoraStickers";
+import { LiveTray, GiftEvent } from "./LiveGifts";
+import { LookRail } from "./LookRail";
+import { Alert, Keyboard } from "react-native";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   Animated,
@@ -7,7 +10,6 @@ import {
   Modal,
   NativeModules,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -146,7 +148,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     audio = useRef(false);
   const [effect, setEffect] = useState<Mode>("off");
-  const [tray, openTray] = useState<"effects" | "stickers" | "">("");
+  const [tray, openTray] = useState<"effects" | "gifts" | "stickers" | "">("");
   function applyEffect(mode: Mode) {
     if (!liveEffects || !local) return;
     const track = local.getVideoTracks()[0];
@@ -586,52 +588,23 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           <View pointerEvents="box-none" style={{ gap: 10, flexShrink: 1 }}>
             <View style={{ alignSelf: "flex-end" }}>{tools}</View>
             {tray === "effects" && local && (
-              <View
-                style={{
-                  gap: 9,
-                  padding: 12,
-                  borderRadius: 21,
-                  backgroundColor: "#0b1424db",
-                }}
-              >
-                <Text style={s.white}>Camera effects · {modes[effect]}</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  {(Object.keys(modes) as Mode[])
-                    .filter(
-                      (k) =>
-                        NativeModules.FixoraLiveEffects?.version >= 2 ||
-                        ![
-                          "cross_process",
-                          "strong_contrast",
-                          "lighter",
-                          "negative",
-                          "vintage",
-                        ].includes(k),
-                    )
-                    .map((k) => (
-                      <Pressable
-                        key={k}
-                        onPress={() => applyEffect(k)}
-                        style={{
-                          paddingHorizontal: 16,
-                          paddingVertical: 12,
-                          borderRadius: 24,
-                          backgroundColor:
-                            k === effect ? "#286ff1" : "#ffffff28",
-                        }}
-                      >
-                        <Text style={s.white}>{modes[k]}</Text>
-                      </Pressable>
-                    ))}
-                </ScrollView>
-                <Text style={{ color: "#d4dfef", fontSize: 12 }}>
-                  Green screen effects need a green backdrop.
-                </Text>
-              </View>
+              <LookRail
+                options={Object.fromEntries(
+                  Object.entries(modes).filter(
+                    ([k]) =>
+                      NativeModules.FixoraLiveEffects?.version >= 2 ||
+                      ![
+                        "cross_process",
+                        "strong_contrast",
+                        "lighter",
+                        "negative",
+                        "vintage",
+                      ].includes(k),
+                  ),
+                )}
+                value={effect}
+                choose={(k) => applyEffect(k as Mode)}
+              />
             )}
             {!room ? (
               <View style={{ gap: 12 }}>
@@ -655,73 +628,56 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                     justifyContent: "flex-end",
                   }}
                 >
-                  {feed.map((e, i) => (
-                    <View
-                      key={e.id}
-                      style={[
-                        s.row,
-                        { opacity: 1 - (feed.length - 1 - i) * 0.13 },
-                      ]}
-                    >
-                      <Face person={e} size={27} />
-                      <Text numberOfLines={2} style={[s.white, { flex: 1 }]}>
-                        <Text style={{ fontWeight: "800" }}>{e.name} </Text>
-                        {e.kind === "arrival"
-                          ? "joined the Live!"
-                          : reactions.some((r) => e.body === "[" + r.name + "]")
-                            ? ""
-                            : e.body}
-                      </Text>
-                      {e.kind === "comment" &&
-                        reactions.some(
-                          (r) => e.body === "[" + r.name + "]",
-                        ) && (
-                          <Reaction
-                            index={reactions.findIndex(
-                              (r) => e.body === "[" + r.name + "]",
-                            )}
-                            size={58}
-                          />
-                        )}
-                    </View>
-                  ))}
+                  {feed.map((e, i) => {
+                    if (e.kind === "gift")
+                      return <GiftEvent key={e.id} event={e} />;
+                    const index =
+                      e.kind === "comment"
+                        ? stickerNames.findIndex(
+                            (n) => e.body === "[" + n + "]",
+                          )
+                        : -1;
+                    return (
+                      <View
+                        key={e.id}
+                        style={[
+                          s.row,
+                          { opacity: 1 - (feed.length - 1 - i) * 0.13 },
+                        ]}
+                      >
+                        <Face person={e} size={27} />
+                        <Text
+                          numberOfLines={2}
+                          style={[s.white, { flexShrink: 1 }]}
+                        >
+                          <Text style={{ fontWeight: "800" }}>{e.name} </Text>
+                          {e.kind === "arrival"
+                            ? "joined the Live!"
+                            : index >= 0
+                              ? ""
+                              : e.body}
+                        </Text>
+                        {index >= 0 && <FixoraSticker index={index} small />}
+                      </View>
+                    );
+                  })}
                 </View>
                 {hearts.map((id) => (
                   <Heart key={id} />
                 ))}
-                {tray === "stickers" && room.commenting && (
-                  <View
-                    style={{
-                      height: 82,
-                      backgroundColor: "#0a1224cc",
-                      borderRadius: 20,
+                {(tray === "gifts" || tray === "stickers") && (
+                  <LiveTray
+                    key={tray}
+                    initial={tray}
+                    host={host}
+                    stickers={room.commenting}
+                    pass={pass.current}
+                    close={() => openTray("")}
+                    send={(n) => {
+                      openTray("");
+                      void act("comment", undefined, "[" + n + "]");
                     }}
-                  >
-                    <FlatList
-                      horizontal
-                      initialNumToRender={5}
-                      windowSize={3}
-                      showsHorizontalScrollIndicator={false}
-                      data={reactions}
-                      keyExtractor={(item) => item.name}
-                      renderItem={({ item, index }) => (
-                        <Pressable
-                          accessibilityLabel={"Send " + item.name}
-                          style={{ padding: 9 }}
-                          onPress={() => {
-                            openTray("");
-                            void act(
-                              "comment",
-                              undefined,
-                              "[" + item.name + "]",
-                            );
-                          }}
-                        >
-                          <Reaction index={index} size={61} />
-                        </Pressable>
-                      )}
-                    />
-                  </View>
+                  />
                 )}
                 <View style={s.row}>
                   <Button
@@ -729,6 +685,16 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                     icon="heart"
                     press={() => sendHeart()}
                   />
+                  {!host && (
+                    <Button
+                      label="Send gifts"
+                      icon="gift-outline"
+                      press={() => {
+                        Keyboard.dismiss();
+                        openTray(tray === "gifts" ? "" : "gifts");
+                      }}
+                    />
+                  )}
                   {room.commenting ? (
                     <>
                       <Button
@@ -741,6 +707,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                       />
                       <TextInput
                         style={[s.white, s.pill, { flex: 1 }]}
+                        onFocus={() => openTray("")}
                         placeholder="Type a message…"
                         placeholderTextColor="#ffffffda"
                         value={draft}
@@ -777,7 +744,7 @@ const s = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap" },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   pill: {
-    backgroundColor: "#10162870",
+    backgroundColor: "#09090985",
     borderRadius: 28,
     minHeight: 44,
     paddingHorizontal: 11,

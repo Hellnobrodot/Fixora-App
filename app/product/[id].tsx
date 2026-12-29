@@ -31,7 +31,7 @@ import {
   subscribeProductBids,
 } from "../../data/fixoraRepository";
 
-type Product = {
+type Product = { seller_id?:string;
   id: string;
   name: string;
   price: number | string;
@@ -209,7 +209,7 @@ export default function ProductDetails() {
     return `${days ? `${days}d ` : ""}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
   };
   const addToBasket = async (buy = false) => {
-    if (adding) return;
+    if (adding || (session && product?.seller_id===session.user.id)) return;
     if (!session) return router.push("/sign-in" as never);
     if (!product?.id) {
       setActionError("This product is not available to order yet.");
@@ -358,7 +358,7 @@ export default function ProductDetails() {
                 style={styles.auctionCard}
               >
                 {session &&
-                product.seller_profile?.id === session.user.id &&
+                (product.seller_id||product.seller_profile?.id) === session.user.id &&
                 Number(product.bid_count) > 0 ? (
                   <AcceptBid
                     listing={product.id}
@@ -440,8 +440,8 @@ export default function ProductDetails() {
                 <Text style={styles.sellerLabel}>SELLER</Text>
                 <Text style={styles.sellerName}>{String(seller)}</Text>
               </View>
-              {product.seller_profile?.id &&
-              session?.user.id !== product.seller_profile.id ? (
+              {(product.seller_id||product.seller_profile?.id) &&
+              session?.user.id !== (product.seller_id||product.seller_profile?.id) ? (
                 <View
                   style={{
                     flexDirection: "row",
@@ -454,7 +454,7 @@ export default function ProductDetails() {
                     onPress={() =>
                       router.push({
                         pathname: "/profile/[id]",
-                        params: { id: product.seller_profile?.id },
+                        params: { id: (product.seller_id||product.seller_profile?.id) },
                       } as never)
                     }
                     style={styles.followButton}
@@ -467,7 +467,7 @@ export default function ProductDetails() {
                         ? router.push("/sign-in" as never)
                         : router.push({
                             pathname: "/chat",
-                            params: { messageTo: product.seller_profile?.id },
+                            params: { messageTo: (product.seller_id||product.seller_profile?.id) },
                           } as never)
                     }
                     style={styles.followButton}
@@ -502,7 +502,7 @@ export default function ProductDetails() {
             {actionError}
           </Text>
         )}
-        {product.seller_profile?.id === session?.user.id && session ? (
+        {(product.seller_id||product.seller_profile?.id) === session?.user.id && session ? (
           <Pressable
             onPress={() =>
               router.push(("/product/create?edit=" + product.id) as never)
@@ -710,7 +710,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
-  bidCountText: { color: colors.blue, fontSize: 11, fontWeight: "800" },
+  bidCountText: { color: colors.ink, fontSize: 11, fontWeight: "800" },
   auctionFooter: {
     flexDirection: "row",
     alignItems: "center",
@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
-  followText: { color: colors.blue, fontSize: 15, fontWeight: "800" },
+  followText: { color: colors.ink, fontSize: 15, fontWeight: "800" },
   heading: {
     fontSize: 18,
     fontWeight: "800",

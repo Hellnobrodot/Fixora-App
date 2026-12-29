@@ -84,7 +84,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   };
 
   const targetProfileId = String(publicData?.profile?.id || profileId || session?.user.id || "");
-  const isSelf = !profileId || profileId === session?.user.id || Boolean(publicData?.isSelf);
+  const isSelf = targetProfileId===session?.user.id || !profileId || profileId === session?.user.id || Boolean(publicData?.isSelf);
   useEffect(() => { if (!isSelf) return; return subscribeProfile(() => setProfile({ ...getProfile() })); }, [isSelf]);
   useEffect(() => { if (!isSelf) return; return subscribeProfilePosts(() => setPosts([...getProfilePosts()])); }, [isSelf]);
   useEffect(() => {

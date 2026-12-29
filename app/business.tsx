@@ -1,5 +1,7 @@
+import { FilterRail, useSwipe } from "../components/OrderKit";
+import { Pressable } from "../components/TouchFeedback";
 import { useState, useCallback } from "react";
-import { View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import { View, Text, TextInput, ScrollView } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Svg, {
   Line,
@@ -230,6 +232,11 @@ export default function Business() {
       };
     }, [uid, set]),
   );
+  const productSwipe = useSwipe(
+    ["All", "Top selling", "Trending", "New"],
+    filter,
+    sort,
+  );
   const repairs = channel === "Repairs",
     data = rows[0] || {},
     today = new Date(),
@@ -315,6 +322,7 @@ export default function Business() {
     <Page
       title="Business insights"
       items={["Shop", "Repairs"]}
+      alternateSwipe={mode === "Analytics" ? undefined : productSwipe}
       value={channel}
       set={select}
     >
@@ -395,20 +403,7 @@ export default function Business() {
             value={q}
             onChangeText={search}
           />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6 }}
-          >
-            {["All", "Top selling", "Trending", "New"].map((k) => (
-              <Btn
-                key={k}
-                label={k}
-                light={filter !== k}
-                onPress={() => sort(k)}
-              />
-            ))}
-          </ScrollView>
+          <FilterRail swipe={productSwipe} />{" "}
           {filter === "Trending" && (
             <Text style={ui.meta}>
               Growth in units over the last 7 days compared with the previous

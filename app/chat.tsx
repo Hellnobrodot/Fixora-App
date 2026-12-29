@@ -21,7 +21,7 @@ export default function Chat() {
     let active = true;
     fail(false);
     set(cached);
-    if(cached)return;
+    if(uid&&uid===messageTo){router.replace("/community");return;}if(!uid||cached)return;
     getOrCreateConversation(messageTo)
       .then((v) => {
         if (active) set(v);

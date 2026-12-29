@@ -1,12 +1,13 @@
+import { Pressable } from "./TouchFeedback";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Text,
   View,
   ScrollView,
-  Pressable,
   Clipboard,
   Vibration,
   StyleSheet,
+  Animated,
   PanResponder,
 } from "react-native";
 import { BlurView } from "expo-blur";
@@ -41,7 +42,7 @@ export const ui = StyleSheet.create({
     backgroundColor: "#f2f5fa",
     borderRadius: 14,
   },
-  accent: { fontFamily: "JakartaBold", color: colors.blue, fontSize: 13 },
+  accent: { fontFamily: "JakartaBold", color: colors.ink, fontSize: 13 },
 });
 export function CopyId({ value }: { value: string }) {
   const [done, set] = useState(false);
@@ -97,12 +98,12 @@ export function Btn({
         opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
         paddingHorizontal: 14,
         paddingVertical: 12,
-        backgroundColor: light ? "#edf3ff" : colors.blue,
+        backgroundColor: light ? "#efeff1" : "#090909",
         borderRadius: 15,
         alignItems: "center",
       })}
     >
-      <Text style={[ui.accent, { color: light ? "#195ec1" : "white" }]}>
+      <Text style={[ui.accent, { color: light ? "#111" : "white" }]}>
         {label}
       </Text>
     </Pressable>
@@ -113,25 +114,142 @@ export function useSwipe(
   value: string,
   set: (v: string) => void,
 ) {
-  return PanResponder.create({
+  const index = Math.max(0, items.indexOf(value)),
+    x = useRef(new Animated.Value(index)).current;
+  const animate = (i: number) =>
+    Animated.spring(x, {
+      toValue: i,
+      stiffness: 230,
+      damping: 26,
+      mass: 0.85,
+      useNativeDriver: false,
+    }).start();
+  useEffect(() => animate(index), [index]);
+  const move = (i: number) => {
+    animate(i);
+    if (i !== index) {
+      Vibration.vibrate(10);
+      set(items[i]);
+    }
+  };
+  const handlers = PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, g) =>
-      Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+      Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.65,
+    onPanResponderGrant: () => x.stopAnimation(),
+    onPanResponderMove: (_, g) =>
+      x.setValue(
+        Math.max(
+          0,
+          Math.min(
+            items.length - 1,
+            index - Math.max(-1, Math.min(1, g.dx / 170)),
+          ),
+        ),
+      ),
+    onPanResponderTerminate: () => animate(index),
     onPanResponderRelease: (_, g) => {
-      const to = items[items.indexOf(value) + (g.dx < 0 ? 1 : -1)];
-      if (to && Math.abs(g.dx) > 42) {
-        Vibration.vibrate(9);
-        set(to);
-      }
+      const i = index + (g.dx < 0 ? 1 : -1);
+      move(
+        items[i] && (Math.abs(g.dx) > 52 || Math.abs(g.vx) > 0.4) ? i : index,
+      );
     },
   }).panHandlers;
+  return { handlers, x, index, move, items };
+}
+export function FilterRail({ swipe }: { swipe: ReturnType<typeof useSwipe> }) {
+  const { items, index, move, x } = swipe,
+    ref = useRef<ScrollView>(null);
+  const [width, w] = useState(320);
+  const sizes = items.map((k) => Math.max(68, k.length * 7.4 + 32)),
+    left = sizes.map((_, i) =>
+      sizes.slice(0, i).reduce((a, b) => a + b + 6, 0),
+    );
+  useEffect(() => {
+    ref.current?.scrollTo({
+      x: Math.max(0, left[index] + sizes[index] / 2 - width / 2),
+      animated: true,
+    });
+  }, [index, width]);
+  if (items.length < 2) return null;
+  const range = items.flatMap((_, i) =>
+    i === items.length - 1 ? [i] : [i, i + 0.5],
+  );
+  const interp = (f: (i: number, half: boolean) => number) =>
+    x.interpolate({
+      inputRange: range,
+      outputRange: range.map((i) => f(Math.floor(i), i % 1 !== 0)),
+      extrapolate: "clamp",
+    });
+  return (
+    <ScrollView
+      ref={ref}
+      horizontal
+      onLayout={(e) => w(e.nativeEvent.layout.width)}
+      style={{ flexGrow: 0 }}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{
+        gap: 6,
+        backgroundColor: "#ececef",
+        borderRadius: 22,
+      }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          height: 42,
+          borderRadius: 22,
+          backgroundColor: "#090909",
+          left: interp((i, h) => left[i] + (h ? sizes[i] * 0.26 : 0)),
+          width: interp((i, h) =>
+            h ? (sizes[i] + sizes[i + 1]) * 0.74 + 6 : sizes[i],
+          ),
+        }}
+      />
+      {items.map((k, i) => (
+        <Pressable
+          key={k}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: index === i }}
+          onPress={() => move(i)}
+          style={{
+            width: sizes[i],
+            height: 42,
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: 22,
+            overflow: "hidden",
+          }}
+        >
+          <Animated.Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              fontFamily: "JakartaBold",
+              fontSize: 13,
+              color: x.interpolate({
+                inputRange: [i - 1, i - 0.5, i, i + 0.5, i + 1],
+                outputRange: ["#191919", "#ddd", "#fff", "#ddd", "#191919"],
+                extrapolate: "clamp",
+              }),
+            }}
+          >
+            {k}
+          </Animated.Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
 }
 export function Page({
+  alternateSwipe,
   title,
   children,
   items = [],
   value = "",
   set = () => {},
 }: {
+  alternateSwipe?: ReturnType<typeof useSwipe>;
   title: string;
   children: React.ReactNode;
   items?: string[];
@@ -139,16 +257,7 @@ export function Page({
   set?: (v: string) => void;
 }) {
   const router = useRouter(),
-    ref = useRef<ScrollView>(null);
-  const swipe = useSwipe(items, value, set);
-  useEffect(
-    () =>
-      ref.current?.scrollTo({
-        x: Math.max(0, items.indexOf(value) - 1) * 91,
-        animated: true,
-      }),
-    [value],
-  );
+    swipe = useSwipe(items, value, set);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f6fb" }}>
       <BlurView
@@ -166,25 +275,12 @@ export function Page({
             <Ionicons name="notifications-outline" size={21} />
           </Pressable>
         </View>
-        {!!items.length && (
-          <ScrollView
-            horizontal
-            ref={ref}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6 }}
-          >
-            {items.map((k) => (
-              <Btn
-                key={k}
-                label={k}
-                light={k !== value}
-                onPress={() => set(k)}
-              />
-            ))}
-          </ScrollView>
-        )}
+        <FilterRail swipe={swipe} />
       </BlurView>
-      <View style={{ flex: 1 }} {...(items.length ? swipe : {})}>
+      <View
+        style={{ flex: 1 }}
+        {...(alternateSwipe?.handlers ?? (items.length ? swipe.handlers : {}))}
+      >
         <ScrollView
           key={value}
           keyboardShouldPersistTaps="handled"

@@ -15,7 +15,7 @@ export type Member = {
 };
 export type Activity = {
   id: number;
-  kind: "comment" | "arrival" | "heart";
+  kind: "gift" | "comment" | "arrival" | "heart";
   name: string;
   avatar?: string;
   body: string;

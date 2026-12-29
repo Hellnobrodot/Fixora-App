@@ -1,11 +1,11 @@
+import { Pressable } from "./TouchFeedback";
+import { LookRail } from "./LookRail";
 import { useEffect, useRef, useState } from "react";
 import {
   AppState,
   NativeModules,
   View,
   Text,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Image,
 } from "react-native";
@@ -15,6 +15,11 @@ import { RTCView, mediaDevices, MediaStream } from "react-native-webrtc";
 
 export const looks = {
   original: "Original",
+  bright: "Brighten",
+  repair: "Repair",
+  store: "Shop",
+  cover1: "Studio",
+  cover2: "City",
   vintage: "Vintage",
   cross_process: "Cross process",
   strong_contrast: "Contrast",
@@ -160,23 +165,12 @@ export function PostCamera({
         </View>
       ) : (
         <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ padding: 16, gap: 9 }}
-          >
-            {Object.entries(looks).map(([key, label]) => (
-              <Pressable
-                key={key}
-                disabled={busy}
-                onPress={() => choose(key)}
-                style={[s.chip, mode === key && { backgroundColor: "#2474ef" }]}
-              >
-                <Text style={s.label}>{label}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <LookRail
+            options={looks}
+            choose={choose}
+            value={mode}
+            disabled={busy || !stream}
+          />
           <View style={s.row}>
             <Pressable disabled={busy} onPress={video}>
               <Text style={s.label}>Video</Text>
