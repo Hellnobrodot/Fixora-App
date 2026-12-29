@@ -1,6 +1,6 @@
 import { FilledIcon } from "../../components/FilledIcon";
 import { Image } from "../../components/DeviceImage";
-import { Character } from "../../components/CharacterPack";
+import { StudioArt } from "../../components/StudioArt";
 import { Authenticator } from "../../components/Verification";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { useState, useCallback } from "react";
@@ -183,7 +183,7 @@ export default function Controls() {
     <ProfileDetailShell title={page} eyebrow="FIXORA" subtitle={copy}>
       {page === "Security center" && (
         <View style={{ alignItems: "center" }}>
-          <Character index={2} size={119} />
+          <StudioArt name="alerts" size={184} />
         </View>
       )}
       {busy && <ActivityIndicator color={colors.blue} />}
@@ -240,7 +240,7 @@ export default function Controls() {
                     color={colors.ink}
                   />
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ fontFamily: "JakartaBold", fontSize: 14 }}>
+                    <Text style={{ fontFamily: "JakartaBold", fontSize: 15 }}>
                       {r.device || "Unknown device"}
                     </Text>
                     <Text style={s.small}>
@@ -347,6 +347,6 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     marginRight: 12,
   },
-  small: { fontFamily: "Jakarta", fontSize: 12, color: colors.muted },
-  link: { fontSize: 14, fontFamily: "JakartaSemi", color: colors.blue },
+  small: { fontFamily: "JakartaSemi", fontSize: 14, color: "#454c59" },
+  link: { fontSize: 15, fontFamily: "JakartaSemi", color: colors.blue },
 });

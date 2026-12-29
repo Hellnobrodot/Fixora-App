@@ -431,9 +431,9 @@ function SettingsGroup({
     >
       <Text
         style={{
-          color: "#71747e",
+          color: "#454c59",
           fontFamily: "JakartaSemi",
-          fontSize: 12,
+          fontSize: 14,
           marginBottom: 4,
         }}
       >
@@ -529,15 +529,15 @@ const s = StyleSheet.create({
   },
   iconActive: { backgroundColor: "transparent" },
   copy: { flex: 1 },
-  label: { color: colors.ink, fontSize: 14, fontFamily: "JakartaSemi" },
+  label: { color: colors.ink, fontSize: 15, fontFamily: "JakartaSemi" },
   meta: {
-    color: colors.muted,
-    fontSize: 12,
-    fontFamily: "Jakarta",
-    lineHeight: 17,
+    color: "#454c59",
+    fontSize: 14,
+    fontFamily: "JakartaSemi",
+    lineHeight: 20,
     marginTop: 4,
   },
-  error: { color: "#D74747", fontSize: 14, marginTop: 10 },
+  error: { color: "#D74747", fontSize: 15, marginTop: 10 },
   authLink: {
     minHeight: 55,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -561,7 +561,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dangerLabel: { color: "#D74747", fontSize: 14, fontFamily: "JakartaSemi" },
+  dangerLabel: { color: "#D74747", fontSize: 15, fontFamily: "JakartaSemi" },
   infoCard: {
     marginTop: 18,
     padding: 15,
@@ -589,7 +589,7 @@ const s = StyleSheet.create({
     fontWeight: "800",
     marginTop: 12,
   },
-  infoCopy: { color: colors.muted, fontSize: 14, lineHeight: 18, marginTop: 5 },
+  infoCopy: { color: "#454c59", fontSize: 15, lineHeight: 20, marginTop: 5 },
   done: {
     alignSelf: "flex-start",
     marginTop: 12,
@@ -598,5 +598,5 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: colors.blue,
   },
-  doneText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  doneText: { color: "#fff", fontSize: 15, fontWeight: "800" },
 });

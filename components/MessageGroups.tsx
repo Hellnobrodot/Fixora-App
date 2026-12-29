@@ -531,8 +531,8 @@ const s = StyleSheet.create({
     paddingVertical: 6,
   },
   note: { textAlign: "center", padding: 12, color: "#50627a" },
-  meta: { fontFamily: "Jakarta", fontSize: 12, color: "#536680" },
-  body: { fontFamily: "Jakarta", fontSize: 16, color: "#11243c", marginTop: 4 },
+  meta: { fontFamily: "JakartaSemi", fontSize: 14, color: "#536680" },
+  body: { fontFamily: "JakartaSemi", fontSize: 16, color: "#11243c", marginTop: 4 },
   bubble: {
     alignSelf: "flex-start",
     backgroundColor: "#f1f4f8",
@@ -544,7 +544,7 @@ const s = StyleSheet.create({
   },
   mine: { alignSelf: "flex-end", backgroundColor: "#dceeff" },
   input: {
-    fontFamily: "Jakarta",
+    fontFamily: "JakartaSemi",
     flex: 1,
     maxHeight: 112,
     minHeight: 44,

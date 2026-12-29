@@ -1,5 +1,7 @@
+import { Monetization } from "./Monetization";
+import { MediaPager } from "./MediaPager";
 import { StudioHome, PostRow, PhotoGrid, Banner, Thumb } from "./StudioMedia";
-import { Character } from "./CharacterPack";
+import { StudioArt } from "./StudioArt";
 import { Image } from "./DeviceImage";
 import Svg, {
   Path,
@@ -77,6 +79,7 @@ export function Studio({
     [busy, wait] = useState(false),
     [refresh, update] = useState(0);
   const go = (path: string) => router.push(path as never);
+  const [playing, play] = useState("");
   const home = page === "Studio";
   const control = (title: string) =>
     "/profile/controls?page=" + encodeURIComponent(title);
@@ -123,7 +126,7 @@ export function Studio({
         if (blockedError) throw blockedError;
         const hidden = new Set(boundaries.map((x: any) => x.blocked_id));
         const combine = (rows: any[]) =>
-          rows?.flatMap((x) => {
+          rows?.flatMap((x: any) => {
             const m = media?.find((y) => y.id === x.id);
             return m && !hidden.has(m.author_id) ? [{ ...x, ...m }] : [];
           }) || [];
@@ -133,18 +136,23 @@ export function Studio({
           likes = page === "Liked posts";
         if (history || comments || likes) {
           const date = history ? "viewed_at" : "created_at";
-          const r = await supabase
-            .from(history ? "post_views" : comments ? "comments" : "post_likes")
-            .select("*")
-            .eq(history ? "viewer_id" : comments ? "author_id" : "user_id", uid)
-            .order(date, { ascending: false })
-            .limit(100);
+          const r = history
+            ? await supabase.rpc("watched_videos")
+            : await supabase
+                .from(comments ? "comments" : "post_likes")
+                .select("*")
+                .eq(
+                  history ? "viewer_id" : comments ? "author_id" : "user_id",
+                  uid,
+                )
+                .order(date, { ascending: false })
+                .limit(100);
           if (r.error) throw r.error;
-          const ids = (r.data || []).map((x) => x.post_id);
+          const ids = (r.data || []).map((x: any) => x.post_id);
           if (ids.length) {
             const posts = await supabase
               .from("posts_feed")
-              .select("id,body,author_id,media_urls")
+              .select("*")
               .in("id", ids);
             if (posts.error) throw posts.error;
             items = (r.data || []).flatMap((x) => {
@@ -152,7 +160,8 @@ export function Studio({
               return post && !hidden.has(post.author_id)
                 ? [
                     {
-                      media_urls: post.media_urls,
+                      ...post,
+                      media_urls: history ? x.clips : post.media_urls,
                       title: x.body || post.body || "Media post",
                       id: x.post_id,
                       date: new Date(x[date]).toLocaleString(),
@@ -228,7 +237,7 @@ export function Studio({
           <Text
             style={{
               fontFamily: "JakartaSemi",
-              fontSize: 12,
+              fontSize: 14,
               color: days === t ? "white" : colors.ink,
             }}
           >
@@ -426,7 +435,7 @@ export function Studio({
             { alignItems: "center", gap: 12, paddingVertical: 24 },
           ]}
         >
-          <Character index={5} size={135} />
+          <StudioArt name="classes" size={200} />
           <Text style={s.number}>Live analytics</Text>
           <Text style={s.meta}>Review past broadcasts and peak viewers.</Text>
           <LiveRooms composer />
@@ -441,7 +450,7 @@ export function Studio({
                   {"\n"}
                   {new Date(x.started).toLocaleDateString()}
                 </Text>
-                <Text style={{ fontFamily: "Jakarta" }}>Peak {x.peak}</Text>
+                <Text style={{ fontFamily: "JakartaSemi" }}>Peak {x.peak}</Text>
               </View>
             ))
           ) : (
@@ -496,55 +505,17 @@ export function Studio({
         {row(Wallet, "Monetization", "Monetization")}
       </>,
     ),
-    Monetization: panel(
-      pro ? "Your benefits" : "Eligibility",
-      <>
-        <Text style={[s.number, { fontSize: 27, marginVertical: 10 }]}>
-          Monetize your work
-        </Text>
-        {[
-          [1, "Offer repair services", "Show your prices and take bookings."],
-          [2, "Sell products", "Manage your shop and track orders."],
-          [3, "Build your audience", "See which posts bring people in."],
-        ].map(([image, title, copy]: any) => (
-          <Banner
-            key={title}
-            image={image}
-            title={title}
-            copy={copy}
-            press={() =>
-              open(
-                image === 3
-                  ? "Analytics"
-                  : !pro
-                    ? "/profile/join"
-                    : image === 1
-                      ? "/services-manage"
-                      : d.role === "vendor"
-                        ? "/vendor-shop"
-                        : "/profile/join",
-              )
-            }
-          />
-        ))}
-        <Text style={s.h}>Requirements</Text>
-        <Text style={s.meta}>
-          Earning tools are for approved repairers and vendors.
-        </Text>
-        {pro ? (
-          <>
-            {row(Star, "Manage services", "/services-manage")}
-            {row(BriefcaseBusiness, "Business suite", "Business suite")}
-          </>
-        ) : (
-          row(ShieldCheck, "Apply for verification", "/profile/join")
-        )}
-      </>,
-    ),
+    Monetization: <Monetization />,
     "Activity center": panel(
       "Your activity",
       <>
-        {row(History, "Watch history", "Watch history")}
+        {row(History, "Watch history", "Watch history", "Videos only")}
+        {row(
+          Eye,
+          "Watched items",
+          "/watched",
+          "Products, auctions and services",
+        )}
         {row(MessageCircle, "Comment history", "Comment history")}
         {row(Heart, "Liked posts", "Liked posts")}
         {row(Bookmark, "Saved", "/profile/saved")}
@@ -692,10 +663,12 @@ export function Studio({
       )}
       {!!error && (
         <Pressable onPress={() => update((x) => x + 1)}>
-          <Text style={{ fontFamily: "Jakarta" }}>{error}</Text>
+          <Text style={{ fontFamily: "JakartaSemi" }}>{error}</Text>
         </Pressable>
       )}
-      {!uid ? (
+      {page === "Monetization" && uid ? (
+        <Monetization />
+      ) : !uid ? (
         row(Lock, "Sign in", "/sign-in")
       ) : !d ? (
         home ? (
@@ -727,7 +700,39 @@ export function Studio({
           "Recent activity",
           d.items.length ? (
             page === "Watch history" || page === "Liked posts" ? (
-              <PhotoGrid items={d.items} open={open} />
+              <>
+                <PhotoGrid
+                  items={d.items}
+                  open={
+                    page === "Watch history"
+                      ? (path) => play(path.split("post=")[1])
+                      : open
+                  }
+                />
+                {playing && (
+                  <MediaPager
+                    start={{ postId: playing, mediaIndex: 0, isVideo: true }}
+                    close={() => play("")}
+                    posts={d.items.map((x: any) => ({
+                      id: x.id,
+                      authorId: x.author_id,
+                      name: x.full_name || x.username,
+                      handle: "@" + x.username,
+                      authorImage: x.avatar_url,
+                      verified: x.is_verified,
+                      images: x.media_urls,
+                      image: x.media_urls[0],
+                      text: x.body || "",
+                      views: x.view_count,
+                      likes: x.like_count,
+                      comments: x.comment_count,
+                      reposts: x.repost_count,
+                      liked: x.liked_by_me,
+                      createdAt: x.created_at,
+                    }))}
+                  />
+                )}
+              </>
             ) : (
               d.items.map((x: any, i: number) => (
                 <PostRow key={x.id + i} x={x} i={i} sub={x.date} open={open} />
@@ -766,12 +771,12 @@ const s = StyleSheet.create({
   },
   number: { fontFamily: "JakartaBold", fontSize: 22, color: colors.ink },
   h: { fontFamily: "JakartaBold", fontSize: 16, color: colors.ink },
-  label: { fontFamily: "JakartaSemi", fontSize: 14, color: colors.ink },
+  label: { fontFamily: "JakartaSemi", fontSize: 15, color: colors.ink },
   meta: {
-    fontFamily: "Jakarta",
-    fontSize: 12,
-    color: "#576479",
-    lineHeight: 18,
+    fontFamily: "JakartaSemi",
+    fontSize: 14,
+    color: "#454c59",
+    lineHeight: 20,
   },
 });
 function Trend({

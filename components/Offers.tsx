@@ -1,3 +1,4 @@
+import {WatchButton} from "./Watching"
 import { followingIds, setUserFollow } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
 import { Pressable } from "./TouchFeedback";
@@ -151,7 +152,7 @@ export function Offers({
             {cost(o)}
           </Text>
         </View>
-      </Pressable>
+      </Pressable><WatchButton service={o.id} owner={o.owner_id}/>
       {manage && uid === o.owner_id && (
         <Btn
           light

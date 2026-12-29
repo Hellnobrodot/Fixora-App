@@ -1,3 +1,4 @@
+import {WatchButton} from "../components/Watching"
 import { useEffect, useState } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { View, TextInput, Text } from "react-native";
@@ -158,7 +159,7 @@ export default function Services() {
         <View style={ui.card}>
           <Art cover title={offer.title} image={offer.image} />
           <Text style={ui.title}>{offer.title}</Text>
-          <Text style={ui.accent}>{cost(offer)}</Text>
+          <Text style={ui.accent}>{cost(offer)}</Text><WatchButton service={offer.id} owner={offer.owner_id}/>
           {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
           {uid && uid === offer.owner_id && (
             <Text style={ui.meta}>

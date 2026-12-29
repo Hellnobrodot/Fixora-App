@@ -1,3 +1,4 @@
+import {WatchButton} from "../../components/Watching"
 import { Modal as GalleryModal, FlatList as GalleryList } from "react-native";
 import { Image } from "../../components/DeviceImage";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
@@ -404,7 +405,7 @@ export default function ProductDetails() {
             <View style={styles.titleRow}>
               <View style={styles.titleCopy}>
                 <Text style={styles.name}>{product.name}</Text>
-                <Text style={styles.price}>{formattedPrice}</Text>
+                <Text style={styles.price}>{formattedPrice}</Text><WatchButton product={product.id} owner={product.seller_id}/>
               </View>
             </View>
             <View style={styles.verified}>

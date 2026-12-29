@@ -1,5 +1,5 @@
 import { Thumb } from "./StudioMedia";
-import { Character } from "./CharacterPack";
+import { StudioArt } from "./StudioArt";
 import { FilledIcon } from "./FilledIcon";
 import { useState, useEffect } from "react";
 import { View, Text, TextInput, Share, StyleSheet, Alert } from "react-native";
@@ -114,7 +114,7 @@ export function Promote() {
             borderRadius: 15,
           }}
         >
-          <Character index={2} size={148} />
+          <StudioArt name="manage" size={213} />
         </View>
       )}
       <Text style={s.title}>
@@ -195,13 +195,13 @@ export function Promote() {
               <Text style={[s.text, { flex: 1 }]} numberOfLines={2}>
                 {x.body || "Media post"}
               </Text>
-              <Text style={{ fontFamily: "Jakarta" }}>
+              <Text style={{ fontFamily: "JakartaSemi" }}>
                 {x.view_count} views
               </Text>
             </Pressable>
           ))
         ) : (
-          <Text style={{ fontFamily: "Jakarta" }}>{message}</Text>
+          <Text style={{ fontFamily: "JakartaSemi" }}>{message}</Text>
         ))}
       {stage === 3 && (
         <>
@@ -213,7 +213,7 @@ export function Promote() {
             value={copy}
             onChangeText={type}
             multiline
-            style={[s.field, { fontFamily: "Jakarta" }]}
+            style={[s.field, { fontFamily: "JakartaSemi" }]}
             maxLength={600}
           />
           <Text style={s.copy}>
@@ -235,7 +235,7 @@ export function Promote() {
             traffic from all sources.
           </Text>
           {!plans.length && (
-            <Text style={{ fontFamily: "Jakarta" }}>
+            <Text style={{ fontFamily: "JakartaSemi" }}>
               No shares recorded yet.
             </Text>
           )}
@@ -280,8 +280,8 @@ const s = StyleSheet.create({
   panel: { backgroundColor: "white", borderRadius: 22, padding: 18, gap: 18 },
   title: { fontFamily: "JakartaBold", fontSize: 21 },
   copy: {
-    fontFamily: "Jakarta",
-    fontSize: 14,
+    fontFamily: "JakartaSemi",
+    fontSize: 15,
     lineHeight: 21,
     color: "#526278",
   },

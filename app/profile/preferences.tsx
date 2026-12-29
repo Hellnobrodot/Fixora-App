@@ -1,5 +1,5 @@
 import { FilledIcon } from "../../components/FilledIcon";
-import { Character } from "../../components/CharacterPack";
+import { StudioArt } from "../../components/StudioArt";
 import { View, Text, Switch, StyleSheet, Linking, Alert } from "react-native";
 import { useState, useCallback } from "react";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
@@ -316,7 +316,7 @@ export default function Preferences() {
           {page === "Security checkup" && (
             <>
               <View style={{ alignItems: "center", gap: 9, paddingBottom: 16 }}>
-                <Character index={2} size={110} />
+                <StudioArt name="alerts" size={175} />
                 <Text style={{ fontFamily: "JakartaBold", fontSize: 21 }}>
                   Security checkup
                 </Text>
@@ -371,9 +371,9 @@ const s = StyleSheet.create({
     flex: 1,
     color: colors.ink,
     fontFamily: "JakartaSemi",
-    fontSize: 14,
+    fontSize: 15,
   },
-  note: { fontFamily: "Jakarta", fontSize: 13, color: colors.muted },
+  note: { fontFamily: "JakartaSemi", fontSize: 15, color: "#454c59" },
   bubble: {
     padding: 12,
     backgroundColor: "white",

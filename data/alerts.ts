@@ -32,7 +32,7 @@ export function target(n: Notice) {
       return "/profile/orders";
     case "sale":
       return id ? "/parcel?id=" + id : "/vendor-shop?section=orders";
-    case "product":
+    case "watched": return "/watched";case "monetization": return "/studio?page=Monetization";case "product":
       return "/product/" + id;
     case "profile":
       return "/profile/" + id;
@@ -56,7 +56,7 @@ export function noticeTitle(n: Notice) {
   if (n.entity_type === "delivery") return "Delivery update";
   if (n.entity_type === "sale") return "Shop order";
   if (n.entity_type === "order") return "Order update";
-  if (n.entity_type === "product") return "Product update";
+  if(n.entity_type==="monetization")return "Monetization";if(n.entity_type==="watched")return "Watched item sold";if (n.entity_type === "product") return "Product update";
   return (
     (
       {

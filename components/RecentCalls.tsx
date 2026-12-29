@@ -267,7 +267,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
                     }}
                   >
                     <Icon color={colors.ink} size={21} />
-                    <Text style={{ fontSize: 12, fontFamily: "JakartaSemi" }}>
+                    <Text style={{ fontSize: 14, fontFamily: "JakartaSemi" }}>
                       {i === 2 ? label : label + " call"}
                     </Text>
                   </Pressable>
@@ -290,7 +290,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
                   <Text
                     style={{
                       fontFamily: "JakartaSemi",
-                      fontSize: 13,
+                      fontSize: 15,
                       color: filter === k ? colors.blue : colors.ink,
                     }}
                   >
@@ -303,7 +303,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
               {filter === "Favourites" ? "Favourites" : "Recent"}
             </Text>
             {error && (
-              <Text style={{ fontFamily: "Jakarta" }}>
+              <Text style={{ fontFamily: "JakartaSemi" }}>
                 Couldn’t refresh calls.
               </Text>
             )}
@@ -312,7 +312,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
         data={filtered}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={
-          <Text style={{ paddingVertical: 24, color: colors.muted }}>
+          <Text style={{ paddingVertical: 24, color: "#454c59" }}>
             No matching calls yet.
           </Text>
         }
@@ -361,7 +361,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
                       color={missed && !mine ? "#cc294b" : "#66707e"}
                       size={15}
                     />
-                    <Text style={{ flex: 1, fontSize: 13, color: "#626c7b" }}>
+                    <Text style={{ flex: 1, fontSize: 15, color: "#454c59" }}>
                       {detail} ·{" "}
                       {date.toLocaleDateString("en-GB", {
                         day: "numeric",

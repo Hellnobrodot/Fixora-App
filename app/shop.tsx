@@ -1,3 +1,4 @@
+import {WatchButton} from "../components/Watching"
 import {Image} from "../components/DeviceImage"
 import {Scene} from "../components/Scene"
 import { Search, SwipeProducts } from "../components/Swipe";
@@ -29,7 +30,7 @@ import {
   listProducts,productCache,
 } from "../data/fixoraRepository";
 
-type Product = {
+type Product = {seller_id?:string;
   id?: string;
   name: string;
   price: number | string;
@@ -314,7 +315,7 @@ export default function Shop() {
           <IconButton name="chevron-back" onPress={() => router.back()} />
           <Text style={s.title}>Shop</Text>
           <View style={{ flexDirection: "row", gap: 2 }}>
-            {seller && (
+            <IconButton name="eye" onPress={()=>router.push("/watched" as never)}/>{seller && (
               <IconButton
                 name="storefront-outline"
                 onPress={() => router.push("/vendor-shop" as never)}
@@ -493,7 +494,7 @@ export default function Shop() {
                               product.seller_profile?.full_name ||
                               product.seller_profile?.username ||
                               "Seller details unavailable"}
-                        </Text>
+                        </Text><WatchButton product={product.id} owner={product.seller_id}/>
                       </Pressable>
                     ))}
                     {!results.length ? (

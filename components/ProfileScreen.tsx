@@ -1,3 +1,4 @@
+import {WatchButton} from "./Watching"
 import {Offers} from "./Offers"
 import { ProfilePhotoPreview } from "./ProfilePhotoPreview";
 import {Image} from "./DeviceImage"
@@ -278,7 +279,7 @@ function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter
   return <View style={s.section}>{!profileId&&<Pressable onPress={()=>router.push("/vendor-shop" as never)}><Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my shop</Text></Pressable>}<SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <Pressable onPress={()=>router.push(("/product/"+item.id) as never)} key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, {alignItems:"center", justifyContent:"center"}]}><Ionicons name="storefront-outline" size={32} color={colors.muted}/></View>}<View style={s.productBody}>
     <Text style={s.productTitle} numberOfLines={2}>{item.name}</Text>
     <Text style={[s.productMeta,{flexGrow:1}]}>{item.stock_quantity > 0 ? item.stock_quantity+" in stock" : "Out of stock"}</Text>
-    <Text style={s.price}>{item.currency} {item.price}</Text>
+    <Text style={s.price}>{item.currency} {item.price}</Text><WatchButton product={item.id} owner={item.seller_id}/>
   </View></Pressable>)}</View></View>;
 }
 function ServicesTab({ profileId }: { profileId?: string }) {

@@ -6,7 +6,7 @@ import { FilledIcon as Icon } from "./FilledIcon";
 import { MediaPreview, isVideoMedia } from "./MediaPreview";
 import { Pressable } from "./TouchFeedback";
 import { colors } from "../constants/theme";
-import { Character } from "./CharacterPack";
+import { StudioArt } from "./StudioArt";
 import { usePreferences } from "../data/localPreferences";
 import { listPublishedTutorials } from "../data/fixoraRepository";
 import { LiveRooms } from "./LiveRooms";
@@ -133,7 +133,10 @@ export function Banner({
         <Text style={s.small}>{copy}</Text>
         <Text style={[s.label, { color: blue, marginTop: 5 }]}>Explore ›</Text>
       </View>
-      <Character index={[0, 2, 1, 5][image]} size={100} />
+      <StudioArt
+        name={image === 0 ? "manage" : image === 3 ? "shop" : "services"}
+        size={125}
+      />
     </Pressable>
   );
 }
@@ -219,7 +222,7 @@ export function StudioHome({
       {live ? (
         <>
           <View style={s.card}>
-            <Character index={5} size={120} />
+            <StudioArt name="classes" size={185} />
             <Text style={s.title}>Live center</Text>
             <Text style={s.small}>
               Go live from your workshop or schedule a broadcast.
@@ -326,7 +329,7 @@ export function StudioHome({
                   <Text
                     style={[
                       s.small,
-                      { fontSize: 11, textAlign: "center", color: "#151620" },
+                      { fontSize: 13, textAlign: "center", color: "#151620" },
                     ]}
                   >
                     {t}
@@ -526,12 +529,12 @@ export function StudioHome({
 const s = StyleSheet.create({
   title: { fontFamily: "JakartaBold", fontSize: 22, color: "#101116" },
   bold: { fontFamily: "JakartaBold", fontSize: 16, color: "#101116" },
-  label: { fontFamily: "JakartaSemi", fontSize: 13, color: "#14151c" },
+  label: { fontFamily: "JakartaSemi", fontSize: 15, color: "#14151c" },
   small: {
-    fontFamily: "Jakarta",
-    fontSize: 12,
-    lineHeight: 17,
-    color: "#626672",
+    fontFamily: "JakartaSemi",
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#454c59",
   },
   line: {
     flexDirection: "row",

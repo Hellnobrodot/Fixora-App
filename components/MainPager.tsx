@@ -1,3 +1,4 @@
+import {WatchButton} from "./Watching"
 import {usePreferences} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
 import {Studio} from "./Studio"
@@ -234,7 +235,7 @@ function HomePage({ onScroll }: PageProps) {
         return <Pressable key={String(product.id)} onPress={() => router.push(("/product/" + product.id) as never)} style={homeStyles.product}>
           {image ? <Image source={{ uri: image }} style={homeStyles.productImage} resizeMode="cover" /> : <View style={[homeStyles.productImage, homeStyles.listImageEmpty]}><Ionicons name="cube-outline" size={25} color={colors.muted} /></View>}
           <Text style={homeStyles.productName} numberOfLines={2}>{product.name}</Text>
-          <Text style={homeStyles.productPrice}>{formatPrice(product)}</Text>
+          <Text style={homeStyles.productPrice}>{formatPrice(product)}</Text><WatchButton product={product.id} owner={product.seller_id}/>
         </Pressable>;
       })}</View>
     </View>}
@@ -484,7 +485,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
           </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
-        {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
+        {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="add-circle" size={25} color={colors.ink} /></Pressable>}
       </View>}
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
@@ -898,9 +899,9 @@ function ProfilePage({ onScroll }: PageProps) {
   const [approvedRoles, setApprovedRoles] = useState<Array<"vendor" | "repairer">>(()=>read<Array<"vendor"|"repairer">>("menu-roles")||[]);
   const [roleCheckLoaded, setRoleCheckLoaded] = useState(false);
   const [error, setError] = useState("");
-  const profileRoutes = ["/profile/orders", "/profile/learning", "/profile/saved", "/profile/payments", "/profile/help"];
-  const items = ["Orders", "My learning", "Saved posts", "Payment methods", "Help & support"];
-  const icons = ["bag-outline", "play-circle-outline", "bookmark-outline", "card-outline", "help-circle-outline"];
+  const profileRoutes = ["/profile/orders", "/watched","/profile/learning", "/profile/saved", "/profile/payments", "/profile/help"];
+  const items = ["Orders","Watched items", "My learning", "Saved posts", "Payment methods", "Help & support"];
+  const icons = ["bag-outline","eye", "play-circle-outline", "bookmark-outline", "card-outline", "help-circle-outline"];
   useFocusEffect(useCallback(() => {
     let active = true;
     if (!session) {
