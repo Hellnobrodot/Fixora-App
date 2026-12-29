@@ -1,3 +1,4 @@
+import {Character,characterNames} from "./CharacterPack"
 import {Reaction,reactions} from "./ReactionPack"
 import {Image} from "./DeviceImage"
 import React, { useContext, useEffect, useState } from "react";
@@ -76,10 +77,12 @@ const pack: Reaction[] = [
   ["All good", { scene: "following" }, ThumbsUp, green, "pop"],
 ];
 
-export const stickerNames: string[] = pack.map(([name]) => name).concat(reactions.map(r=>r.name));
+export const stickerNames: string[] = pack.map(([name]) => name).concat(reactions.map(r=>r.name),characterNames);
 
 export function FixoraSticker({ index, small = false }: { index: number; small?: boolean }) {
   if(index>=pack.length && reactions[index-pack.length])return <Reaction index={index-pack.length} size={small?62:124}/>
+ const offset=index-pack.length-reactions.length;
+ if(offset>=0&&characterNames[offset])return <Character index={offset} size={small?62:124}/>
  return <Classic index={index} small={small}/>
 }
 function Classic({index,small}:{index:number;small:boolean}){

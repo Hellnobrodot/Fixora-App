@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useState } from "react";
+import { FlatList, Text, TextInput, View, StyleSheet } from "react-native";
+import {
+  Phone,
+  Video,
+  PhoneIncoming,
+  PhoneOutgoing,
+  PhoneMissed,
+  Search,
+  UserRound,
+} from "lucide-react-native";
+import { Image } from "./DeviceImage";
+import { Pressable } from "./TouchFeedback";
+import { useDial } from "./Calls";
+import { useCachedRows } from "../data/screenCache";
+import { type CallRecord, describeCall } from "../data/callTimeline";
+import { supabase } from "../supabase";
+import { colors } from "../constants/theme";
+type Person = {
+  id: string;
+  username?: string;
+  full_name?: string;
+  avatar_url?: string;
+};
+type RecordRow = CallRecord & { person: Person };
+export function RecentCalls({ open }: { open: (id: string) => void }) {
+  const [rows, set, , uid] = useCachedRows<RecordRow>("recent-calls-v1"),
+    [query, search] = useState(""),
+    [filter, pick] = useState("All"),
+    [error, fail] = useState(false),
+    [now, tick] = useState(Date.now),
+    [limit, show] = useState(80),
+    [more, allow] = useState(false);
+  const dial = useDial();
+  useEffect(() => {
+    if (!uid) return;
+    let live = true,
+      version = 0;
+    async function sync() {
+      const seq = ++version;
+      const { data, error } = await supabase
+        .from("chat_call_history")
+        .select("*")
+        .or("caller.eq." + uid + ",callee.eq." + uid)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (!live || seq !== version) return;
+      if (error) {
+        fail(true);
+        return;
+      }
+      const other = (r: CallRecord) => (r.caller === uid ? r.callee : r.caller);
+      const ids = [...new Set<string>((data || []).map(other))],
+        people = new Map<string, Person>();
+      for (let i = 0; i < ids.length; i += 60) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id,username,full_name,avatar_url")
+          .in("id", ids.slice(i, i + 60));
+        profiles?.forEach((p) => people.set(p.id, p));
+      }
+      if (live && seq === version) {
+        set(
+          data.map((c) => ({
+            ...c,
+            person: people.get(other(c)) || { id: other(c) },
+          })),
+        );
+        allow(data.length === limit && limit < 1000);
+        fail(false);
+        tick(Date.now());
+      }
+    }
+    void sync();
+    const sub = supabase
+      .channel("history-tab-" + uid)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "chat_call_history" },
+        sync,
+      )
+      .subscribe();
+    const timer = setInterval(() => tick(Date.now()), 5000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      void supabase.removeChannel(sub);
+    };
+  }, [uid, set, limit]);
+  const filtered = useMemo(
+    () =>
+      rows.filter((c) => {
+        const status = describeCall(c, uid || "", now);
+        return (
+          (filter === "All" ||
+            (filter === "Missed" && status.missed && !status.mine) ||
+            (filter === "Video" && c.video) ||
+            (filter === "Voice" && !c.video)) &&
+          [c.person.full_name, c.person.username]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.toLowerCase().trim())
+        );
+      }),
+    [query, rows, now, filter, uid],
+  );
+  return (
+    <FlatList
+      style={{ flex: 1 }}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
+      ListHeaderComponent={
+        <View style={{ gap: 14, paddingTop: 8 }}>
+          <View
+            style={[
+              s.row,
+              {
+                backgroundColor: "#f4f5f7",
+                borderRadius: 24,
+                paddingHorizontal: 16,
+              },
+            ]}
+          >
+            <Search size={17} color="#697180" />
+            <TextInput
+              style={{ flex: 1, height: 44 }}
+              value={query}
+              onChangeText={search}
+              placeholder="Search calls"
+            />
+          </View>
+          <View style={s.row}>
+            {["All", "Missed", "Video", "Voice"].map((k) => (
+              <Pressable
+                key={k}
+                accessibilityState={{ selected: filter === k }}
+                onPress={() => pick(k)}
+                style={{
+                  paddingVertical: 9,
+                  paddingHorizontal: 13,
+                  borderRadius: 22,
+                  backgroundColor: filter === k ? "#deedff" : "#f4f5f7",
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "JakartaSemi",
+                    fontSize: 13,
+                    color: filter === k ? colors.blue : colors.ink,
+                  }}
+                >
+                  {k}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={[s.title, { fontSize: 19, marginBottom: 6 }]}>
+            Recent
+          </Text>
+          {error && <Text>Couldn’t refresh calls.</Text>}
+        </View>
+      }
+      data={filtered}
+      keyExtractor={(c) => c.id}
+      ListEmptyComponent={
+        <Text style={{ paddingVertical: 24, color: colors.muted }}>
+          No matching calls yet.
+        </Text>
+      }
+      ListFooterComponent={
+        more ? (
+          <Pressable onPress={() => show(Math.min(limit + 100, 1000))}>
+            <Text style={{ color: colors.blue, padding: 16 }}>
+              Earlier calls
+            </Text>
+          </Pressable>
+        ) : null
+      }
+      renderItem={({ item: c }) => {
+        const { mine, missed, detail } = describeCall(c, uid || "", now),
+          person = c.person,
+          name = person.full_name || person.username || "Fixora member",
+          date = new Date(c.created_at);
+        const Direction = mine
+            ? PhoneOutgoing
+            : missed
+              ? PhoneMissed
+              : PhoneIncoming,
+          Icon = c.video ? Video : Phone;
+        return (
+          <View style={[s.row, { paddingVertical: 12 }]}>
+            <Pressable
+              onPress={() => open(person.id)}
+              style={[s.row, { flex: 1 }]}
+            >
+              {person.avatar_url ? (
+                <Image source={{ uri: person.avatar_url }} style={s.avatar} />
+              ) : (
+                <View style={s.avatar}>
+                  <UserRound size={24} color={colors.blue} />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text
+                  numberOfLines={1}
+                  style={[s.title, missed && !mine && { color: "#cc294b" }]}
+                >
+                  {name}
+                </Text>
+                <View style={s.row}>
+                  <Direction
+                    color={missed && !mine ? "#cc294b" : "#66707e"}
+                    size={15}
+                  />
+                  <Text style={{ flex: 1, fontSize: 13, color: "#626c7b" }}>
+                    {detail} ·{" "}
+                    {date.toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                    ,{" "}
+                    {date.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityLabel={(c.video ? "Video call " : "Call ") + name}
+              onPress={() => dial(person, c.video)}
+              style={{ padding: 10 }}
+            >
+              <Icon color={colors.ink} size={22} />
+            </Pressable>
+          </View>
+        );
+      }}
+    />
+  );
+}
+const s = StyleSheet.create({
+  title: { fontFamily: "JakartaBold", fontSize: 16, color: colors.ink },
+  avatar: {
+    backgroundColor: "#e5f0fe",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+});

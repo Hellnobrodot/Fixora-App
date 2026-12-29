@@ -1,237 +1,466 @@
-import {Image} from "../components/DeviceImage";
-import {Dialog as Alert} from "../components/Dialogs"
-import {useCachedRows} from "../data/screenCache";
-import { Scene } from "../components/Scene";
-import { FilledIcon as Ionicons } from "../components/FilledIcon";
-import { Pressable, ScrollView } from "../components/TouchFeedback";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  FlatList,
   Text,
   View,
   StyleSheet,
+  ActivityIndicator,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { target, noticeTitle } from "../data/alerts";
-import { nativePush, registerPush } from "../data/push";
-import { supabase } from "../supabase";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { colors, spacing, radius } from "../constants/theme";
+import { Ionicons } from "@expo/vector-icons";
+import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import { Pressable } from "../components/TouchFeedback";
+import { Image } from "../components/DeviceImage";
 import { IconButton } from "../components/IconButton";
-import { useAuth } from "../data/AuthContext";
-import {
-  listMyNotifications,
-  updateNotificationRead,
-} from "../data/fixoraRepository";
-
-export default function Notifications() {
-  const router = useRouter();
-  const { session } = useAuth();
-  const [items,setItems,cached,owner]=useCachedRows<any>("Items");
-  const [loading, setLoading] = useState(!cached);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let mounted = true;
-    if (!session) {
-      setItems([]);
-      setLoading(false);
-      return;
+import { Scene } from "../components/Scene";
+import { useCachedRows } from "../data/screenCache";
+import { type Notice, noticeTitle, target } from "../data/alerts";
+import { supabase } from "../supabase";
+import { nativePush, registerPush } from "../data/push";
+import { colors } from "../constants/theme";
+type Row = Notice & {
+  k: string;
+  size: number;
+  unread: boolean;
+  created_at: string;
+  person?: string;
+  photo?: string;
+  handle?: string;
+};
+function relative(stamp: string) {
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - Date.parse(stamp)) / 60000),
+  );
+  return minutes < 1
+    ? "Now"
+    : minutes < 60
+      ? minutes + "m"
+      : minutes < 1440
+        ? Math.floor(minutes / 60) + "h"
+        : minutes < 10080
+          ? Math.floor(minutes / 1440) + "d"
+          : new Date(stamp).toLocaleDateString();
+}
+function summary(n: Row) {
+  const name = n.person || n.handle || "Someone",
+    who =
+      name +
+      (n.size > 1
+        ? " and " + (n.size - 1) + (n.size === 2 ? " other" : " others")
+        : "");
+  switch (n.type) {
+    case "like":
+      return (
+        who + " liked your " + (n.entity_type === "story" ? "story" : "post")
+      );
+    case "follow":
+      return who + " followed you";
+    case "repost":
+      return who + " shared your post";
+    case "comment":
+      return name + " commented on your post";
+    case "reply":
+      return name + " replied to you";
+    default:
+      return noticeTitle(n);
+  }
+}
+function Avatar({ item, small = false }: { item: Row; small?: boolean }) {
+  const size = small ? 34 : 48;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "#eaf2ff",
+      }}
+    >
+      {item.photo ? (
+        <Image
+          source={{ uri: item.photo }}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+        />
+      ) : (
+        <Text style={[s.title, { color: colors.blue }]}>
+          {(item.person || item.handle || "F")[0]?.toUpperCase()}
+        </Text>
+      )}
+      {!small && (
+        <View
+          style={{
+            position: "absolute",
+            bottom: -3,
+            right: -4,
+            borderRadius: 14,
+            borderWidth: 2,
+            borderColor: "white",
+            padding: 4,
+            backgroundColor: item.type === "like" ? "#e53559" : colors.blue,
+          }}
+        >
+          <Ionicons
+            name={
+              item.type === "like"
+                ? "heart"
+                : item.type === "follow"
+                  ? "person-add"
+                  : item.type === "repair_update"
+                    ? "construct"
+                    : item.type === "order_update"
+                      ? "bag"
+                      : item.entity_type === "live"
+                        ? "radio"
+                        : "chatbubble"
+            }
+            size={12}
+            color="white"
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+async function page(bucket: string | null, skip: number) {
+  const { data, error } = await supabase.rpc("home_activity", {
+    bucket,
+    skip_rows: skip,
+  });
+  if (error) throw error;
+  return (data || []) as Row[];
+}
+function Members({ item }: { item: Row }) {
+  const [rows, set] = useState<Row[]>([]),
+    [error, fail] = useState(false),
+    [busy, lock] = useState(false),
+    router = useRouter();
+  async function more() {
+    lock(true);
+    fail(false);
+    try {
+      const result = await page(item.k, rows.length);
+      set((old) => [
+        ...old,
+        ...result.filter((n) => !old.some((x) => x.id === n.id)),
+      ]);
+    } catch {
+      fail(true);
+    } finally {
+      lock(false);
     }
-    setLoading(!cached);
+  }
+  useEffect(() => {
+    void more();
+  }, []);
+  return (
+    <A.View
+      entering={FadeInDown.duration(180)}
+      style={{
+        marginLeft: 36,
+        paddingHorizontal: 14,
+        paddingBottom: 14,
+        gap: 6,
+      }}
+    >
+      {rows.map((n) => (
+        <Pressable
+          key={n.id}
+          style={s.member}
+          onPress={() =>
+            router.push(
+              (n.actor_id && ["like","follow","comment","reply","repost"].includes(n.type) ? "/profile/" + n.actor_id : target(n)) as never,
+            )
+          }
+        >
+          <Avatar item={n} small />
+          <View style={{ flex: 1 }}>
+            <Text style={s.title}>
+              {n.person || n.handle || noticeTitle(n)}
+            </Text>
+            {!!n.message && <Text style={s.message}>{n.message}</Text>}
+          </View>
+          <Text style={s.date}>{relative(n.created_at)}</Text>
+        </Pressable>
+      ))}
+      {busy ? (
+        <ActivityIndicator />
+      ) : (
+        (error || rows.length < item.size) && (
+          <Pressable onPress={more}>
+            <Text style={s.link}>{error ? "Retry" : "Show more"}</Text>
+          </Pressable>
+        )
+      )}
+      {item.type !== "follow" && (
+        <Pressable onPress={() => router.push(target(item) as never)}>
+          <Text style={s.link}>
+            Open{" "}
+            {item.entity_type === "parcel" || item.entity_type === "sale"
+              ? "order"
+              : item.entity_type || "details"}{" "}
+            →
+          </Text>
+        </Pressable>
+      )}
+    </A.View>
+  );
+}
+export default function Notifications() {
+  const [rows, set, cached, uid] = useCachedRows<Row>("activity-v2"),
+    router = useRouter();
+  const [open, expand] = useState(""),
+    [error, fail] = useState(""),
+    [busy, lock] = useState(!cached),
+    [more, allow] = useState(false),
+    [fresh, pull] = useState(false),
+    [phone, enable] = useState(false);
+  const version = useRef(0),
+    running = useRef(false);
+  const load = useCallback(
+    async (skip = 0) => {
+      if (!uid || (skip && running.current)) return;
+      const ticket = ++version.current;
+      running.current = true;
+      try {
+        const batch = await page(null, skip);
+        if (ticket !== version.current) return;
+        set((old) =>
+          skip
+            ? [...old, ...batch.filter((n) => !old.some((r) => r.k === n.k))]
+            : batch,
+        );
+        allow(batch.length === 40);
+        fail("");
+      } catch {
+        fail("Couldn’t refresh notifications. Pull down to retry.");
+      } finally {
+        if (ticket === version.current) {
+          running.current = false;
+          lock(false);
+          pull(false);
+        }
+      }
+    },
+    [uid, set],
+  );
+  useEffect(() => {
+    if (!uid) return;
+    void load();
+    let pending: ReturnType<typeof setTimeout> | undefined;
     const channel = supabase
-      .channel("inbox-" + session.user.id)
+      .channel("activity-list-" + uid)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "notifications",
-          filter: "recipient_id=eq." + session.user.id,
+          filter: "recipient_id=eq." + uid,
         },
-        () => {
-          listMyNotifications()
-            .then((rows) => {
-              if (mounted) setItems(rows as any[]);
-            })
-            .catch(() => {});
+        (e) => {
+          if (e.eventType !== "DELETE" && e.new.type === "message") return;
+          if (e.eventType === "UPDATE" && e.new.is_read) return;
+          if (!pending)
+            pending = setTimeout(() => {
+              pending = undefined;
+              void load();
+            }, 400);
         },
       )
       .subscribe();
-    listMyNotifications()
-      .then((rows) => {
-        if (mounted) setItems(rows as any[]);
-      })
-      .catch((reason) => {
-        if (mounted)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Could not load notifications.",
-          );
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
     return () => {
-      mounted = false;
+      version.current++;
+      clearTimeout(pending);
       void supabase.removeChannel(channel);
     };
-  }, [session?.user.id]);
-  const markRead = async (item: any) => {
-    if (item.is_read) return;
-    try {
-      const updated = await updateNotificationRead(item.id, true);
-      setItems((current) =>
-        current.map((row) => (row.id === item.id ? updated : row)),
-      );
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "Could not update notification.",
-      );
+  }, [uid, load]);
+  async function mark(item?: Row) {
+    const stamp = item?.created_at || rows[0]?.created_at;
+    if (!stamp) return;
+    const { error } = await supabase.rpc("read_activity", {
+      bucket: item?.k || null,
+      through_time: stamp,
+    });
+    if (error) {
+      fail("Couldn’t mark activity as read.");
+      return;
     }
-  };
-  const openNotification = (item: any) => {
-    void markRead(item);
-    router.push(target(item) as never);
-  };
-  const relativeTime = (date: string) => {
-    const minutes = Math.max(
-      0,
-      Math.floor((Date.now() - new Date(date).getTime()) / 60000),
+    set((old) =>
+      old.map((n) =>
+        (!item || n.k === item.k) && n.created_at <= stamp
+          ? { ...n, unread: false }
+          : n,
+      ),
     );
-    return minutes < 60
-      ? `${minutes} min ago`
-      : `${Math.floor(minutes / 60)} hr ago`;
-  };
+  }
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <IconButton name="chevron-back" onPress={() => router.back()} />
-          <Text style={styles.title}>Notifications</Text>
-          <View style={styles.spacer} />
-        </View>
-        {session && nativePush() && (
-          <Pressable
-            style={styles.item}
-            onPress={() =>
-              registerPush(session.user.id, true)
-                .then((ok) =>
-                  Alert.alert(
-                    ok
-                      ? "Phone alerts enabled"
-                      : "Allow notifications in Android settings",
-                  ),
-                )
-                .catch(() => Alert.alert("Unable to register phone alerts"))
-            }
-          >
-            <Text style={styles.itemTitle}>Enable phone alerts</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+      <View style={[s.member, { paddingHorizontal: 14 }]}>
+        <IconButton name="chevron-back" onPress={() => router.back()} />
+        <Text style={{ fontFamily: "JakartaBold", fontSize: 21, flex: 1 }}>
+          Notifications
+        </Text>
+        {uid && rows.length > 0 && (
+          <Pressable onPress={() => mark()}>
+            <Text style={s.link}>Read all</Text>
           </Pressable>
         )}
-        {loading && (
-          <ActivityIndicator color={colors.blue} style={{ marginTop: 30 }} />
-        )}
-        {!!error && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
-        {!loading && !session && (
-          <Pressable
-            onPress={() => router.push("/sign-in" as never)}
-            style={styles.empty}
-          >
-            <Text style={styles.emptyTitle}>Sign in to view notifications</Text>
-            <Text style={styles.emptyCopy}>
-              Your personal updates will appear here.
-            </Text>
-          </Pressable>
-        )}
-        {!loading && session && !items.length && !error && (
-          <View style={styles.empty}>
-            <Scene name="alerts" />
-            <Text style={styles.emptyTitle}>You’re all caught up</Text>
-            <Text style={styles.emptyCopy}>New updates will appear here.</Text>
-          </View>
-        )}
-        {items.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => openNotification(item)}
-            style={({ pressed }) => [
-              styles.item,
-              pressed && styles.pressed,
-              !item.is_read && styles.unread,
-            ]}
-          >
-            <View style={styles.icon}>
-              <Ionicons
-                name={
-                  item.type?.toLowerCase().includes("repair")
-                    ? "construct-outline"
-                    : item.type?.toLowerCase().includes("message")
-                      ? "chatbubble-outline"
-                      : "notifications-outline"
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={(n) => n.k}
+        extraData={open}
+        refreshing={fresh}
+        onRefresh={() => {
+          pull(true);
+          void load();
+        }}
+        onEndReached={() => {
+          if (more) void load(rows.length);
+        }}
+        ListHeaderComponent={
+          <>
+            {!!error && (
+              <Text style={{ padding: 16, color: "#a42b36" }}>{error}</Text>
+            )}
+            {uid && nativePush() && !phone && (
+              <Pressable
+                onPress={() =>
+                  registerPush(uid, true)
+                    .then((ok) => (ok ? enable(true) : Linking.openSettings()))
+                    .catch(() => fail("Phone alerts unavailable"))
                 }
-                size={20}
-                color={colors.ink}
-              />
+              >
+                <Text style={[s.link, { paddingHorizontal: 20 }]}>
+                  Enable phone alerts
+                </Text>
+              </Pressable>
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          busy && uid ? (
+            <ActivityIndicator />
+          ) : (
+            <View style={{ alignItems: "center", padding: 30 }}>
+              <Scene name="alerts" />
+              <Text style={s.title}>
+                {uid ? "You’re all caught up" : "Sign in to see updates"}
+              </Text>
             </View>
-            <View style={styles.copy}>
-              <Text style={styles.itemTitle}>{noticeTitle(item)}</Text>
-              <Text numberOfLines={3} style={styles.body}>{item.message}</Text>
-              <Text style={styles.time}>{relativeTime(item.created_at)}</Text>
-            </View>
-            {!!item.item_image&&<Image source={{uri:item.item_image}} style={{width:56,height:56,borderRadius:12,backgroundColor:"white"}} resizeMode="contain"/>}
-          </Pressable>
-        ))}
-      </ScrollView>
+          )
+        }
+        renderItem={({ item: n }) => (
+          <A.View layout={LinearTransition.duration(160)}>
+            <Pressable
+              style={[s.row, n.unread && { backgroundColor: "#f1f7ff" }]}
+              onPress={() => {
+                if (n.unread) void mark(n);
+                if (n.size > 1) expand(open === n.k ? "" : n.k);
+                else
+                  router.push(
+                    (n.type === "follow" && n.actor_id
+                      ? "/profile/" + n.actor_id
+                      : target(n)) as never,
+                  );
+              }}
+            >
+              <Avatar item={n} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={s.title}>{summary(n)}</Text>
+                {!!n.message && n.type !== "like" && n.type !== "follow" && (
+                  <Text
+                    numberOfLines={open === n.k ? undefined : 3}
+                    style={s.message}
+                  >
+                    {n.message}
+                  </Text>
+                )}
+                <Text style={s.date}>
+                  {relative(n.created_at)}
+                  {n.size > 1
+                    ? "   ·   " +
+                      n.size +
+                      " " +
+                      (n.type === "like"
+                        ? "likes"
+                        : n.type === "follow"
+                          ? "followers"
+                          : "updates")
+                    : ""}
+                </Text>
+              </View>
+              {!!n.item_image && (
+                <Image
+                  source={{ uri: n.item_image }}
+                  style={{
+                    width: 54,
+                    height: 54,
+                    borderRadius: 12,
+                    backgroundColor: "white",
+                  }}
+                  resizeMode="contain"
+                />
+              )}
+              {n.size > 1 ? (
+                <Ionicons
+                  name={open === n.k ? "chevron-up" : "chevron-down"}
+                  size={18}
+                />
+              ) : n.unread ? (
+                <View
+                  style={{
+                    backgroundColor: colors.blue,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 8,
+                  }}
+                />
+              ) : null}
+            </Pressable>
+            {open === n.k && <Members key={n.id} item={n} />}
+          </A.View>
+        )}
+      />
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.card },
-  content: { padding: 18 },
-  header: {
+const s = StyleSheet.create({
+  member: {
     flexDirection: "row",
+    gap: 10,
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.lg,
+    paddingVertical: 8,
   },
-  title: { fontSize: 20, fontWeight: "800", color: colors.ink },
-  spacer: { width: 42 },
-  item: {
+  row: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     flexDirection: "row",
+    gap: 15,
     alignItems: "center",
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  pressed: { opacity: 0.72 },
-  unread: { backgroundColor: colors.soft },
-  empty: { alignItems: "center", marginTop: 70, padding: 20 },
-  emptyTitle: { fontSize: 17, fontWeight: "800", color: colors.ink },
-  emptyCopy: {
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: 6,
-    textAlign: "center",
+  title: {
+    fontFamily: "JakartaBold",
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.ink,
   },
-  error: { fontSize: 12, color: "#D74747", marginTop: 18 },
-  icon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.soft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
+  message: {
+    fontFamily: "Jakarta",
+    color: "#414b57",
+    fontSize: 14,
+    lineHeight: 20,
   },
-  copy: { flex: 1 },
-  itemTitle: { fontSize: 14, fontWeight: "800", color: colors.ink },
-  body: { fontSize: 12, color: colors.muted, marginTop: 4 },
-  time: { fontSize: 10, color: colors.muted, marginTop: 5 },
+  date: { color: "#687282", fontSize: 12, fontFamily: "JakartaSemi" },
+  link: {
+    fontFamily: "JakartaBold",
+    fontSize: 14,
+    color: colors.blue,
+    paddingVertical: 12,
+  },
 });

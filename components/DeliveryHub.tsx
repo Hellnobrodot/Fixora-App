@@ -237,12 +237,7 @@ export function DeliveryHub({
               <Ionicons name="arrow-back" size={22} color="white" />
             </Pressable>
             <Text style={s.white}>Fixora Delivery</Text>
-            <Pressable
-              onPress={() => router.push("/notifications")}
-              style={s.dark}
-            >
-              <Ionicons name="notifications-outline" size={20} color="white" />
-            </Pressable>
+<View style={{width:32}}/>
           </View>
           <View style={s.row}>
             <View style={{ flex: 1 }}>

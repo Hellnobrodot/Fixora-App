@@ -1,0 +1,17 @@
+export const repairStatus: Record<string, string> = {
+  requested: "Pending review",
+  matching: "Pending review",
+  accepted: "Accepted · awaiting quote",
+  diagnosing: "Assessing device",
+  quoted: "Quote sent",
+  approved: "Price approved",
+  delivery: "Delivery requested",
+  handover: "In-person handover",
+  received: "Device received",
+  in_progress: "Fixing",
+  ready: "Fixed",
+  not_fixed: "Not fixed",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  rejected: "Declined",
+};

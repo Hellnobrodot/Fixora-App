@@ -376,9 +376,7 @@ export function Page({
             <Ionicons name="arrow-back" size={23} />
           </Pressable>
           <Text style={[ui.title, { fontSize: 19, flex: 1 }]}>{title}</Text>
-          <Pressable hitSlop={10} onPress={() => router.push("/notifications")}>
-            <Ionicons name="notifications-outline" size={21} />
-          </Pressable>
+<View style={{width:32}}/>
         </View>
         <FilterRail swipe={swipe} />
       </BlurView>

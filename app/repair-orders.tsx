@@ -7,23 +7,7 @@ import { supabase } from "../supabase";
 import { useCachedRows } from "../data/screenCache";
 import { Dialog } from "../components/Dialogs";
 import { Scene } from "../components/Scene";
-const steps: Record<string, string> = {
-  requested: "Pending review",
-  matching: "Pending review",
-  accepted: "Accepted · awaiting quote",
-  diagnosing: "Assessing device",
-  quoted: "Quote sent",
-  approved: "Price approved",
-  delivery: "Delivery requested",
-  handover: "In-person handover",
-  received: "Device received",
-  in_progress: "Fixing",
-  ready: "Fixed",
-  not_fixed: "Not fixed",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  rejected: "Declined",
-};
+import { repairStatus as steps } from "../constants/repairStatus";
 function bucket(s: string) {
   return ["requested", "matching"].includes(s)
     ? "Pending"
@@ -102,7 +86,9 @@ export default function Repairs() {
       onPress={() =>
         Dialog.alert(
           label,
-          "This will update the order and notify the other person.",
+          next === "ready"
+            ? "Mark this device as fixed and notify the customer that it’s ready for collection?"
+            : "This will update the order and notify the other person.",
           [
             { text: "Back" },
             { text: "Confirm", onPress: () => void update(next) },
@@ -263,7 +249,7 @@ export default function Repairs() {
                         action("in_progress", "Start fixing")}
                       {pro && s === "in_progress" && (
                         <>
-                          {action("ready", "Mark as fixed")}
+                          {action("ready", "Done")}
                           <TextInput
                             multiline
                             maxLength={1000}
@@ -274,6 +260,13 @@ export default function Repairs() {
                           />
                           {action("not_fixed", "Mark as not fixed", true)}
                         </>
+                      )}
+                      {s === "ready" && (
+                        <Text style={ui.meta}>
+                          {pro
+                            ? "Awaiting customer confirmation of return."
+                            : "Your device is fixed and ready for collection. Confirm once you have it back."}
+                        </Text>
                       )}
                       {!pro &&
                         s === "ready" &&
@@ -291,7 +284,7 @@ export default function Repairs() {
                           label={pro ? "Message customer" : "Message provider"}
                           onPress={() =>
                             router.push(
-                              ("/community?messageTo=" +
+                              ("/chat?messageTo=" +
                                 (pro ? r.customer_id : r.repairer_id)) as never,
                             )
                           }

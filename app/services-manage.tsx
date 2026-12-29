@@ -16,13 +16,14 @@ export default function Services() {
   const { id } = useLocalSearchParams<{ id?: string }>(),
     router = useRouter(),
     uid = useAuth().session?.user.id;
-  const [title, pick] = useState(templates[0]),
+  const [title, pick] = useState(""),
+    [expanded, expand] = useState(false),
     [info, type] = useState(""),
     [min, low] = useState(""),
     [max, high] = useState(""),
     [image, attach] = useState<Picker.ImagePickerAsset>(),
     [busy, wait] = useState(false),
-    [allowed, approve] = useState(false),
+    [allowed, approve] = useState<boolean>(),
     [offer, set] = useState<any>(),
     [device, model] = useState(""),
     [refresh, update] = useState(0),
@@ -39,10 +40,33 @@ export default function Services() {
         );
     else
       listMyVendorApplications()
-        .then((a) => approve(a.some((v: any) => v.status === "approved")))
+        .then((a) =>
+          approve(
+            a.some(
+              (v: any) =>
+                v.status === "approved" &&
+                ["vendor", "repairer"].includes(v.application_type),
+            ),
+          ),
+        )
         .catch(() => warn("Unable to verify your account."));
-  }, [id]);
-  const general = templates.indexOf(title) < 6;
+  }, [id, uid]);
+  const name = title.trim();
+  const general = templates.slice(0, 6).includes(name);
+  async function choosePhoto() {
+    try {
+      const result = await Picker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.85,
+      });
+      if (!result.canceled) attach(result.assets[0]);
+    } catch {
+      Dialog.alert(
+        "Could not open photos",
+        "Check photo access and try again.",
+      );
+    }
+  }
   async function save() {
     wait(true);
     try {
@@ -65,12 +89,18 @@ export default function Services() {
         router.replace(("/repair-orders?id=" + data.id) as never);
         return;
       }
-      if (
-        (!general || min || max) &&
-        (!(Number(min) > 0) || !isFinite(+min) || (max && !(+max >= +min)))
-      )
+      if (name.length < 3)
+        throw Error("Enter a service name with at least three characters.");
+      if (!info.trim()) throw Error("Describe what your service includes.");
+      const validPrice = (value: string) =>
+        /^\d+(?:\.\d{1,2})?$/.test(value) && +value > 0;
+      if ((!general || min || max) && (!validPrice(min) || +min >= 1e9))
         throw Error(
-          "Enter a positive price and a valid upper price if needed.",
+          "Enter a positive price below GH₵ 1 billion with up to two decimal places.",
+        );
+      if (max && (!validPrice(max) || +max < +min || +max > 1e9))
+        throw Error(
+          "Enter a maximum at least as high as your price and up to GH₵ 1 billion.",
         );
       let url = null;
       if (image) {
@@ -85,17 +115,16 @@ export default function Services() {
         );
         url = getPublicMediaUrl("product-media", file.path);
       }
-      const { error } = await supabase
-        .from("service_offers")
-        .insert({
-          title,
-          details: info.trim(),
-          image: url,
-          low: min ? +min : null,
-          high: max ? +max : null,
-        });
+      const { error } = await supabase.from("service_offers").insert({
+        title: name,
+        details: info.trim(),
+        image: url,
+        low: min ? +min : null,
+        high: max && +max > +min ? +max : null,
+      });
       if (error) throw error;
       update((x) => x + 1);
+      pick("");
       attach(undefined);
       type("");
       low("");
@@ -112,7 +141,7 @@ export default function Services() {
   }
   const details = (
     <TextInput
-      style={ui.field}
+      style={[ui.field, { minHeight: 92, textAlignVertical: "top" }]}
       placeholder={id ? "Describe the issue" : "Describe your service"}
       multiline
       value={info}
@@ -125,10 +154,10 @@ export default function Services() {
       {!!err && <Text style={ui.meta}>{err}</Text>}
       {offer ? (
         <View style={ui.card}>
-          <Art title={offer.title} image={offer.image} />
+          <Art cover title={offer.title} image={offer.image} />
           <Text style={ui.title}>{offer.title}</Text>
           <Text style={ui.accent}>{cost(offer)}</Text>
-          <Text style={ui.meta}>{offer.details}</Text>
+          {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
           {uid !== offer.owner_id && (
             <Btn
               label="Contact provider"
@@ -169,32 +198,56 @@ export default function Services() {
             {allowed && (
               <View style={ui.card}>
                 <Text style={ui.title}>New service</Text>
-                <View style={ui.row}>
-                  <Art title={title} image={image?.uri} />
-                  <Btn
-                    light
-                    label={image ? "Restore illustration" : "Upload cover"}
-                    onPress={async () => {
-                      if (image) return attach(undefined);
-                      const r = await Picker.launchImageLibraryAsync({
-                        mediaTypes: ["images"],
-                        quality: 0.85,
-                      });
-                      if (!r.canceled) attach(r.assets[0]);
-                    }}
-                  />
-                </View>
+                <Text style={ui.accent}>Service name</Text>
+                <TextInput
+                  style={ui.field}
+                  value={title}
+                  maxLength={90}
+                  placeholder="e.g. Laptop cleaning"
+                  onChangeText={pick}
+                />
+                <Btn
+                  light
+                  label={
+                    expanded ? "Hide suggestions" : "Choose a suggested name"
+                  }
+                  onPress={() => expand(!expanded)}
+                />
+                {expanded && (
+                  <View style={ui.wrap}>
+                    {templates.map((t) => (
+                      <Btn
+                        label={t}
+                        key={t}
+                        light={name !== t}
+                        onPress={() => {
+                          pick(t);
+                          expand(false);
+                        }}
+                      />
+                    ))}
+                  </View>
+                )}
+                <Art cover title={name} image={image?.uri} />
                 <View style={ui.wrap}>
-                  {templates.map((t) => (
+                  <Btn
+                    disabled={busy}
+                    light
+                    label={image ? "Change photo" : "Add cover photo"}
+                    onPress={choosePhoto}
+                  />
+                  {!!image && (
                     <Btn
-                      label={t}
-                      key={t}
-                      light={title !== t}
-                      onPress={() => pick(t)}
+                      disabled={busy}
+                      light
+                      label="Remove photo"
+                      onPress={() => attach(undefined)}
                     />
-                  ))}
+                  )}
                 </View>
+                <Text style={ui.accent}>Description</Text>
                 {details}
+                <Text style={ui.accent}>Price in Ghana cedis</Text>
                 <Text style={ui.meta}>
                   {general
                     ? "Leave both fields blank for “Contact for price”."
@@ -223,7 +276,16 @@ export default function Services() {
                 />
               </View>
             )}
-            <Offers refresh={refresh} />
+            {!err && allowed === undefined && (
+              <Text style={ui.meta}>Checking account…</Text>
+            )}
+            {allowed === false && (
+              <Text style={ui.meta}>
+                Approved vendors and repairers can publish services.
+              </Text>
+            )}
+            <Text style={ui.title}>Published services</Text>
+            <Offers manage refresh={refresh} />
           </>
         )
       )}

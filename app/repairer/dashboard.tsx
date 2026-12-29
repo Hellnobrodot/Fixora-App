@@ -1,26 +1,32 @@
-import {
-  BusinessLinks,
-  Btn,
-  FilterRail,
-  OrderPager,
-  useSwipe,
-} from "../../components/OrderKit";
-import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
-import { Image } from "../../components/DeviceImage";
-import { Scene } from "../../components/Scene";
-import { RefreshControl } from "react-native";
-import { read, save, currentAccount } from "../../data/device";
-import { useEffect as useStoreResult } from "react";
-
-import { FilledIcon as Ionicons } from "../../components/FilledIcon";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useRef, useCallback, useState } from "react";
-import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { IconButton } from "../../components/IconButton";
-import { colors } from "../../constants/theme";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { Pressable } from "../../components/TouchFeedback";
+import { useSwipe } from "../../components/OrderKit";
+import { repairStatus } from "../../constants/repairStatus";
+import { read, save, currentAccount } from "../../data/device";
 import { getMyRepairerDashboardData } from "../../data/fixoraRepository";
+
+const menuItems = [
+  {
+    label: "Analytics",
+    path: "/business?tab=Repairs",
+    icon: "stats-chart-outline",
+  },
+  { label: "Services", path: "/services-manage", icon: "construct-outline" },
+] as const;
 
 type DashboardData = {
   profile: any;
@@ -36,9 +42,9 @@ export default function RepairerDashboard() {
     () => read<DashboardData | null>("dashboard") || null,
   );
   const uid = currentAccount();
-  useStoreResult(() => {
+  useEffect(() => {
     if (data) save("dashboard", data, uid);
-  }, [data, uid, "dashboard"]);
+  }, [data, uid]);
   const [loading, setLoading] = useState(!data);
   const [error, setError] = useState("");
 
@@ -75,17 +81,6 @@ export default function RepairerDashboard() {
 
   const all = data?.jobs || [];
   const [filter, applyFilter] = useState("All");
-  const scroll = useRef<ScrollView>(null),
-    jobTop = useRef(0);
-  function select(next: string) {
-    applyFilter(next);
-    requestAnimationFrame(() =>
-      scroll.current?.scrollTo({
-        y: Math.max(0, jobTop.current - 20),
-        animated: true,
-      }),
-    );
-  }
   const waiting = all.filter((j) =>
     ["requested", "matching"].includes(j.status),
   );
@@ -103,457 +98,301 @@ export default function RepairerDashboard() {
     ].includes(j.status),
   );
   const done = all.filter((j) => j.status === "completed");
-  const sw = useSwipe(
-    ["All", "New", "Active", "Completed"],
-    filter,
-    applyFilter,
-  );
-  const pageJobs = (filter: string) =>
-    filter === "New"
-      ? waiting
-      : filter === "Active"
-        ? working
-        : filter === "Completed"
-          ? done
-          : all;
-  const jobs = pageJobs(filter);
-  const rate = all.length ? done.length / all.length : 0;
-  const services = data?.services || [];
-
+  const [menu, showMenu] = useState(false);
+  const insets = useSafeAreaInsets();
+  const list = useRef<FlatList>(null);
+  const groups: Record<string, any[]> = {
+    All: all,
+    New: waiting,
+    Active: working,
+    Completed: done,
+  };
+  const swipe = useSwipe(Object.keys(groups), filter, (next) => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+    applyFilter(next);
+  });
+  const close = () => showMenu(false);
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView
-        ref={scroll}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              refresh(true);
-              retry((v) => v + 1);
-            }}
-          />
-        }
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.header}>
-          <IconButton name="chevron-back" onPress={() => router.back()} />
-          <Text style={styles.title}>Repairer dashboard</Text>
-          <View style={styles.spacer} />
-        </View>
-        <BusinessLinks repair />
-        <A.View
-          entering={FadeInDown.duration(260)}
-          style={{
-            backgroundColor: "#050505",
-            borderRadius: 26,
-            padding: 19,
-            marginVertical: 18,
-            gap: 12,
-          }}
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.button}
+          onPress={() => router.back()}
         >
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text
-                style={{
-                  color: "#d5d5d5",
-                  fontFamily: "Jakarta",
-                  fontSize: 13,
-                }}
-              >
-                Your workshop
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "JakartaBold",
-                  fontSize: 25,
-                  color: "white",
-                }}
-              >
-                {working.length} active{" "}
-                {working.length === 1 ? "repair" : "repairs"}
-              </Text>
-              <Pressable onPress={() => select("New")}>
-                <Text
-                  style={{
-                    color: "#fafafa",
-                    fontSize: 13,
-                    fontFamily: "JakartaBold",
-                  }}
-                >
-                  {waiting.length} awaiting review →
-                </Text>
-              </Pressable>
-            </View>
-            <Image
-              source={require("../../assets/fox-repair.webp")}
-              resizeMode="contain"
-              style={{ width: 91, height: 98, borderRadius: 20 }}
-            />
-          </View>
-          <View
-            style={{ height: 6, backgroundColor: "#303030", borderRadius: 6 }}
-          >
-            <View
-              style={{
-                height: 6,
-                width: (rate * 100 + "%") as any,
-                borderRadius: 6,
-                backgroundColor: "#61e2b6",
+          <Ionicons name="chevron-back" size={23} color="#111" />
+        </Pressable>
+        <Text style={styles.title} numberOfLines={1}>
+          Repairer dashboard
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Workshop menu"
+          accessibilityState={{ expanded: menu }}
+          style={styles.button}
+          onPress={() => showMenu(true)}
+        >
+          <Ionicons name="menu" size={26} color="#111" />
+        </Pressable>
+      </View>
+      <Modal
+        visible={menu}
+        transparent
+        animationType="fade"
+        onRequestClose={close}
+      >
+        <Pressable
+          accessibilityLabel="Close menu"
+          onPress={close}
+          style={styles.scrim}
+        />
+        <View
+          style={[
+            styles.menu,
+            { top: insets.top + 50, right: insets.right + 14 },
+          ]}
+        >
+          {menuItems.map(({ label, path, icon }) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              style={styles.option}
+              onPress={() => {
+                close();
+                router.push(path as never);
               }}
-            />
-          </View>
-          <Text style={{ color: "#dedede", fontSize: 12 }}>
-            {done.length} of {all.length} jobs completed
-          </Text>
-        </A.View>
-        {loading ? (
-          <ActivityIndicator color={colors.blue} style={{ marginTop: 34 }} />
-        ) : (
-          <>
-            {!!error && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            )}
-            {(!error || data) && (
-              <A.View
-                entering={FadeInDown.duration(240).delay(60)}
-                style={styles.metrics}
-              >
-                {[
-                  {
-                    label: "New",
-                    value: waiting.length,
-                    color: "#e98b27",
-                    icon: "time",
-                    note: "To review",
-                  },
-                  {
-                    label: "Active",
-                    value: working.length,
-                    color: colors.ink,
-                    icon: "construct",
-                    note: "In the workshop",
-                  },
-                  {
-                    label: "Completed",
-                    value: done.length,
-                    color: "#139871",
-                    icon: "checkmark-circle",
-                    note: "Finished jobs",
-                  },
-                ].map((m) => (
-                  <Pressable
-                    key={m.label}
-                    accessibilityState={{ selected: filter === m.label }}
-                    onPress={() => select(filter === m.label ? "All" : m.label)}
-                    style={{
-                      flex: 1,
-                      borderRadius: 17,
-                      borderWidth: 1,
-                      borderColor: filter === m.label ? m.color : "transparent",
-                    }}
-                  >
-                    <Metric
-                      icon={m.icon as any}
-                      label={m.label}
-                      color={m.color}
-                      value={String(m.value)}
-                      note={m.note}
-                    />
-                  </Pressable>
-                ))}
-              </A.View>
-            )}
-            {(!error || data) && (
-              <View style={styles.reviewCard}>
-                <View style={styles.reviewIcon}>
-                  <Ionicons name="star" size={17} color="#fff" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle}>Customer reviews</Text>
-                  <Text style={styles.cardCopy}>
-                    {data?.reviewCount
-                      ? `${data.averageRating > 0 ? data.averageRating.toFixed(1) : "—"} average · ${data.reviewCount} reviews`
-                      : "No reviews recorded yet"}
-                  </Text>
-                </View>
-              </View>
-            )}
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Services</Text>
-              <Text style={styles.sectionCount}>{services.length}</Text>
-            </View>
-            {services.length ? (
-              <View style={styles.serviceList}>
-                {services.map((service) => (
-                  <View key={service} style={styles.servicePill}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={15}
-                      color={colors.green}
-                    />
-                    <Text style={styles.serviceText}>{service}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.empty}>
-                No services are listed on your repairer profile yet.
-              </Text>
-            )}
-            <View
-              onLayout={(e) => (jobTop.current = e.nativeEvent.layout.y)}
-              style={[styles.sectionHead, { marginTop: 24 }]}
             >
-              <Text style={styles.sectionTitle}>
-                {filter === "All" ? "Recent jobs" : filter + " jobs"}
-              </Text>
-              {filter !== "All" && (
-                <Pressable onPress={() => select("All")} hitSlop={12}>
-                  <Text style={styles.sectionCount}>Show all</Text>
+              <Ionicons name={icon} size={19} color="#111" />
+              <Text style={styles.bold}>{label}</Text>
+              <Ionicons name="chevron-forward" size={16} color="#777" />
+            </Pressable>
+          ))}
+        </View>
+      </Modal>
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
+      {loading ? (
+        <ActivityIndicator color="#111" style={{ marginTop: 32 }} />
+      ) : (
+        <>
+          <View style={styles.summary}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/repair-orders?work=1" as never)}
+              style={styles.pending}
+            >
+              <Text style={styles.bold}>{waiting.length} awaiting review</Text>
+              <Ionicons name="arrow-forward" size={16} color="#111" />
+            </Pressable>
+            {!!data?.reviewCount && (
+              <View style={styles.rating}>
+                <Ionicons name="star" color="#111" size={13} />
+                <Text style={styles.meta}>
+                  {data.averageRating.toFixed(1)} ({data.reviewCount})
+                </Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.tabs}>
+            {swipe.items.map((label, i) => {
+              const selected = label === filter;
+              return (
+                <Pressable
+                  key={label}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => swipe.move(i)}
+                  style={[styles.tab, selected && styles.selected]}
+                >
+                  <Text style={[styles.number, selected && styles.white]}>
+                    {groups[label].length}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[styles.caption, selected && styles.white]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={{ flex: 1 }} {...swipe.handlers}>
+            <FlatList
+              ref={list}
+              data={groups[filter]}
+              keyExtractor={(job) => job.id}
+              refreshing={refreshing}
+              onRefresh={() => {
+                refresh(true);
+                retry((v) => v + 1);
+              }}
+              contentContainerStyle={styles.content}
+              ListEmptyComponent={
+                <Text style={styles.empty}>
+                  {error
+                    ? "Pull down to retry."
+                    : filter === "All"
+                      ? "New repair requests will appear here."
+                      : "No " + filter.toLowerCase() + " jobs right now."}
+                </Text>
+              }
+              renderItem={({ item: job }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.job}
+                  onPress={() =>
+                    router.push(("/repair-orders?id=" + job.id) as never)
+                  }
+                >
+                  <View style={styles.details}>
+                    <Text numberOfLines={1} style={styles.device}>
+                      {[job.device_brand, job.device_model]
+                        .filter(Boolean)
+                        .join(" ") ||
+                        job.device_category ||
+                        "Repair request"}
+                    </Text>
+                    {!!job.issue && (
+                      <Text style={styles.meta} numberOfLines={1}>
+                        {job.issue}
+                      </Text>
+                    )}
+                    <View style={styles.line}>
+                      <Text style={styles.status}>
+                        {repairStatus[job.status] || job.status}
+                      </Text>
+                      <Text style={styles.caption}>
+                        {new Date(job.created_at).toLocaleDateString()}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" color="#666" size={18} />
                 </Pressable>
               )}
-              <Text style={styles.sectionCount}>{jobs.length}</Text>
-            </View>
-            <FilterRail swipe={sw} />
-            <OrderPager inline swipe={sw}>
-              {(filter) => {
-                const jobs = pageJobs(filter);
-                return (
-                  <View style={{ minHeight: 245, paddingTop: 10, gap: 10 }}>
-                    {jobs.map((job, index) => (
-                      <A.View
-                        key={job.id}
-                        entering={FadeInDown.duration(190).delay(
-                          Math.min(index, 4) * 40,
-                        )}
-                        layout={LinearTransition.duration(200)}
-                        style={{
-                          backgroundColor: "white",
-                          borderRadius: 20,
-                          paddingHorizontal: 14,
-                          paddingBottom: 13,
-                          marginBottom: 12,
-                          boxShadow: "0 3px 16px #0b2a4c09",
-                        }}
-                      >
-                        <View style={styles.jobRow}>
-                          <View style={styles.jobIcon}>
-                            <Ionicons
-                              name="phone-portrait-outline"
-                              size={17}
-                              color={colors.blue}
-                            />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.cardTitle}>
-                              {[job.device_brand, job.device_model]
-                                .filter(Boolean)
-                                .join(" ") ||
-                                job.device_category ||
-                                "Repair request"}
-                            </Text>
-                            <Text style={styles.cardCopy} numberOfLines={1}>
-                              {job.issue || "Repair request"}
-                            </Text>
-                          </View>
-                          <Text style={styles.jobStatus}>
-                            {String(job.status || "New").replace(/_/g, " ")}
-                          </Text>
-                        </View>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            flexWrap: "wrap",
-                            gap: 8,
-                          }}
-                        >
-                          <Btn
-                            label="Review order"
-                            onPress={() =>
-                              router.push(
-                                ("/repair-orders?id=" + job.id) as never,
-                              )
-                            }
-                          />
-                        </View>
-                      </A.View>
-                    ))}
-                    {!jobs.length && (
-                      <View
-                        style={{
-                          backgroundColor: "white",
-                          borderRadius: 24,
-                          alignItems: "center",
-                          padding: 16,
-                        }}
-                      >
-                        <Scene name="services" width={154} />
-                        <Text style={styles.empty}>
-                          {filter === "All"
-                            ? "New repair requests will appear here."
-                            : "No " + filter.toLowerCase() + " jobs right now."}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                );
-              }}
-            </OrderPager>
-          </>
-        )}
-      </ScrollView>
+            />
+          </View>
+        </>
+      )}
     </SafeAreaView>
   );
 }
 
-function Metric({
-  icon,
-  color,
-  label,
-  value,
-  note,
-  compact = false,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  label: string;
-  value: string;
-  note: string;
-  compact?: boolean;
-}) {
-  return (
-    <View style={styles.metricTile}>
-      <View style={[styles.metricIcon, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={18} color="#fff" />
-      </View>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, compact && styles.metricUnavailable]}>
-        {value}
-      </Text>
-      <Text style={styles.metricNote}>{note}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#f4f6fa" },
-  content: { padding: 18, paddingBottom: 42 },
+  safe: { flex: 1, backgroundColor: "white" },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
-  title: { color: colors.ink, fontSize: 19, fontWeight: "800" },
-  spacer: { width: 42 },
-  subtitle: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-    marginBottom: 16,
+  button: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22,
+    overflow: "hidden",
   },
-  metrics: { flexDirection: "row", gap: 8 },
-  metricTile: {
+  title: {
     flex: 1,
-    minHeight: 130,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 16,
-    backgroundColor: "#fff",
-    padding: 11,
+    textAlign: "center",
+    fontFamily: "JakartaBold",
+    fontSize: 18,
+    color: "#111",
   },
-  metricIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  metricLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" },
-  metricValue: {
-    color: colors.ink,
-    fontSize: 20,
-    fontWeight: "900",
-    marginTop: 3,
-  },
-  metricUnavailable: { color: colors.muted, fontSize: 12, marginTop: 8 },
-  metricNote: {
-    color: colors.muted,
-    fontSize: 11,
-    marginTop: 4,
-    lineHeight: 12,
-  },
-  reviewCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-    padding: 13,
-    borderRadius: 16,
+  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: "#0003" },
+  menu: {
+    position: "absolute",
+    width: 210,
     backgroundColor: "white",
-    marginTop: 12,
+    borderRadius: 16,
+    padding: 5,
+    elevation: 6,
   },
-  reviewIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    backgroundColor: "#d69616",
+  option: {
+    flexDirection: "row",
+    gap: 12,
     alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: 13,
+    minHeight: 50,
   },
-  cardTitle: { color: colors.ink, fontSize: 13, fontWeight: "800" },
-  cardCopy: { color: colors.muted, fontSize: 11, marginTop: 3 },
-  sectionHead: {
+  bold: {
+    fontFamily: "JakartaBold",
+    fontSize: 14,
+    color: "#111",
+    flexShrink: 1,
+  },
+  summary: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 25,
-    marginBottom: 10,
+    paddingHorizontal: 18,
+    gap: 10,
   },
-  sectionTitle: { color: colors.ink, fontSize: 16, fontWeight: "800" },
-  sectionCount: { color: colors.ink, fontSize: 12, fontWeight: "800" },
-  serviceList: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  servicePill: {
+  pending: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 14,
-    backgroundColor: "#edf8f1",
+    minHeight: 44,
   },
-  serviceText: { color: colors.ink, fontSize: 11, fontWeight: "700" },
-  jobRow: {
-    minHeight: 66,
+  rating: { flexDirection: "row", alignItems: "center", gap: 5 },
+  tabs: {
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    backgroundColor: "#f4f4f4",
+    borderRadius: 13,
+    paddingVertical: 10,
+    paddingHorizontal: 3,
+  },
+  selected: { backgroundColor: "#111" },
+  white: { color: "white" },
+  number: { fontSize: 19, fontFamily: "JakartaBold", color: "#111" },
+  caption: { fontSize: 12, fontFamily: "Jakarta", color: "#555" },
+  content: { paddingHorizontal: 18, paddingBottom: 32 },
+  job: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 8,
+    paddingVertical: 15,
+    gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderColor: "#eee",
   },
-  jobIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    backgroundColor: colors.soft,
+  details: { flex: 1, gap: 3 },
+  device: { fontFamily: "JakartaBold", fontSize: 16, color: "#111" },
+  meta: { fontFamily: "Jakarta", fontSize: 13, color: "#555" },
+  line: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: 9,
+    marginTop: 4,
   },
-  jobStatus: {
-    color: colors.ink,
-    fontSize: 10,
-    fontWeight: "800",
-    textTransform: "capitalize",
-    maxWidth: 78,
+  status: {
+    fontFamily: "JakartaBold",
+    fontSize: 12,
+    color: "#222",
+    backgroundColor: "#f4f4f4",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 7,
   },
   empty: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    paddingVertical: 12,
+    textAlign: "center",
+    marginTop: 38,
+    color: "#555",
+    fontFamily: "Jakarta",
   },
-  error: { color: colors.accent, fontSize: 12, marginTop: 18 },
+  error: { marginHorizontal: 18, color: "#333", fontFamily: "JakartaBold" },
 });

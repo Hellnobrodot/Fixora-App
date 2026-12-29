@@ -602,7 +602,7 @@ export async function listSavedPosts() {
 
 export async function listMyNotifications() {
   const recipient_id = await currentUserId();
-  const { data, error } = await supabase.from("notifications").select("*")
+  const { data, error } = await supabase.from("notifications").select("*").neq("type","message")
     .eq("recipient_id", recipient_id).order("created_at", { ascending: false });
   return fail(error, data);
 }
@@ -773,11 +773,11 @@ async function fetchInbox(user_id:string) {
   return rows;
 }
 
-export async function listConversationMessages(conversationId:string,before?:string){
+export async function listConversationMessages(conversationId:string,before?:string,recentOnly=false){
  const user=await currentUserId();
  let query=supabase.from("messages").select("*").eq("conversation_id",conversationId).or("deleted_at.is.null,message_type.eq.system");
  if(before)query=query.lt("created_at",before);
- const limit=before?40:Math.max(40,threads.get(user+conversationId)?.length||0)
+ const limit=before||recentOnly?40:Math.max(40,threads.get(user+conversationId)?.length||0)
  const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(limit);
  if(error)throw error;
  const previous=new Map((threads.get(user+conversationId)||[]).map(m=>[m.id,m]))

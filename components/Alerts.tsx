@@ -1,4 +1,4 @@
-import {Image} from "./DeviceImage";
+import { Image } from "./DeviceImage";
 import { useEffect, useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import { AppState, Text, View } from "react-native";
@@ -19,7 +19,9 @@ export function Alerts() {
     uid = session?.user.id,
     router = useRouter(),
     insets = useSafeAreaInsets();
-  const [notice, set] = useState<Notice | null>(null);
+  const [notice, set] = useState<
+    (Notice & { photo?: string; person?: string }) | null
+  >(null);
   function open(n: Notice) {
     set(null);
     void updateNotificationRead(n.id, true).catch(() => {});
@@ -43,12 +45,30 @@ export function Alerts() {
           const n = payload.new as Notice;
           if (
             !live ||
+            n.type === "message" ||
+            n.entity_type === "conversation" ||
             n.recipient_id !== uid ||
             AppState.currentState !== "active"
           )
             return;
           const settings = await getMySettings().catch(() => null);
-          if (live && showAlert(n, settings)) set(n);
+          if (!live || !showAlert(n, settings)) return;
+          if (
+            n.actor_id &&
+            ["like", "follow", "comment", "reply", "repost"].includes(n.type)
+          ) {
+            const { data } = await supabase
+              .from("profiles")
+              .select("full_name,username,avatar_url")
+              .eq("id", n.actor_id)
+              .maybeSingle();
+            if (live)
+              set({
+                ...n,
+                person: data?.full_name || data?.username,
+                photo: data?.avatar_url,
+              });
+          } else set(n);
         },
       )
       .subscribe();
@@ -67,7 +87,7 @@ export function Alerts() {
         .eq("id", id)
         .eq("recipient_id", uid)
         .maybeSingle();
-      if (live && data) {
+      if (live && data && data.type !== "message") {
         open(data);
         void api?.clearLastNotificationResponseAsync();
       }
@@ -112,10 +132,29 @@ export function Alerts() {
         gap: 14,
       }}
     >
-      <FilledIcon name="notifications" color="white" size={24} />
+      {notice.photo ? (
+        <Image
+          source={{ uri: notice.photo }}
+          style={{ height: 40, width: 40, borderRadius: 20 }}
+        />
+      ) : (
+        <FilledIcon
+          name={
+            notice.type === "like"
+              ? "heart"
+              : notice.type === "follow"
+                ? "person-add"
+                : "chatbubble"
+          }
+          color="white"
+          size={24}
+        />
+      )}
       <Pressable style={{ flex: 1 }} onPress={() => open(notice)}>
         <Text style={{ color: "white", fontFamily: "JakartaBold" }}>
-          {noticeTitle(notice)}
+          {notice.person
+            ? notice.person + " · " + noticeTitle(notice)
+            : noticeTitle(notice)}
         </Text>
         {!!notice.message && (
           <Text numberOfLines={2} style={{ color: "white" }}>
@@ -123,7 +162,20 @@ export function Alerts() {
           </Text>
         )}
       </Pressable>
-      {!!notice.item_image&&<Pressable onPress={()=>open(notice)}><Image source={{uri:notice.item_image}} style={{width:46,height:46,borderRadius:10,backgroundColor:"white"}} resizeMode="contain"/></Pressable>}
+      {!!notice.item_image && (
+        <Pressable onPress={() => open(notice)}>
+          <Image
+            source={{ uri: notice.item_image }}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 10,
+              backgroundColor: "white",
+            }}
+            resizeMode="contain"
+          />
+        </Pressable>
+      )}
       <Pressable
         onPress={() => set(null)}
         hitSlop={12}

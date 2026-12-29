@@ -96,6 +96,86 @@ export const reactions = [
     gif: require("../assets/reactions/Clown.gif"),
     animation: () => require("../assets/reactions/Clown.json"),
   },
+  {
+    name: "Salute",
+    gif: require("../assets/reactions/Salute.gif"),
+    animation: () => require("../assets/reactions/Salute.json"),
+  },
+  {
+    name: "Melting",
+    gif: require("../assets/reactions/Melting.gif"),
+    animation: () => require("../assets/reactions/Melting.json"),
+  },
+  {
+    name: "Shy",
+    gif: require("../assets/reactions/Shy.gif"),
+    animation: () => require("../assets/reactions/Shy.json"),
+  },
+  {
+    name: "Shock",
+    gif: require("../assets/reactions/Shock.gif"),
+    animation: () => require("../assets/reactions/Shock.json"),
+  },
+  {
+    name: "Sleepy",
+    gif: require("../assets/reactions/Sleepy.gif"),
+    animation: () => require("../assets/reactions/Sleepy.json"),
+  },
+  {
+    name: "Liar",
+    gif: require("../assets/reactions/Liar.gif"),
+    animation: () => require("../assets/reactions/Liar.json"),
+  },
+  {
+    name: "Shiver",
+    gif: require("../assets/reactions/Shiver.gif"),
+    animation: () => require("../assets/reactions/Shiver.json"),
+  },
+  {
+    name: "Fever",
+    gif: require("../assets/reactions/Fever.gif"),
+    animation: () => require("../assets/reactions/Fever.json"),
+  },
+  {
+    name: "Money",
+    gif: require("../assets/reactions/Money.gif"),
+    animation: () => require("../assets/reactions/Money.json"),
+  },
+  {
+    name: "Mindblown",
+    gif: require("../assets/reactions/Mindblown.gif"),
+    animation: () => require("../assets/reactions/Mindblown.json"),
+  },
+  {
+    name: "Robot",
+    gif: require("../assets/reactions/Robot.gif"),
+    animation: () => require("../assets/reactions/Robot.json"),
+  },
+  {
+    name: "CatLove",
+    gif: require("../assets/reactions/CatLove.gif"),
+    animation: () => require("../assets/reactions/CatLove.json"),
+  },
+  {
+    name: "RageCat",
+    gif: require("../assets/reactions/RageCat.gif"),
+    animation: () => require("../assets/reactions/RageCat.json"),
+  },
+  {
+    name: "FistBump",
+    gif: require("../assets/reactions/FistBump.gif"),
+    animation: () => require("../assets/reactions/FistBump.json"),
+  },
+  {
+    name: "HeartHands",
+    gif: require("../assets/reactions/HeartHands.gif"),
+    animation: () => require("../assets/reactions/HeartHands.json"),
+  },
+  {
+    name: "Paws",
+    gif: require("../assets/reactions/Paws.gif"),
+    animation: () => require("../assets/reactions/Paws.json"),
+  },
 ];
 export function Reaction({ index, size }: { index: number; size: number }) {
   const item = reactions[index],

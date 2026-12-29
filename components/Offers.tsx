@@ -1,3 +1,4 @@
+import { colors } from "../constants/theme";
 import { Pressable } from "./TouchFeedback";
 import { useState, useCallback } from "react";
 import { Text, View, ScrollView } from "react-native";
@@ -30,12 +31,26 @@ export const templates = [
   "Screen protector installation",
   "Device diagnostics",
 ];
-export function Art({ title, image }: { title: string; image?: string }) {
+export function Art({
+  title,
+  image,
+  cover = false,
+}: {
+  title: string;
+  image?: string;
+  cover?: boolean;
+}) {
   const i = templates.indexOf(title);
-  return image ? (
+  const [failed, setFailed] = useState<string>();
+  const dimensions = cover
+    ? { width: "100%" as const, aspectRatio: 1.65, borderRadius: 14 }
+    : { width: 68, height: 68, borderRadius: 15 };
+  return image && failed !== image ? (
     <Image
       source={{ uri: image }}
-      style={{ width: 68, height: 68, borderRadius: 15 }}
+      style={dimensions}
+      resizeMode="cover"
+      onError={() => setFailed(image)}
     />
   ) : (
     <View
@@ -43,8 +58,9 @@ export function Art({ title, image }: { title: string; image?: string }) {
         backgroundColor: ["#fff4dc", "#e5edff", "#e0f8ec", "#ffeaf6"][
           Math.max(i, 0) % 4
         ],
-        borderRadius: 17,
-        padding: 6,
+        ...dimensions,
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
       <Reaction
@@ -66,10 +82,12 @@ export function Offers({
   owner,
   market = false,
   refresh = 0,
+  manage = false,
 }: {
   owner?: string;
   market?: boolean;
   refresh?: number;
+  manage?: boolean;
 }) {
   const [rows, set, cached, uid] = useCachedRows<any>(
       "offers:" + (market ? "new" : owner || "mine"),
@@ -98,21 +116,42 @@ export function Offers({
       <Text style={ui.meta}>No published offers yet.</Text>
     ) : null;
   const cards = rows.map((o) => (
-    <View key={o.id} style={[ui.card, market && { width: 235 }]}>
+    <View
+      key={o.id}
+      style={[
+        ui.card,
+        { padding: 9, gap: 8 },
+        market ? { width: 215 } : { width: "48.5%" },
+      ]}
+    >
       <Pressable
-        style={ui.row}
+        accessibilityRole="button"
+        style={{ flexGrow: 1, gap: 7 }}
         onPress={() => router.push(("/services-manage?id=" + o.id) as never)}
       >
-        <Art title={o.title} image={o.image} />
-        <View style={{ flex: 1, gap: 5 }}>
-          <Text style={ui.title} numberOfLines={2}>
+        <Art cover title={o.title} image={o.image} />
+        <View
+          style={{
+            paddingHorizontal: 3,
+            paddingBottom: 5,
+            gap: 5,
+            flexGrow: 1,
+          }}
+        >
+          <Text style={[ui.title, { fontSize: 15 }]} numberOfLines={2}>
             {o.title}
           </Text>
-          <Text style={ui.accent}>{cost(o)}</Text>
+          {!!o.details && (
+            <Text style={ui.meta} numberOfLines={2}>
+              {o.details}
+            </Text>
+          )}
+          <Text style={[ui.accent, { color: colors.blue, marginTop: "auto" }]}>
+            {cost(o)}
+          </Text>
         </View>
       </Pressable>
-      {!market && !!o.details && <Text style={ui.meta}>{o.details}</Text>}
-      {!market && uid === o.owner_id && (
+      {manage && uid === o.owner_id && (
         <Btn
           light
           label="Remove listing"
@@ -153,7 +192,16 @@ export function Offers({
       </ScrollView>
     </>
   ) : (
-    <View style={{ gap: 10 }}>{cards}</View>
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "space-between",
+        rowGap: 12,
+      }}
+    >
+      {cards}
+    </View>
   );
 }
 export function MarketHighlights() {

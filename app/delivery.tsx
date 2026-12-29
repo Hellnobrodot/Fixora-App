@@ -259,10 +259,7 @@ export default function Delivery() {
         <Text style={[s.bold, { flex: 1, textAlign: "center" }]}>
           Fixora Delivery
         </Text>
-        <IconButton
-          name="notifications-outline"
-          onPress={() => router.push("/notifications")}
-        />
+<View style={{width:32}}/>
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"

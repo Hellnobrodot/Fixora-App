@@ -116,7 +116,7 @@ export default function Settings() {
         />
         <ToggleRow
           disabled={pending || settingsLoading}
-          icon="notifications-outline"
+          icon="options-outline"
           label="Repair updates"
           meta="Repairs and delivery status"
           value={toggles.push}
