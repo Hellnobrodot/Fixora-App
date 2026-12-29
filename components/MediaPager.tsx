@@ -47,7 +47,14 @@ export function MediaPager({
     const i = queue.findIndex(
       (m) => m.post.id === start.postId && m.mediaIndex === start.mediaIndex,
     );
-    return i > 0 ? queue.slice(i).concat(queue.slice(0, i)) : queue;
+    const ordered = i > 0 ? queue.slice(i).concat(queue.slice(0, i)) : queue;
+    const seen = new Set<string>();
+    if (start.isVideo) return ordered;
+    return ordered.filter((m) => {
+      if (seen.has(m.post.id)) return false;
+      seen.add(m.post.id);
+      return true;
+    });
   });
   const [active, setActive] = useState(0);
   const [height, setHeight] = useState(0);
@@ -59,7 +66,8 @@ export function MediaPager({
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       >
         {height > 0 && (
-          <FlatList keyboardShouldPersistTaps="handled"
+          <FlatList
+            keyboardShouldPersistTaps="handled"
             key={height}
             data={items}
             pagingEnabled

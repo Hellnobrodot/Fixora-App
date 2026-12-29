@@ -1,3 +1,4 @@
+import { PanResponder as SheetResponder } from "react-native";
 import { Pressable } from "./TouchFeedback";
 import { FixoraSticker, stickerNames } from "./FixoraStickers";
 import { LiveTray, GiftEvent, GiftCelebration } from "./LiveGifts";
@@ -155,6 +156,25 @@ export function LiveStage({ roomId, host, title, close }: Props) {
   const [tray, openTray] = useState<"effects" | "gifts" | "stickers" | "">("");
   const [audience, showAudience] = useState(false);
   const [viewers, setViewers] = useState<Viewer[]>();
+  const sheetY = useRef(new Animated.Value(0)).current;
+  const sheetDrag = useRef(
+    SheetResponder.create({
+      onPanResponderMove: (_, g) => sheetY.setValue(Math.max(0, g.dy)),
+      onPanResponderTerminate: () => sheetY.setValue(0),
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 5,
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 70 || g.vy > 0.7) {
+          selectProfile(undefined);
+          showAudience(false);
+          sheetY.setValue(0);
+        } else
+          Animated.spring(sheetY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+      },
+    }),
+  ).current;
   const [profile, selectProfile] = useState<Viewer>();
   const [celebrations, celebrate] = useState<Activity[]>([]);
   const [older, setOlder] = useState<number>();
@@ -807,7 +827,11 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                     close={() => openTray("")}
                     send={(n) => {
                       openTray("");
-                      void act("comment", undefined, "[" + n + "]");
+                      void act(
+                        "comment",
+                        undefined,
+                        n.startsWith("emoji:") ? n.slice(6) : "[" + n + "]",
+                      );
                     }}
                   />
                 )}
@@ -880,7 +904,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           <Modal
             transparent
             visible
-            animationType="fade"
+            animationType="slide"
             onRequestClose={() =>
               profile ? selectProfile(undefined) : showAudience(false)
             }
@@ -899,114 +923,142 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                   showAudience(false);
                 }}
               />
-              <SafeAreaView
-                edges={["bottom"]}
-                style={{
-                  maxHeight: "70%",
-                  backgroundColor: "#141421",
-                  borderTopLeftRadius: 24,
-                  borderTopRightRadius: 24,
-                  padding: 16,
-                  gap: 12,
-                }}
+              <Animated.View
+                style={{ height: "74%", transform: [{ translateY: sheetY }] }}
               >
-                <View style={[s.row, { justifyContent: "space-between" }]}>
-                  <Text style={[s.white, { fontSize: 18 }]}>
-                    {profile ? "Profile" : "Viewers · " + room?.count}
-                  </Text>
-                  <Button
-                    icon={profile ? "arrow-back" : "close"}
-                    label={profile ? "Back" : "Close"}
-                    press={() =>
-                      profile ? selectProfile(undefined) : showAudience(false)
-                    }
-                  />
-                </View>
-                <ScrollView
-                  contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+                <SafeAreaView
+                  edges={["bottom"]}
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#141421",
+                    borderTopLeftRadius: 24,
+                    borderTopRightRadius: 24,
+                    padding: 16,
+                    gap: 12,
+                  }}
                 >
-                  {profile ? (
-                    <View style={{ alignItems: "center", gap: 10 }}>
-                      <Face person={profile} size={88} />
-                      <Text style={s.white}>{profile.name}</Text>
-                      {!!profile.username && (
-                        <Text style={s.white}>@{profile.username}</Text>
-                      )}
-                      {!!profile.bio && (
-                        <Text style={s.white}>{profile.bio}</Text>
-                      )}
-                      <Button
-                        label="Open full profile"
-                        press={() => openProfile(profile.id)}
-                      />
-                    </View>
-                  ) : !viewers ? (
-                    <Text style={s.white}>Loading viewers…</Text>
-                  ) : !viewers.length ? (
-                    <Text style={s.white}>No viewers to show</Text>
-                  ) : (
-                    viewers.map((v) => (
-                      <Pressable
-                        key={v.id}
-                        accessibilityRole="button"
-                        style={s.row}
-                        onPress={() => selectProfile(v)}
-                      >
-                        <Face person={v} />
-                        <Text numberOfLines={1} style={[s.white, { flex: 1 }]}>
-                          {v.name}
-                        </Text>
-                        {v.total > 0 && (
-                          <View
-                            style={{
-                              maxWidth: "55%",
-                              alignItems: "flex-end",
-                              gap: 4,
-                            }}
+                  <View
+                    {...sheetDrag.panHandlers}
+                    style={{
+                      alignItems: "center",
+                      height: 32,
+                      justifyContent: "center",
+                      marginTop: -12,
+                    }}
+                  >
+                    <View
+                      style={{
+                        height: 5,
+                        width: 48,
+                        borderRadius: 4,
+                        backgroundColor: "#aab1bf",
+                      }}
+                    />
+                  </View>
+                  <View
+                    style={[s.row, { justifyContent: "space-between" }]}
+                    {...sheetDrag.panHandlers}
+                  >
+                    <Text style={[s.white, { fontSize: 18 }]}>
+                      {profile ? "Profile" : "Viewers · " + room?.count}
+                    </Text>
+                    <Button
+                      icon={profile ? "arrow-back" : "close"}
+                      label={profile ? "Back" : "Close"}
+                      press={() =>
+                        profile ? selectProfile(undefined) : showAudience(false)
+                      }
+                    />
+                  </View>
+                  <ScrollView
+                    contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+                  >
+                    {profile ? (
+                      <View style={{ alignItems: "center", gap: 10 }}>
+                        <Face person={profile} size={88} />
+                        <Text style={s.white}>{profile.name}</Text>
+                        {!!profile.username && (
+                          <Text style={s.white}>@{profile.username}</Text>
+                        )}
+                        {!!profile.bio && (
+                          <Text style={s.white}>{profile.bio}</Text>
+                        )}
+                        <Button
+                          label="Open full profile"
+                          press={() => openProfile(profile.id)}
+                        />
+                      </View>
+                    ) : !viewers ? (
+                      <Text style={s.white}>Loading viewers…</Text>
+                    ) : !viewers.length ? (
+                      <Text style={s.white}>No viewers to show</Text>
+                    ) : (
+                      viewers.map((v) => (
+                        <Pressable
+                          key={v.id}
+                          accessibilityRole="button"
+                          style={s.row}
+                          onPress={() => selectProfile(v)}
+                        >
+                          <Face person={v} />
+                          <Text
+                            numberOfLines={1}
+                            style={[s.white, { flex: 1 }]}
                           >
-                            <Text
-                              style={{
-                                color: "#ffcf69",
-                                fontWeight: "800",
-                                fontSize: 12,
-                              }}
-                            >
-                              {v.total} {v.total === 1 ? "gift" : "gifts"} ·{" "}
-                              {v.credits} credits
-                            </Text>
+                            {v.name}
+                          </Text>
+                          {v.total > 0 && (
                             <View
                               style={{
-                                flexDirection: "row",
-                                flexWrap: "wrap",
-                                justifyContent: "flex-end",
+                                maxWidth: "55%",
+                                alignItems: "flex-end",
                                 gap: 4,
                               }}
                             >
-                              {Object.entries(v.gifts ?? {}).map(
-                                ([name, n]) => (
-                                  <Text
-                                    key={name}
-                                    style={{
-                                      color: "#ffd6ec",
-                                      backgroundColor: "#562743",
-                                      paddingHorizontal: 7,
-                                      paddingVertical: 3,
-                                      borderRadius: 10,
-                                      fontSize: 11,
-                                    }}
-                                  >
-                                    {name} ×{n}
-                                  </Text>
-                                ),
-                              )}
+                              <Text
+                                style={{
+                                  color: "#ffcf69",
+                                  fontWeight: "800",
+                                  fontSize: 12,
+                                }}
+                              >
+                                {v.total} {v.total === 1 ? "gift" : "gifts"} ·{" "}
+                                {v.credits} credits
+                              </Text>
+                              <View
+                                style={{
+                                  flexDirection: "row",
+                                  flexWrap: "wrap",
+                                  justifyContent: "flex-end",
+                                  gap: 4,
+                                }}
+                              >
+                                {Object.entries(v.gifts ?? {}).map(
+                                  ([name, n]) => (
+                                    <Text
+                                      key={name}
+                                      style={{
+                                        color: "#ffd6ec",
+                                        backgroundColor: "#562743",
+                                        paddingHorizontal: 7,
+                                        paddingVertical: 3,
+                                        borderRadius: 10,
+                                        fontSize: 11,
+                                      }}
+                                    >
+                                      {name} ×{n}
+                                    </Text>
+                                  ),
+                                )}
+                              </View>
                             </View>
-                          </View>
-                        )}
-                      </Pressable>
-                    ))
-                  )}
-                </ScrollView>
-              </SafeAreaView>
+                          )}
+                        </Pressable>
+                      ))
+                    )}
+                  </ScrollView>
+                </SafeAreaView>
+              </Animated.View>
             </View>
           </Modal>
         )}

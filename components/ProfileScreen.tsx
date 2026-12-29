@@ -83,7 +83,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     setActivePostId(visibleVideo(postLayouts.current, videoIds, top, profileViewportHeight.current,record));
   };
 
-  const targetProfileId = String(publicData?.profile?.id || profileId || session?.user.id || "");
+  const [boundary,bound]=useState<string>("");const [retryBlock,checkBlock]=useState(0);const targetProfileId = String(publicData?.profile?.id || profileId || session?.user.id || "");
   const isSelf = targetProfileId===session?.user.id || !profileId || profileId === session?.user.id || Boolean(publicData?.isSelf);
   useEffect(() => { if (!isSelf) return; return subscribeProfile(() => setProfile({ ...getProfile() })); }, [isSelf]);
   useEffect(() => { if (!isSelf) return; return subscribeProfilePosts(() => setPosts([...getProfilePosts()])); }, [isSelf]);
@@ -99,7 +99,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         getMyProfileStats().then(value => { if (mounted) setStats(value); }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile statistics."); }),
       ]).finally(() => { if (mounted) setLoading(false); });
     } else {
-      getPublicProfile(profileId).then(async value => {
+      bound("");getPublicProfile(profileId).then(async value => {if(session&&value){const {data,error}=await supabase.rpc("fixora_boundaries");if(!mounted)return;if(error){bound("error");return}const found=data.filter((x:any)=>x.blocked_id===value.profile.id);bound(found.some((x:any)=>x.mine)?"mine":found.length?"other":"ok")}
         if (!mounted) return;
         if (!value) { setError("This Fixora profile is unavailable."); return; }
         if (value.isSelf) {
@@ -117,7 +117,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         .finally(() => { if (mounted) setLoading(false); });
     }
     return () => { mounted = false; };
-  }, [profileId, session?.user.id,focused]);
+  }, [profileId, session?.user.id,focused,retryBlock]);
   useEffect(() => {
     let active = true;
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
@@ -188,6 +188,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     }
     updateActivePost();
   }, [layoutIds, tab]);
+  if(!isSelf&&session&&boundary!=="ok")return <SafeAreaView style={[s.safe,{padding:24}]}><Pressable onPress={()=>router.back()}><Ionicons name="chevron-back" size={24}/></Pressable><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:14}}>
+{boundary==="mine"||boundary==="other"?<><Scene name="blocked"/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<Scene name="search"/>}</View></SafeAreaView>
   if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 

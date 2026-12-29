@@ -1,3 +1,4 @@
+import { CarouselIndicator } from "./CarouselIndicator";
 import { Paystack } from "./Paystack";
 const art: Record<string, number> = {
   Battery: require("../assets/gifts/Battery.png"),
@@ -188,6 +189,7 @@ export function LiveTray({
   useEffect(() => {
     if (mode === "gifts") void load();
   }, [mode]);
+  const [w, resize] = useState(0);
   const [page, change] = useState(0);
   const [topup, showTopup] = useState(false);
   if (topup)
@@ -246,37 +248,58 @@ export function LiveTray({
       </View>
       {mode === "stickers" ? (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            {stickerOrder.slice(page * 8, page * 8 + 8).map((i) => (
-              <Pressable
-                key={i}
-                style={s.tile}
-                accessibilityLabel={"Send " + stickerNames[i]}
-                onPress={() => send(stickerNames[i])}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ maxHeight: 46 }}
+          >
+            {Array.from("😀😂😍🥳🔥❤️👏🤩😮😢😡🙌🙏👍💙💯🎉🤝🫶😆🤔😎💪")
+              .filter((x) => x !== "️")
+              .map((x) => (
+                <Pressable
+                  key={x}
+                  onPress={() => send("emoji:" + x)}
+                  style={{ paddingHorizontal: 8 }}
+                >
+                  <Text style={{ fontSize: 25 }}>{x}</Text>
+                </Pressable>
+              ))}
+          </ScrollView>
+          <View onLayout={(e) => resize(e.nativeEvent.layout.width)}>
+            {w > 0 && (
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onScroll={(e) =>
+                  change(Math.round(e.nativeEvent.contentOffset.x / w))
+                }
               >
-                <FixoraSticker small index={i} />
-              </Pressable>
-            ))}
-          </View>
-          <View style={[s.row, { justifyContent: "center" }]}>
-            <Pressable
-              accessibilityLabel="Previous stickers"
-              hitSlop={10}
-              onPress={() => change((page + pages - 1) % pages)}
-            >
-              <Ionicons name="chevron-back" size={24} color="white" />
-            </Pressable>
-            <Text style={s.text}>
-              {page + 1} / {pages}
-            </Text>
-            <Pressable
-              accessibilityLabel="Next stickers"
-              hitSlop={10}
-              onPress={() => change((page + 1) % pages)}
-            >
-              <Ionicons name="chevron-forward" size={24} color="white" />
-            </Pressable>
-          </View>
+                {Array.from({ length: pages }, (_, page) => (
+                  <View
+                    key={page}
+                    style={{ width: w, flexDirection: "row", flexWrap: "wrap" }}
+                  >
+                    {stickerOrder.slice(page * 8, page * 8 + 8).map((i) => (
+                      <Pressable
+                        key={i}
+                        style={s.tile}
+                        accessibilityLabel={"Send " + stickerNames[i]}
+                        onPress={() => send(stickerNames[i])}
+                      >
+                        <FixoraSticker small index={i} />
+                      </Pressable>
+                    ))}
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+            <CarouselIndicator
+              count={pages}
+              index={page}
+              style={{ alignSelf: "center" }}
+            />
+          </View>{" "}
         </>
       ) : (
         <>

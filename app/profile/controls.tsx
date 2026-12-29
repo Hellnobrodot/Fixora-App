@@ -1,4 +1,5 @@
-import {Dialog as Alert} from "../../components/Dialogs"
+import { Authenticator } from "../../components/Verification";
+import { Dialog as Alert } from "../../components/Dialogs";
 import { useState, useCallback } from "react";
 import { Pressable } from "../../components/TouchFeedback";
 import {
@@ -73,7 +74,10 @@ const pages: Record<string, [string, string[]]> = {
   ],
 };
 export default function Controls() {
-  const { page,post } = useLocalSearchParams<{ page: string;post?:string }>(),
+  const { page, post } = useLocalSearchParams<{
+      page: string;
+      post?: string;
+    }>(),
     router = useRouter(),
     { session } = useAuth();
   const [copy, links] = pages[page] || pages["Privacy center"];
@@ -99,7 +103,7 @@ export default function Controls() {
             if (live) set(data || []);
           }
           if (page === "Login devices / active sessions") {
-            const { data, error } = await supabase.rpc("my_fixora_sessions");
+            const { data, error } = await supabase.rpc("fixora_sessions");
             if (error) throw error;
             if (live) set(data || []);
           }
@@ -151,12 +155,15 @@ export default function Controls() {
         });
       } else if (label === "Submit") {
         const deletion = page === "Request deletion";
-        const { error } = await supabase
-          .from("member_requests")
-          .insert({
-            kind: deletion ? "deletion" : "problem",
-            details: deletion ? "Account deletion requested" : ((post?"Post "+post+"\n":"")+details.trim()).slice(0,2000),
-          });
+        const { error } = await supabase.from("member_requests").insert({
+          kind: deletion ? "deletion" : "problem",
+          details: deletion
+            ? "Account deletion requested"
+            : ((post ? "Post " + post + "\n" : "") + details.trim()).slice(
+                0,
+                2000,
+              ),
+        });
         if (error) throw error;
         done(true);
       } else if (label === "Edit profile") router.push("/profile/edit");
@@ -194,18 +201,17 @@ export default function Controls() {
         rows.map((r, i) => (
           <View key={i} style={s.row}>
             <Text style={s.body}>
-              {r.current_device ? "This device" : r.device || "Other device"}
+              {r.current_device ? "This device · " : ""}
+              {r.device || "Unknown device"}
+              {"\n"}
+              {r.ip_address || "IP unavailable"}
               {"\n"}
               {new Date(r.last_seen).toLocaleString()}
             </Text>
           </View>
         ))}
       {page === "Two-factor authentication" && !busy && !error && (
-        <Text style={s.body}>
-          {rows.length
-            ? rows.map((f) => f.friendly_name || f.factor_type).join(", ")
-            : "No verified factors. Enrollment is unavailable in this version."}
-        </Text>
+        <Authenticator />
       )}
       {links.map((l) => (
         <Pressable key={l} style={s.row} onPress={() => act(l)}>

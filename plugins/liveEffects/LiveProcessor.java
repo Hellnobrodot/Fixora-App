@@ -55,7 +55,12 @@ final class LiveProcessor implements VideoFrameProcessor {
             read(input.getDataY(), input.getStrideY(), y, w, h);
             read(input.getDataU(), input.getStrideU(), u, cw, ch);
             read(input.getDataV(), input.getStrideV(), v, cw, ch);
-            if (by != null) replaceGreen();
+            if (mode.equals("mono") || mode.equals("noir")) {
+                java.util.Arrays.fill(u,(byte)128);
+                java.util.Arrays.fill(v,(byte)128);
+                if (mode.equals("noir")) for (int i=0; i<y.length; i++)
+                    y[i]=(byte)Math.max(16,Math.min(235,126+((y[i]&255)-126)*13/10));
+            } else if (by != null) replaceGreen();
             else if (mode.equals("smooth")) smooth();
             else if (mode.equals("bright")) for (int i=0; i<y.length; i++) {
                 int l = y[i]&255;

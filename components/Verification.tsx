@@ -1,0 +1,183 @@
+import { useState, useEffect } from "react";
+import {
+  Text,
+  View,
+  Platform,
+  Modal,
+  TextInput,
+  Button,
+  KeyboardAvoidingView,
+  Alert,
+  ScrollView,
+} from "react-native";
+import QRCode from "react-native-qrcode-svg";
+import { supabase } from "../supabase";
+import { useAuth } from "../data/AuthContext";
+import { Buffer } from "buffer";
+export function DeviceCheck() {
+  const { session, signOut } = useAuth();
+  const factor = session?.user.factors?.find(
+    (f) => f.factor_type === "totp" && f.status === "verified",
+  );
+  const [verified, set] = useState("");
+  const token = session?.access_token;
+  useEffect(() => {
+    if (!token) return;
+    const info = Platform.constants as any;
+    void supabase
+      .rpc("fixora_device", {
+        model_name: [
+          info.Brand,
+          info.Model || info.systemName || Platform.OS,
+          Platform.Version,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      })
+      .then(() => {});
+  }, [token]);
+  if (!token || !factor || verified === token) return null;
+  try {
+    if (
+      JSON.parse(Buffer.from(token.split(".")[1], "base64").toString()).aal ===
+      "aal2"
+    )
+      return null;
+  } catch {}
+  return (
+    <Modal visible onRequestClose={() => void signOut()}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, justifyContent: "center", padding: 28 }}
+        behavior="padding"
+      >
+        <Authenticator challenge={factor.id} done={() => set(token)} />
+        <Button title="Sign out" onPress={() => void signOut()} />
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+export function Authenticator({
+  challenge,
+  done,
+}: {
+  challenge?: string;
+  done?: () => void;
+}) {
+  const [id, save] = useState(challenge || ""),
+    [secret, show] = useState(""),
+    [uri, qr] = useState(""),
+    [code, type] = useState(""),
+    [busy, wait] = useState(false),
+    [active, enable] = useState(false),
+    [error, fail] = useState("");
+  const m = supabase.auth.mfa;
+  useEffect(() => {
+    if (!challenge)
+      void m.listFactors().then(({ data, error }) => {
+        if (error) return fail(error.message);
+        const f = data.totp[0];
+        if (f) {
+          save(f.id);
+          enable(true);
+        }
+      });
+  }, []);
+  async function submit() {
+    wait(true);
+    fail("");
+    try {
+      if (!id) {
+        const result = await m.enroll({
+          factorType: "totp",
+          issuer: "Fixora",
+          friendlyName: "Fixora " + Date.now(),
+        });
+        if (result.error) throw result.error;
+        save(result.data.id);
+        show(result.data.totp.secret);
+        qr(result.data.totp.uri);
+        return;
+      }
+      const res = await m.challengeAndVerify({
+        factorId: id,
+        code: code.trim(),
+      });
+      if (res.error) throw res.error;
+      if (challenge) {
+        done?.();
+        return;
+      }
+      if (active) {
+        const result = await m.unenroll({ factorId: id });
+        if (result.error) throw result.error;
+        save("");
+      }
+      enable(!active);
+      show("");
+      qr("");
+      type("");
+      await supabase.auth.refreshSession();
+    } catch (e: any) {
+      fail(e.message || "Verification failed");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <View style={{ gap: 14, paddingVertical: 18 }}>
+      <Text style={{ fontSize: 20, fontWeight: "700" }}>
+        {challenge
+          ? "Verify your sign-in"
+          : active
+            ? "Authenticator enabled"
+            : "Authenticator app"}
+      </Text>
+      <Text>
+        {challenge
+          ? "Enter your six-digit Fixora code."
+          : active
+            ? "Enter the current code to disable verification."
+            : id
+              ? "Scan this code or enter the setup key in your authenticator. Keep a secure backup before continuing."
+              : "Use a six-digit code from an authenticator for new Fixora app sign-ins."}
+      </Text>
+      {!!secret && (
+        <View style={{ alignItems: "center", gap: 10 }}>
+          <QRCode value={uri} size={148} />
+          <Text selectable>{secret}</Text>
+        </View>
+      )}
+      {!!id && (
+        <TextInput
+          keyboardType="number-pad"
+          maxLength={6}
+          style={{
+            borderRadius: 14,
+            backgroundColor: "#eff4fa",
+            fontSize: 20,
+            padding: 16,
+          }}
+          value={code}
+          onChangeText={type}
+          placeholder="Six-digit code"
+        />
+      )}
+      {!!error && <Text style={{ color: "#af1533" }}>{error}</Text>}
+      <Button
+        disabled={busy || (!!id && code.length !== 6)}
+        title={
+          busy
+            ? "Please wait…"
+            : challenge
+              ? "Verify"
+              : active
+                ? "Disable verification"
+                : id
+                  ? "Verify and enable"
+                  : "Set up authenticator"
+        }
+        onPress={submit}
+      />
+    </View>
+  );
+}

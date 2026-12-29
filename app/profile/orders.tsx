@@ -287,15 +287,6 @@ export default function Orders() {
         />
       </View>
       {!purchase && (
-        <View style={{ paddingHorizontal: 17, paddingBottom: 12 }}>
-          <Btn
-            label="Repair orders →"
-            light
-            onPress={() => router.push("/repair-orders" as never)}
-          />
-        </View>
-      )}
-      {!purchase && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
           <FilterRail swipe={swipe} />
         </View>

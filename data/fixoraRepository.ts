@@ -96,9 +96,9 @@ export async function followingIds() {
 async function visibleMembers<T>(rows:T[],field:string):Promise<T[]>{
  const {data:{session}}=await supabase.auth.getSession()
  if(!session)return rows
- const {data,error}=await supabase.from("member_blocks").select("blocked_id")
+ const {data,error}=await supabase.rpc("fixora_boundaries")
  if(error)throw error
- const ids=new Set(data.map(row=>row.blocked_id))
+ const ids=new Set(data.map((row:any)=>row.blocked_id))
  return rows.filter((row:any)=>!ids.has(row[field]))
 }
 export async function listCommunityFeed(){return (await feedPage(0)).rows}

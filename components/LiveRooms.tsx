@@ -1,3 +1,4 @@
+import { Animated, Image } from "react-native";
 import { Dialog as Alert } from "./Dialogs";
 import { useState, useEffect, useCallback } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
@@ -27,6 +28,84 @@ type Room = {
   starts: string;
   live: boolean;
 };
+function Halo({ uri }: { uri?: string }) {
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const motion = Animated.loop(
+      Animated.sequence(
+        [1, 0].map((toValue) =>
+          Animated.timing(pulse, {
+            toValue,
+            duration: 1050,
+            useNativeDriver: true,
+          }),
+        ),
+      ),
+    );
+    motion.start();
+    return () => motion.stop();
+  }, [pulse]);
+  return (
+    <View
+      style={{ height: 70, justifyContent: "center", alignItems: "center" }}
+    >
+      <Animated.View
+        style={{
+          position: "absolute",
+          width: 60,
+          height: 60,
+          borderRadius: 30,
+          backgroundColor: "#368aff",
+          opacity: pulse.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.7, 0.12],
+          }),
+          transform: [
+            {
+              scale: pulse.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 1.2],
+              }),
+            },
+          ],
+        }}
+      />
+      <View
+        style={{
+          borderRadius: 30,
+          borderWidth: 2,
+          borderColor: colors.blue,
+          padding: 2,
+          backgroundColor: "white",
+        }}
+      >
+        {uri ? (
+          <Image
+            source={{ uri }}
+            style={{ width: 48, height: 48, borderRadius: 24 }}
+          />
+        ) : (
+          <Radio color={colors.blue} size={48} />
+        )}
+      </View>
+      <Text
+        style={{
+          position: "absolute",
+          bottom: 1,
+          backgroundColor: colors.blue,
+          color: "white",
+          fontWeight: "900",
+          fontSize: 10,
+          paddingHorizontal: 7,
+          paddingVertical: 3,
+          borderRadius: 8,
+        }}
+      >
+        LIVE
+      </Text>
+    </View>
+  );
+}
 export function LiveRooms({
   profile,
   composer = false,
@@ -38,6 +117,7 @@ export function LiveRooms({
 }) {
   const { session } = useAuth(),
     uid = session?.user.id;
+  const [faces, avatars] = useState<Record<string, string>>({});
   const [rooms, set] = useState<Room[]>([]),
     [open, show] = useState(false),
     [privacy, hide] = useState(false),
@@ -75,7 +155,23 @@ export function LiveRooms({
       profile_id: profile || null,
     });
     fail(!!error);
-    if (!error) set(data || []);
+    if (!error) {
+      const rows: Room[] = data || [];
+      set(rows);
+      if (rows.length) {
+        const res = await supabase
+          .from("profiles")
+          .select("id,avatar_url")
+          .in(
+            "id",
+            rows.map((x) => x.host),
+          );
+        if (res.data)
+          avatars(
+            Object.fromEntries(res.data.map((x) => [x.id, x.avatar_url])),
+          );
+      }
+    }
   }, [uid, profile]);
   useEffect(() => {
     if (!uid || ((settings || composer) && !open)) return;
@@ -140,6 +236,33 @@ export function LiveRooms({
   }
   function card(r: Room) {
     const mine = r.host === uid;
+    if (r.live)
+      return (
+        <Pressable
+          key={r.id}
+          onPress={() => void launch(r)}
+          style={{
+            width: 91,
+            padding: 5,
+            backgroundColor: "#f3f7ff",
+            borderRadius: 21,
+            marginRight: 8,
+          }}
+        >
+          <Halo uri={faces[r.host]} />
+          <Text
+            style={{
+              textAlign: "center",
+              fontWeight: "700",
+              fontSize: 12,
+              marginBottom: 6,
+            }}
+            numberOfLines={1}
+          >
+            {r.display_name}
+          </Text>
+        </Pressable>
+      );
     return (
       <Pressable
         key={r.id}
@@ -190,7 +313,15 @@ export function LiveRooms({
           {settings ? "Live and story privacy" : "Live"}
         </Text>
       </Pressable>
-      {!composer && !settings && rooms.map(card)}
+      {!composer && !settings && rooms.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8 }}
+        >
+          {rooms.map(card)}
+        </ScrollView>
+      )}
       {open && (
         <Modal
           animationType="slide"

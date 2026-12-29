@@ -19,6 +19,9 @@ const backdrops: Record<string, number> = {
 export const extraLooks =
   NativeModules.FixoraLiveEffects?.version >= 3
     ? {
+        ...(NativeModules.FixoraLiveEffects.version >= 4
+          ? { mono: "Black & white", noir: "Noir" }
+          : {}),
         glasses: "Round glasses",
         neon: "Neon frames",
         shades: "Midnight shades",
@@ -37,6 +40,8 @@ const icons: Record<string, "glasses" | "glasses-outline" | "sparkles"> = {
   sparkle: "sparkles",
 };
 const tones: Record<string, string[]> = {
+  mono: ["#fafafa", "#777", "#333"],
+  noir: ["white", "#111", "black"],
   darker: ["#624068", "#0e101b"],
   linear_contrast: ["#eee8de", "#4b4b48"],
   medium_contrast: ["#fff", "#887875", "#162430"],
@@ -50,6 +55,31 @@ const tones: Record<string, string[]> = {
   negative: ["#10101a", "#795ca8", "#ddffdf"],
   vintage: ["#fff1bb", "#dda176", "#733d36"],
 };
+const photos = new Map<string, string>();
+function Portrait({ mode }: { mode: string }) {
+  const [src, set] = useState(photos.get(mode));
+  useEffect(() => {
+    let alive = true;
+    const module = NativeModules.FixoraLiveEffects;
+    if (!src && module?.version >= 4)
+      module
+        .thumbnail(mode)
+        .then((uri: string) => {
+          photos.set(mode, uri);
+          if (alive) set(uri);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [mode]);
+  return (
+    <Image
+      source={src ? { uri: src } : require("../assets/lenses/portrait.jpg")}
+      style={{ width: 70, height: 70, borderRadius: 35 }}
+    />
+  );
+}
 const tabs = ["Filters", "Effects", "Backgrounds"];
 function tab(k: string) {
   return backdrops[k]
@@ -192,26 +222,7 @@ export function LookRail({
                 />
               </View>
             ) : tones[k] ? (
-              <Svg width={70} height={70}>
-                <Defs>
-                  <LinearGradient
-                    id={"look" + k}
-                    x1="0%"
-                    x2="0%"
-                    y1="0%"
-                    y2="100%"
-                  >
-                    {tones[k].map((c, n) => (
-                      <Stop
-                        key={n}
-                        offset={n / (tones[k].length - 1)}
-                        stopColor={c}
-                      />
-                    ))}
-                  </LinearGradient>
-                </Defs>
-                <Circle cx={35} cy={35} r={35} fill={"url(#look" + k + ")"} />
-              </Svg>
+              <Portrait mode={k} />
             ) : (
               <View
                 style={{
@@ -223,6 +234,22 @@ export function LookRail({
                 <Ionicons name="remove-circle" size={26} color="black" />
               </View>
             )}
+            <Text
+              numberOfLines={1}
+              style={{
+                position: "absolute",
+                bottom: 2,
+                color: "white",
+                fontSize: 10,
+                fontWeight: "700",
+                backgroundColor: "#111a",
+                paddingHorizontal: 5,
+                borderRadius: 6,
+                maxWidth: 80,
+              }}
+            >
+              {options[k]}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>

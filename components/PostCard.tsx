@@ -1,3 +1,4 @@
+import {ScrollView as FullRail} from "react-native";
 import {read,save as saveSnapshot,currentAccount} from "../data/device"
 import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
@@ -212,7 +213,7 @@ export function PostCard({
   const viewerCarouselUris = fullscreenMedia
     ? imageUris.filter((uri) => isVideoMedia(uri) === fullscreenMedia.isVideo)
     : [];
-  const viewerCarouselIndex = Math.max(
+  const [viewerPage,swipeViewer]=useState<number>();const viewerCarouselIndex = viewerPage??Math.max(
     0,
     viewerCarouselUris.indexOf(fullscreenMedia?.uri || ""),
   );
@@ -947,6 +948,7 @@ export function PostCard({
               ))}
             </ScrollView>
           ) : null}
+          <CarouselIndicator count={imageUris.length} index={previewMediaIndex} style={{alignSelf:"center",marginTop:-36,marginBottom:6}}/>
           <View style={{ paddingHorizontal: 16 }}>
             {renderActionBar()}
             {latest && commentCount > 0 && (
@@ -1063,13 +1065,10 @@ export function PostCard({
                   paused={commentsOpen || insights}
                 />
               ) : fullscreenMedia ? (
-                <Image
-                  source={{ uri: fullscreenMedia.uri }}
-                  style={styles.mediaViewerContent as any}
-                  resizeMode="contain"
-                />
+                <FullRail key={windowWidth} style={{flex:1,width:windowWidth}} horizontal pagingEnabled nestedScrollEnabled showsHorizontalScrollIndicator={false} contentOffset={{x:windowWidth*viewerCarouselIndex,y:0}} onMomentumScrollEnd={e=>swipeViewer(Math.round(e.nativeEvent.contentOffset.x/windowWidth))}>
+{viewerCarouselUris.map(uri=><Pressable key={uri} quiet onPress={handleFullscreenMediaTap} style={{width:windowWidth,height:"100%"}}><Image source={{uri}} resizeMode="contain" style={{width:"100%",height:"100%"}}/></Pressable>)}</FullRail>
               ) : null}
-              <>
+              {fullscreenMedia?.isVideo&&<>
                 <Pressable quiet
                   collapsable={false}
                   style={StyleSheet.absoluteFillObject}
@@ -1077,7 +1076,7 @@ export function PostCard({
                   accessibilityRole="button"
                   accessibilityLabel="Double tap to like"
                 />
-              </>
+              </>}
               {imageHeartOverlay(viewerMedia?.mediaIndex ?? 0)}
               <CarouselIndicator
                 count={viewerCarouselUris.length}

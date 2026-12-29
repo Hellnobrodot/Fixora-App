@@ -1,3 +1,5 @@
+import { usePins } from "./Pins";
+import { Pin } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -157,6 +159,7 @@ function Panel({
   setRoom: (g: Group) => void;
   leave: () => void;
 }) {
+  const pins = usePins(uid, "group");
   const [groups, setGroups] = useState<Group[]>([]);
   const [people, setPeople] = useState<Member[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -358,7 +361,7 @@ function Panel({
       {(busy || loading) && <ActivityIndicator />}
       {!room ? (
         <FlatList
-          data={groups}
+          data={pins.sorted(groups)}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             !loading && !error ? (
@@ -372,9 +375,11 @@ function Panel({
               <Pressable
                 style={{ flex: 1 }}
                 disabled={g.pending || busy}
+                onLongPress={() => pins.toggle(g.id)}
                 onPress={() => setRoom(g)}
               >
                 <Text style={s.title}>
+                  {pins.has(g.id) && <Pin size={14} color="#2676ff" />}{" "}
                   {g.title}
                   {g.unread ? "  • New" : ""}
                 </Text>

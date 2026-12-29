@@ -1,4 +1,5 @@
-import {Image} from "../../components/DeviceImage"
+import { Modal as GalleryModal, FlatList as GalleryList } from "react-native";
+import { Image } from "../../components/DeviceImage";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { Composer } from "../../components/Composer";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
@@ -14,7 +15,6 @@ import {
   Text,
   View,
   StyleSheet,
-
   TextInput,
   useWindowDimensions,
 } from "react-native";
@@ -31,7 +31,8 @@ import {
   subscribeProductBids,
 } from "../../data/fixoraRepository";
 
-type Product = { seller_id?:string;
+type Product = {
+  seller_id?: string;
   id: string;
   name: string;
   price: number | string;
@@ -79,6 +80,8 @@ export default function ProductDetails() {
   const [placingBid, setPlacingBid] = useState(false);
   const [countdownNow, setCountdownNow] = useState(Date.now());
 
+  const [zoom, openZoom] = useState<number | null>(null);
+  const [slide, turn] = useState(0);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const { width } = useWindowDimensions();
 
@@ -209,7 +212,7 @@ export default function ProductDetails() {
     return `${days ? `${days}d ` : ""}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
   };
   const addToBasket = async (buy = false) => {
-    if (adding || (session && product?.seller_id===session.user.id)) return;
+    if (adding || (session && product?.seller_id === session.user.id)) return;
     if (!session) return router.push("/sign-in" as never);
     if (!product?.id) {
       setActionError("This product is not available to order yet.");
@@ -284,6 +287,66 @@ export default function ProductDetails() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
+          {zoom !== null && (
+            <GalleryModal
+              animationType="fade"
+              onRequestClose={() => openZoom(null)}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  backgroundColor: "black",
+                  justifyContent: "center",
+                }}
+              >
+                <GalleryList
+                  data={imageUrls}
+                  initialScrollIndex={zoom}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  getItemLayout={(_, index) => ({
+                    length: width,
+                    offset: index * width,
+                    index,
+                  })}
+                  onScroll={(e) =>
+                    turn(Math.round(e.nativeEvent.contentOffset.x / width))
+                  }
+                  renderItem={({ item }) => (
+                    <Image
+                      source={{ uri: item }}
+                      style={{ width, height: "100%" }}
+                      resizeMode="contain"
+                    />
+                  )}
+                />
+                <CarouselIndicator
+                  count={imageUrls.length}
+                  index={slide}
+                  style={{
+                    position: "absolute",
+                    bottom: 40,
+                    alignSelf: "center",
+                  }}
+                />
+                <Pressable
+                  accessibilityLabel="Close image"
+                  onPress={() => openZoom(null)}
+                  style={{
+                    position: "absolute",
+                    top: 48,
+                    right: 18,
+                    padding: 12,
+                    backgroundColor: "#222a",
+                    borderRadius: 30,
+                  }}
+                >
+                  <Text style={{ color: "white", fontSize: 20 }}> ✕ </Text>
+                </Pressable>
+              </View>
+            </GalleryModal>
+          )}
           <View style={styles.imageWrap}>
             {imageUrls.length ? (
               <ScrollView
@@ -300,12 +363,19 @@ export default function ProductDetails() {
                 }
               >
                 {imageUrls.map((uri, index) => (
-                  <Image
-                    key={`${uri}-${index}`}
-                    source={{ uri }}
-                    style={[styles.image, { width }]}
-                    resizeMode="cover"
-                  />
+                  <Pressable
+                    key={index}
+                    onPress={() => {
+                      turn(index);
+                      openZoom(index);
+                    }}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={[styles.image, { width }]}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
                 ))}
               </ScrollView>
             ) : (
@@ -358,7 +428,8 @@ export default function ProductDetails() {
                 style={styles.auctionCard}
               >
                 {session &&
-                (product.seller_id||product.seller_profile?.id) === session.user.id &&
+                (product.seller_id || product.seller_profile?.id) ===
+                  session.user.id &&
                 Number(product.bid_count) > 0 ? (
                   <AcceptBid
                     listing={product.id}
@@ -440,8 +511,9 @@ export default function ProductDetails() {
                 <Text style={styles.sellerLabel}>SELLER</Text>
                 <Text style={styles.sellerName}>{String(seller)}</Text>
               </View>
-              {(product.seller_id||product.seller_profile?.id) &&
-              session?.user.id !== (product.seller_id||product.seller_profile?.id) ? (
+              {(product.seller_id || product.seller_profile?.id) &&
+              session?.user.id !==
+                (product.seller_id || product.seller_profile?.id) ? (
                 <View
                   style={{
                     flexDirection: "row",
@@ -454,7 +526,9 @@ export default function ProductDetails() {
                     onPress={() =>
                       router.push({
                         pathname: "/profile/[id]",
-                        params: { id: (product.seller_id||product.seller_profile?.id) },
+                        params: {
+                          id: product.seller_id || product.seller_profile?.id,
+                        },
                       } as never)
                     }
                     style={styles.followButton}
@@ -467,7 +541,10 @@ export default function ProductDetails() {
                         ? router.push("/sign-in" as never)
                         : router.push({
                             pathname: "/chat",
-                            params: { messageTo: (product.seller_id||product.seller_profile?.id) },
+                            params: {
+                              messageTo:
+                                product.seller_id || product.seller_profile?.id,
+                            },
                           } as never)
                     }
                     style={styles.followButton}
@@ -502,7 +579,8 @@ export default function ProductDetails() {
             {actionError}
           </Text>
         )}
-        {(product.seller_id||product.seller_profile?.id) === session?.user.id && session ? (
+        {(product.seller_id || product.seller_profile?.id) ===
+          session?.user.id && session ? (
           <Pressable
             onPress={() =>
               router.push(("/product/create?edit=" + product.id) as never)

@@ -1,3 +1,4 @@
+import {ChartNoAxesCombined} from "lucide-react-native";
 import { useEffect, useCallback, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import { Animated, StyleSheet, Text, View } from "react-native";
@@ -11,7 +12,7 @@ const routes: Array<{ key: MainRoute; label: string; path: string }> = [
   { key: "home", label: "Home", path: "/" },
   { key: "repair", label: "Repairs", path: "/repair" },
   { key: "community", label: "Feed", path: "/community" },
-  { key: "more", label: "More", path: "/more" },
+  { key: "more", label: "Studio", path: "/more" },
 ];
 const iconPaths = [
   "M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z",
@@ -20,7 +21,7 @@ const iconPaths = [
   "M48 104a24 24 0 1 0 0 48a24 24 0 1 0 0-48M128 104a24 24 0 1 0 0 48a24 24 0 1 0 0-48M208 104a24 24 0 1 0 0 48a24 24 0 1 0 0-48",
 ] as const;
 
-function NavigationIcon({ path, color }: { path: string; color: string }) {
+function NavigationIcon({ path, color }: { path: string; color: string }) { if(path===iconPaths[3])return <ChartNoAxesCombined color={color} size={23} strokeWidth={2.5}/>;
   return (
     <Svg width={24} height={24} viewBox="0 0 256 256">
       <Path d={path} fill={color} />

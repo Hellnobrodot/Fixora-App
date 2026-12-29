@@ -43,7 +43,7 @@ module.exports = function withLiveEffects(config) {
         );
       }
       for (const [name, file] of Object.entries({
-        repair: "home/fixora-home-banner.png",
+        portrait:"lenses/portrait.jpg",repair: "home/fixora-home-banner.png",
         store: "scenes/shop.webp",
         cover1: "identities/cover1.jpg",
         cover2: "identities/cover2.jpg",

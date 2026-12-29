@@ -1,3 +1,4 @@
+import {DeviceCheck} from "../components/Verification"
 import {MenuProvider} from "react-native-popup-menu"
 import {DialogHost} from "../components/Dialogs"
 import {Calls} from "../components/Calls";
@@ -34,7 +35,7 @@ export default function Layout() {
                 animation: "slide_from_right",
               }}
             />
-          <Heartbeat/><Alerts/><Offline/>
+          <DeviceCheck/><Heartbeat/><Alerts/><Offline/>
           </>
         </Calls></AuthProvider><DialogHost/></MenuProvider>
       </SafeAreaProvider>

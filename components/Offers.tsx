@@ -1,3 +1,4 @@
+import { followingIds, setUserFollow } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
 import { Pressable } from "./TouchFeedback";
 import { useState, useCallback } from "react";
@@ -205,6 +206,7 @@ export function Offers({
   );
 }
 export function MarketHighlights() {
+  const [following, updateFollow] = useState(new Set<string>());
   const [playing, play] = useState("");
   useFocusEffect(useCallback(() => () => play(""), []));
   const [rows, set, , uid] = useCachedRows<any>("weekly-picks"),
@@ -213,8 +215,13 @@ export function MarketHighlights() {
     useCallback(() => {
       if (!uid) return;
       let active = true;
+      followingIds()
+        .then((x) => {
+          if (active) updateFollow(x);
+        })
+        .catch(() => {});
       Promise.all([
-        supabase.from("member_blocks").select("blocked_id"),
+        supabase.rpc("fixora_boundaries"),
         supabase.rpc("trending_sellers"),
         supabase
           .from("posts_feed")
@@ -227,7 +234,7 @@ export function MarketHighlights() {
           .limit(100),
       ]).then(([blocks, pros, posts]) => {
         if (active && blocks.data && pros.data && posts.data) {
-          const blocked = new Set(blocks.data.map((r) => r.blocked_id));
+          const blocked = new Set(blocks.data.map((r: any) => r.blocked_id));
           const clips = posts.data
             .filter((p) => !blocked.has(p.author_id))
             .map((p) => ({
@@ -270,7 +277,13 @@ export function MarketHighlights() {
                   }
                   style={[
                     ui.card,
-                    { alignItems: "center", width: i ? 148 : 120, padding: 10 },
+                    {
+                      alignItems: "center",
+                      width: i ? 148 : 166,
+                      padding: 14,
+                      gap: 8,
+                      borderRadius: 22,
+                    },
                   ]}
                 >
                   {i ? (
@@ -307,11 +320,57 @@ export function MarketHighlights() {
                       )}
                     </Pressable>
                   ) : (
-                    <ProductThumb size={52} uri={p.avatar_url} />
+                    <View
+                      style={{
+                        width: 86,
+                        height: 86,
+                        borderRadius: 43,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <ProductThumb size={86} uri={p.avatar_url} />
+                    </View>
                   )}
                   <Text numberOfLines={1} style={ui.accent}>
                     {i ? "▶" : "#" + (j + 1)} @{p.username}
                   </Text>
+                  {!i && p.id !== uid && (
+                    <Pressable
+                      onPress={async (e) => {
+                        e.stopPropagation();
+                        const add = !following.has(p.id);
+                        try {
+                          await setUserFollow(p.id, add);
+                          updateFollow((prev) => {
+                            const next = new Set(prev);
+                            if (add) next.add(p.id);
+                            else next.delete(p.id);
+                            return next;
+                          });
+                        } catch {
+                          Dialog.alert("Could not change follow status");
+                        }
+                      }}
+                      style={{
+                        borderRadius: 18,
+                        alignSelf: "stretch",
+                        backgroundColor: following.has(p.id)
+                          ? "#eff4fa"
+                          : colors.blue,
+                        padding: 10,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          textAlign: "center",
+                          color: following.has(p.id) ? colors.ink : "white",
+                          fontWeight: "700",
+                        }}
+                      >
+                        {following.has(p.id) ? "Following" : "Follow"}
+                      </Text>
+                    </Pressable>
+                  )}
                   {!!i && <Text style={ui.meta}>{p.view_count} views</Text>}
                 </Pressable>
               ))}
