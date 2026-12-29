@@ -177,11 +177,9 @@ export default function ProductDetails() {
   const image = imageUrls[0] || "";
   const category = String(product?.category || "Marketplace");
   const seller =
+    product?.seller_profile?.full_name ||
     product?.shop_profile?.shop_name ||
     product?.seller_name ||
-    product?.seller_profile?.full_name ||
-    product?.seller_profile?.username ||
-    product?.seller ||
     "Seller details unavailable";
   const description =
     product?.description || "The seller has not added a description.";

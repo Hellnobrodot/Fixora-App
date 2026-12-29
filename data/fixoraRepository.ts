@@ -1045,8 +1045,11 @@ export function supabaseConfigured() {
 
 export async function suggestedPros(){
  const [repairs,shops]=await Promise.all([listRepairers().catch(()=>[]),supabase.from("shop_profiles").select("user_id,shop_name,shop_avatar_url,banner_url,operating_area").limit(24)])
+ const ids=(shops.data||[]).map(x=>x.user_id)
+ const {data:rows}=ids.length?await supabase.from("profiles").select("id,full_name").in("id",ids):{data:[]}
+ const display=new Map(rows?.map(x=>[x.id,x.full_name] as const))
  const candidates=[
- ...repairs.map(r=>({id:String(r.user_id),role:"Repairer",area:r.service_area||r.profile?.location,photo:r.profile?.avatar_url,name:r.business_name||r.profile?.full_name||r.profile?.username})),
- ...(shops.data||[]).map(r=>({id:String(r.user_id),role:"Vendor",area:r.operating_area,photo:r.shop_avatar_url||r.banner_url,name:r.shop_name}))]
+ ...repairs.map(r=>({id:String(r.user_id),role:"Repairer",area:r.service_area||r.profile?.location,photo:r.profile?.avatar_url,name:r.profile?.full_name||r.business_name})),
+ ...(shops.data||[]).map(r=>({id:String(r.user_id),role:"Vendor",area:r.operating_area,photo:r.shop_avatar_url||r.banner_url,name:display.get(r.user_id)||r.shop_name}))]
  return visibleMembers([...new Map(candidates.filter(r=>r.name&&r.id).map(r=>[r.id,r])).values()],"id")
 }

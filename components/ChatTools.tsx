@@ -1,4 +1,4 @@
-import {ChatPhoto} from "./ChatPhoto"
+import { ChatPhoto } from "./ChatPhoto";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
 import {
@@ -456,13 +456,14 @@ function Voice({
   );
 }
 function Attachment({
-  menu,thread,
+  menu,
+  thread,
   peaks,
   mine,
   type,
   path,
 }: {
-  menu?:()=>void;
+  menu?: () => void;
   thread: string;
   type: string;
   path: string;
@@ -492,7 +493,7 @@ function Attachment({
   const size = type === "sticker" ? 96 : 190;
   if (!uri && (type !== "voice" || error))
     return <Text>{error ? "Media unavailable" : "•••"}</Text>;
-  if(type==="photo")return <ChatPhoto key={uri} uri={uri} menu={menu}/>;
+  if (type === "photo") return <ChatPhoto key={uri} uri={uri} menu={menu} />;
   return type === "voice" ? (
     <Voice
       key={path}
@@ -515,12 +516,13 @@ function Attachment({
 function Content({
   body,
   mine,
-  menu,thread,
+  menu,
+  thread,
   children,
 }: {
   body: string;
   mine?: boolean;
-  menu?:()=>void;
+  menu?: () => void;
   thread: string;
   children: React.ReactNode;
 }) {
@@ -539,7 +541,8 @@ function Content({
     return (
       <Attachment
         thread={thread}
-        menu={menu} type={value}
+        menu={menu}
+        type={value}
         path={path}
         peaks={peaks}
         mine={mine}
@@ -566,6 +569,7 @@ export function ChatBar({
   send: Send;
   busy: boolean;
 }) {
+  const group = thread.startsWith("g_");
   const [text, set] = useState(""),
     [panel, show] = useState(false),
     [tab, choose] = useState(2),
@@ -696,6 +700,7 @@ export function ChatBar({
         </Pressable>
       )}
       <VoiceBar
+        group={group}
         busy={busy || working}
         typing={!!text.trim()}
         onStart={() => {
@@ -723,43 +728,110 @@ export function ChatBar({
           })
         }
       >
-        <View style={[s.row, s.pill]}>
-          <Pressable
-            accessibilityLabel="Emoji and stickers"
-            onPress={() => {
-              if (panel) {
-                show(false);
-                input.current?.focus();
-              } else {
-                Keyboard.dismiss();
-                show(true);
+        {group ? (
+          <View style={{ flex: 1, paddingLeft: 6 }}>
+            <TextInput
+              ref={input}
+              onFocus={() => show(false)}
+              value={text}
+              onChangeText={set}
+              multiline
+              placeholder="Message"
+              placeholderTextColor="#696e74"
+              style={{
+                minHeight: 45,
+                fontSize: 17,
+                maxHeight: 105,
+                color: "#171717",
+              }}
+            />
+            <View
+              style={[
+                s.row,
+                { justifyContent: "space-between", minHeight: 46 },
+              ]}
+            >
+              {
+                <Pressable
+                  accessibilityLabel="Add a quick reply"
+                  onPress={() => {
+                    set("Thanks! ");
+                    input.current?.focus();
+                  }}
+                  style={{
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: "#ddd",
+                    paddingVertical: 7,
+                    paddingHorizontal: 12,
+                  }}
+                >
+                  <Text>My reply</Text>
+                </Pressable>
               }
-            }}
-          >
-            {panel ? (
-              <Ionicons name="keypad-outline" size={22} />
-            ) : (
-              <Motion symbol="👋" size={21} />
-            )}
-          </Pressable>
-          <TextInput
-            ref={input}
-            onFocus={() => show(false)}
-            value={text}
-            onChangeText={set}
-            multiline
-            placeholder="Message"
-            placeholderTextColor="#696e74"
-            style={{
-              flex: 1,
-              fontSize: 17,
-              maxHeight: 105,
-              color: "#171717",
-            }}
-          />
-          {icon("attach", () => photo(), "Attach image")}
-          {!text.trim() && icon("camera-outline", () => photo(true), "Camera")}
-        </View>
+              <Pressable
+                accessibilityLabel="Emoji and stickers"
+                onPress={() => {
+                  if (panel) {
+                    show(false);
+                    input.current?.focus();
+                  } else {
+                    Keyboard.dismiss();
+                    show(true);
+                  }
+                }}
+              >
+                {panel ? (
+                  <Ionicons name="keypad-outline" size={22} />
+                ) : (
+                  <Ionicons name="happy-outline" size={22} />
+                )}
+              </Pressable>
+              {icon("attach", () => photo(), "Attach image")}
+              {!text.trim() &&
+                icon("camera-outline", () => photo(true), "Camera")}
+            </View>
+          </View>
+        ) : (
+          <View style={[s.row, s.pill]}>
+            <Pressable
+              accessibilityLabel="Emoji and stickers"
+              onPress={() => {
+                if (panel) {
+                  show(false);
+                  input.current?.focus();
+                } else {
+                  Keyboard.dismiss();
+                  show(true);
+                }
+              }}
+            >
+              {panel ? (
+                <Ionicons name="keypad-outline" size={22} />
+              ) : (
+                <Motion symbol="👋" size={21} />
+              )}
+            </Pressable>
+            <TextInput
+              ref={input}
+              onFocus={() => show(false)}
+              value={text}
+              onChangeText={set}
+              multiline
+              placeholder="Message"
+              placeholderTextColor="#696e74"
+              style={{
+                flex: 1,
+                fontSize: 17,
+                maxHeight: 105,
+                color: "#171717",
+              }}
+            />
+            {icon("attach", () => photo(), "Attach image")}
+            {!text.trim() &&
+              icon("camera-outline", () => photo(true), "Camera")}
+          </View>
+        )}
       </VoiceBar>
       <Animated.View
         style={{

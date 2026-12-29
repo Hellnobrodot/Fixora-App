@@ -21,6 +21,17 @@ insert into profiles select md5(i::text)::uuid,'u'||i from generate_series(1,100
           "utf8",
         ),
       );
+      await db.exec(
+        "create schema storage;create table storage.buckets(id text,name text,public boolean,file_size_limit int);create table storage.objects(name text,bucket_id text);alter table profiles add column full_name text, add column avatar_url text",
+      );
+      await db.exec(
+        fs
+          .readFileSync(
+            "supabase/migrations/20270103000000_group_settings.sql",
+            "utf8",
+          )
+          .replace(/^select cron.schedule.*$/m, ""),
+      );
       const user = (i) =>
         db.exec(
           "set role authenticated;select set_config('app.uid',md5('" +
@@ -32,6 +43,32 @@ insert into profiles select md5(i::text)::uuid,'u'||i from generate_series(1,100
         (await db.query("select fixora_groups($1,$2,$3,$4) r", [a, id, v, n]))
           .rows[0].r;
       await user(1);
+      id = await act(
+        "setup",
+        JSON.stringify({
+          name: "Sample",
+          approval: true,
+          send_all: false,
+          days: 1,
+          people: [],
+        }),
+      );
+      const token = await act("link");
+      await user(2);
+      assert.equal(await act("link_join", token), "Request sent");
+      await assert.rejects(act("read"));
+      await user(1);
+      const req = (await act("details")).requests[0];
+      await act("approve", req.id);
+      await user(2);
+      await assert.rejects(act("send", "B".repeat(64), 2), /Admins only/);
+      await assert.rejects(
+        act("settings", JSON.stringify({ send_all: true })),
+        /Admins only/,
+      );
+      await act("leave");
+      await user(1);
+      await act("leave");
       id = await act("create", "room");
       await assert.rejects(act("add", "u3"), /mutual/);
       await db.exec(

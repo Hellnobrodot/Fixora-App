@@ -72,7 +72,10 @@ function useWatches(force = false) {
 }
 type Stat = {
   id: string;
-  likes: number;
+  hot: boolean;
+  ending: boolean;
+  competitive: boolean;
+  last_unit: boolean;
   discount: boolean;
   scarce: boolean;
   fresh: boolean;
@@ -88,7 +91,7 @@ function requestStats(id: string) {
     const ids = Array.from(queue);
     queue.clear();
     while (ids.length) {
-      const { data } = await supabase.rpc("listing_stats", {
+      const { data } = await supabase.rpc("listing_signals", {
         ids: ids.splice(0, 100),
       });
       if (data) {
@@ -195,32 +198,35 @@ export function WatchButton({
       {mode !== "heart" &&
         stat &&
         [
+          [stat.hot, "Hot listing 🔥", "#c92b38"],
+          [stat.ending, "Ending soon", "#bd4410"],
           [stat.discount, "Price drop", "#08744e"],
-          [stat.scarce, "Almost gone", "#b63916"],
-          [
-            stat.fresh && !stat.discount && !stat.scarce,
-            "Newly listed",
-            "#222",
-          ],
-        ].map(([yes, label, color]) =>
-          yes ? (
-            <Text
-              key={String(label)}
-              style={{
-                overflow: "hidden",
-                borderRadius: 12,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-                color: "white",
-                fontFamily: "JakartaSemi",
-                fontSize: 10,
-                backgroundColor: String(color),
-              }}
-            >
-              {String(label)}
-            </Text>
-          ) : null,
-        )}
+          [stat.last_unit, "Last one", "#b63916"],
+          [stat.scarce && !stat.last_unit, "Almost gone", "#b63916"],
+          [stat.competitive, "Popular auction", "#215cca"],
+          [stat.fresh, "Newly listed", "#d12639"],
+        ]
+          .filter((item) => item[0])
+          .slice(0, 2)
+          .map(([yes, label, color]) =>
+            yes ? (
+              <Text
+                key={String(label)}
+                style={{
+                  overflow: "hidden",
+                  borderRadius: 12,
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                  color: "white",
+                  fontFamily: "JakartaSemi",
+                  fontSize: 10,
+                  backgroundColor: String(color),
+                }}
+              >
+                {String(label)}
+              </Text>
+            ) : null,
+          )}
     </View>
   );
 }

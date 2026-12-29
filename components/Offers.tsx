@@ -1,4 +1,4 @@
-import {WatchButton} from "./Watching"
+import { WatchButton } from "./Watching";
 import { followingIds, setUserFollow } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
 import { Pressable } from "./TouchFeedback";
@@ -152,7 +152,8 @@ export function Offers({
             {cost(o)}
           </Text>
         </View>
-      </Pressable><WatchButton service={o.id} owner={o.owner_id}/>
+      </Pressable>
+      <WatchButton service={o.id} owner={o.owner_id} />
       {manage && uid === o.owner_id && (
         <Btn
           light
@@ -206,7 +207,10 @@ export function Offers({
     </View>
   );
 }
-export function MarketHighlights() {
+export function MarketHighlights({
+  mixed,
+  rotation = 0,
+}: { mixed?: React.ReactNode[]; rotation?: number } = {}) {
   const [following, updateFollow] = useState(new Set<string>());
   const [playing, play] = useState("");
   useFocusEffect(useCallback(() => () => play(""), []));
@@ -233,7 +237,7 @@ export function MarketHighlights() {
           .gte("created_at", new Date(Date.now() - 604800000).toISOString())
           .order("view_count", { ascending: false })
           .limit(100),
-      ]).then(([blocks, pros, posts]) => {
+      ]).then(async ([blocks, pros, posts]) => {
         if (active && blocks.data && pros.data && posts.data) {
           const blocked = new Set(blocks.data.map((r: any) => r.blocked_id));
           const clips = posts.data
@@ -246,7 +250,26 @@ export function MarketHighlights() {
             .filter((p) => p.clip)
             .sort((a, b) => b.rank - a.rank)
             .slice(0, 8);
-          set([{ pros: pros.data, clips }]);
+          const ids = pros.data.map((p: any) => p.id);
+          const { data: names } = ids.length
+            ? await supabase
+                .from("profiles")
+                .select("id,full_name")
+                .in("id", ids)
+            : { data: [] };
+          const display = new Map(
+            names?.map((p: any) => [p.id, p.full_name] as const),
+          );
+          if (active)
+            set([
+              {
+                pros: pros.data.map((p: any) => ({
+                  ...p,
+                  display: display.get(p.id),
+                })),
+                clips,
+              },
+            ]);
         }
       });
       return () => {
@@ -254,131 +277,153 @@ export function MarketHighlights() {
       };
     }, [uid, set]),
   );
-  return (
-    <View style={{ paddingHorizontal: 16, gap: 12, marginVertical: 10 }}>
-      <Offers market />
-      {["pros", "clips"].map((k, i) =>
-        rows[0]?.[k]?.length ? (
-          <View key={k} style={{ gap: 10 }}>
-            <Text style={ui.title}>
-              {i ? "Trending videos this week" : "Trending sellers"}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10 }}
+  const rails = ["pros", "clips"].map((k, i) =>
+    rows[0]?.[k]?.length ? (
+      <View key={k} style={{ gap: 10 }}>
+        <Text style={ui.title}>
+          {i ? "Trending videos this week" : "Trending sellers"}
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 10 }}
+        >
+          {rows[0][k].map((p: any, j: number) => (
+            <Pressable
+              key={p.id}
+              onPress={() =>
+                router.push(
+                  ((i ? "/community?post=" : "/profile/") + p.id) as never,
+                )
+              }
+              style={[
+                ui.card,
+                {
+                  alignItems: "center",
+                  width: i ? 148 : 166,
+                  padding: 14,
+                  gap: 8,
+                  borderRadius: 22,
+                },
+              ]}
             >
-              {rows[0][k].map((p: any, j: number) => (
+              {i ? (
                 <Pressable
-                  key={p.id}
-                  onPress={() =>
-                    router.push(
-                      ((i ? "/community?post=" : "/profile/") + p.id) as never,
-                    )
-                  }
-                  style={[
-                    ui.card,
-                    {
-                      alignItems: "center",
-                      width: i ? 148 : 166,
-                      padding: 14,
-                      gap: 8,
-                      borderRadius: 22,
-                    },
-                  ]}
+                  accessibilityLabel="Play video"
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    play(playing === p.id ? "" : p.id);
+                  }}
                 >
-                  {i ? (
-                    <Pressable
-                      accessibilityLabel="Play video"
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        play(playing === p.id ? "" : p.id);
-                      }}
-                    >
-                      {playing === p.id ? (
-                        <MediaPreview
-                          uri={p.clip}
-                          style={{ width: 124, height: 150, borderRadius: 12 }}
-                          muted={false}
-                        />
-                      ) : (
-                        <View>
-                          <ProductThumb size={118} uri={p.avatar_url} />
-                          <Text
-                            style={{
-                              position: "absolute",
-                              bottom: 10,
-                              left: 10,
-                              color: "white",
-                              backgroundColor: "#101a2bcc",
-                              borderRadius: 10,
-                              padding: 7,
-                            }}
-                          >
-                            ▶ Play
-                          </Text>
-                        </View>
-                      )}
-                    </Pressable>
+                  {playing === p.id ? (
+                    <MediaPreview
+                      uri={p.clip}
+                      style={{ width: 124, height: 150, borderRadius: 12 }}
+                      muted={false}
+                    />
                   ) : (
-                    <View
-                      style={{
-                        width: 86,
-                        height: 86,
-                        borderRadius: 43,
-                        overflow: "hidden",
-                      }}
-                    >
-                      <ProductThumb size={86} uri={p.avatar_url} />
-                    </View>
-                  )}
-                  <Text numberOfLines={1} style={ui.accent}>
-                    {i ? "▶" : "#" + (j + 1)} @{p.username}
-                  </Text>
-                  {!i && p.id !== uid && (
-                    <Pressable
-                      onPress={async (e) => {
-                        e.stopPropagation();
-                        const add = !following.has(p.id);
-                        try {
-                          await setUserFollow(p.id, add);
-                          updateFollow((prev) => {
-                            const next = new Set(prev);
-                            if (add) next.add(p.id);
-                            else next.delete(p.id);
-                            return next;
-                          });
-                        } catch {
-                          Dialog.alert("Could not change follow status");
-                        }
-                      }}
-                      style={{
-                        borderRadius: 18,
-                        alignSelf: "stretch",
-                        backgroundColor: following.has(p.id)
-                          ? "#eff4fa"
-                          : colors.blue,
-                        padding: 10,
-                      }}
-                    >
+                    <View>
+                      <ProductThumb size={118} uri={p.avatar_url} />
                       <Text
                         style={{
-                          textAlign: "center",
-                          color: following.has(p.id) ? colors.ink : "white",
-                          fontWeight: "700",
+                          position: "absolute",
+                          bottom: 10,
+                          left: 10,
+                          color: "white",
+                          backgroundColor: "#101a2bcc",
+                          borderRadius: 10,
+                          padding: 7,
                         }}
                       >
-                        {following.has(p.id) ? "Following" : "Follow"}
+                        ▶ Play
                       </Text>
-                    </Pressable>
+                    </View>
                   )}
-                  {!!i && <Text style={ui.meta}>{p.view_count} views</Text>}
                 </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null,
-      )}
+              ) : (
+                <View
+                  style={{
+                    width: 86,
+                    height: 86,
+                    borderRadius: 43,
+                    overflow: "hidden",
+                  }}
+                >
+                  <ProductThumb size={86} uri={p.avatar_url} />
+                </View>
+              )}
+              <Text numberOfLines={1} style={ui.accent}>
+                {i
+                  ? "▶ @" + p.username
+                  : "#" + (j + 1) + " " + (p.display || "Fixora seller")}
+              </Text>
+              {!i && p.id !== uid && (
+                <Pressable
+                  onPress={async (e) => {
+                    e.stopPropagation();
+                    const add = !following.has(p.id);
+                    try {
+                      await setUserFollow(p.id, add);
+                      updateFollow((prev) => {
+                        const next = new Set(prev);
+                        if (add) next.add(p.id);
+                        else next.delete(p.id);
+                        return next;
+                      });
+                    } catch {
+                      Dialog.alert("Could not change follow status");
+                    }
+                  }}
+                  style={{
+                    borderRadius: 18,
+                    alignSelf: "stretch",
+                    backgroundColor: following.has(p.id)
+                      ? "#eff4fa"
+                      : colors.blue,
+                    padding: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      textAlign: "center",
+                      color: following.has(p.id) ? colors.ink : "white",
+                      fontWeight: "700",
+                    }}
+                  >
+                    {following.has(p.id) ? "Following" : "Follow"}
+                  </Text>
+                </Pressable>
+              )}
+              {!!i && <Text style={ui.meta}>{p.view_count} views</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    ) : null,
+  );
+  const services = <Offers key="services" market />;
+  if (!mixed)
+    return (
+      <View style={{ paddingHorizontal: 16, gap: 12, marginVertical: 10 }}>
+        {services}
+        {rails}
+      </View>
+    );
+  const [suggestions, ...pairs] = mixed;
+  const sections = [suggestions, services, ...rails];
+  const order = sections
+    .slice(rotation)
+    .concat(sections.slice(0, rotation))
+    .filter(Boolean);
+  return (
+    <View style={{ gap: 14, marginVertical: 10 }}>
+      {pairs.map((pair, i) => (
+        <View key={i} style={{ gap: 12 }}>
+          {i === 0 && rotation % 2 === 1 && order[0]}
+          {pair}
+          {order[i + (rotation % 2)]}
+        </View>
+      ))}
     </View>
   );
 }

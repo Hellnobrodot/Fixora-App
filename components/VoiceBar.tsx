@@ -21,6 +21,7 @@ import {
 import { colors } from "../constants/theme";
 
 type Props = {
+  group?: boolean;
   onSend: (uri: string, peaks: string) => Promise<void>;
   busy: boolean;
   children: React.ReactNode;
@@ -83,6 +84,7 @@ function Levels({
 
 // Keep the same responder mounted as the mic changes into the send button.
 export function VoiceBar({
+  group = false,
   onSend,
   busy,
   children,
@@ -289,7 +291,18 @@ export function VoiceBar({
   const locked = phase === "locked";
   const disabled = busy || phase === "finishing" || (locked && !recording);
   return (
-    <View style={s.row}>
+    <View
+      style={[
+        s.row,
+        group && {
+          alignItems: "flex-end",
+          borderRadius: 26,
+          backgroundColor: "white",
+          margin: 6,
+          padding: 10,
+        },
+      ]}
+    >
       {phase === "idle" ? (
         children
       ) : (
@@ -366,7 +379,11 @@ export function VoiceBar({
             } else if (touch.current?.action === "hold") void finish(false);
             else clearTouch();
           }}
-          style={[s.button, disabled && { opacity: 0.6 }]}
+          style={[
+            s.button,
+            group && { backgroundColor: "#156046" },
+            disabled && { opacity: 0.6 },
+          ]}
         >
           {phase === "finishing" ? (
             <ActivityIndicator color="white" />

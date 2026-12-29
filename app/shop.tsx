@@ -490,9 +490,8 @@ export default function Shop() {
                         <Text style={s.seller}>
                           {product.auction_enabled?"Auction · View bids":product.stock_quantity === 0
                             ? "Out of stock"
-                            : product.seller_name ||
-                              product.seller_profile?.full_name ||
-                              product.seller_profile?.username ||
+                            : product.seller_profile?.full_name ||
+                              product.seller_name ||
                               "Seller details unavailable"}
                         </Text><WatchButton product={product.id} owner={product.seller_id}/>
                       </Pressable>

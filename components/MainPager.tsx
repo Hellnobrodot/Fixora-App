@@ -204,7 +204,7 @@ function HomePage({ onScroll }: PageProps) {
       })
       .catch(error => console.warn("Home listings unavailable:", error instanceof Error ? error.message : error));
     return () => { active = false; };
-  }, []);
+  }, [session?.user.id]);
   const formatPrice = (product: any) => {
     const amount = Number(product.price);
     if (!Number.isFinite(amount)) return "Price on request";
@@ -217,6 +217,18 @@ function HomePage({ onScroll }: PageProps) {
     return products.filter(product => terms.some(term => String(product.category || "").toLowerCase().includes(term))).length;
   };
   const openShopCategory = (id: string) => router.push({ pathname: "/shop", params: { category: id } } as never);
+  const [rotation]=useState(()=>Math.floor(Math.random()*4))
+  const pair=(start:number,title:string)=>products.length > start && <View key={start} style={homeStyles.popularSection}>
+      <Pressable onPress={()=>router.push("/shop")}><SectionTitle title={title} action="Shop" /></Pressable>
+      <View style={homeStyles.productRow}>{products.slice(start,start+2).map(product => {
+        const image = product.image_url || product.image || product.image_urls?.[0];
+        return <Pressable key={String(product.id)} onPress={() => router.push(("/product/" + product.id) as never)} style={homeStyles.product}>
+          {image ? <Image source={{ uri: image }} style={homeStyles.productImage} resizeMode="cover" /> : <View style={[homeStyles.productImage, homeStyles.listImageEmpty]}><Ionicons name="cube-outline" size={25} color={colors.muted} /></View>}
+          <Text style={homeStyles.productName} numberOfLines={2}>{product.name}</Text>
+          <Text numberOfLines={1} style={{fontSize:12,color:colors.muted,marginTop:3}}>{product.seller_profile?.full_name||product.shop_profile?.shop_name||"Fixora seller"}</Text><Text style={homeStyles.productPrice}>{formatPrice(product)}</Text><WatchButton product={product.id} owner={product.seller_id}/>
+        </Pressable>;
+      })}</View>
+    </View>;
   return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={homeStyles.content} onScroll={onScroll} scrollEventThrottle={16}>
     <View style={homeStyles.top}>
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
@@ -231,18 +243,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/repair")} style={({ pressed }) => [homeTileStyles.bookTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.bookTitle}>Book a repairer</Text></Pressable>
     </View>
     <View style={homeTileStyles.tileRow}>{homeCategoryTiles.slice(3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
-    {products.length > 0 && <View style={homeStyles.popularSection}>
-      <Pressable onPress={()=>router.push("/shop")}><SectionTitle title="Suggested for you" action="Shop" /></Pressable>
-      <View style={homeStyles.productRow}>{products.slice(0, 12).map(product => {
-        const image = product.image_url || product.image || product.image_urls?.[0];
-        return <Pressable key={String(product.id)} onPress={() => router.push(("/product/" + product.id) as never)} style={homeStyles.product}>
-          {image ? <Image source={{ uri: image }} style={homeStyles.productImage} resizeMode="cover" /> : <View style={[homeStyles.productImage, homeStyles.listImageEmpty]}><Ionicons name="cube-outline" size={25} color={colors.muted} /></View>}
-          <Text style={homeStyles.productName} numberOfLines={2}>{product.name}</Text>
-          <Text style={homeStyles.productPrice}>{formatPrice(product)}</Text><WatchButton product={product.id} owner={product.seller_id}/>
-        </Pressable>;
-      })}</View>
-    </View>}
-  <MarketHighlights/><Suggestions/></ScrollView>;
+    <MarketHighlights rotation={rotation} mixed={[<Suggestions key="pros"/>,...["Suggested for you","Explore the shop","More to consider","You might like","Discover more","More products"].map((title,i)=>pair(i*2,title))]}/></ScrollView>;
 }
 
 function RepairPage({ onScroll }: PageProps) {

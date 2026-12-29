@@ -26,7 +26,7 @@ async function key(thread: string) {
     keys.set(
       id,
       (async () => {
-        const { data, error } = await supabase.rpc("fixora_chat_key", {
+        const { data, error } = thread.startsWith("g_")?await supabase.rpc("fixora_groups",{action:"media_key",gid:thread.split("_")[1],version:Number(thread.split("_")[2])}): await supabase.rpc("fixora_chat_key", {
           thread,
         });
         if (error) throw error;
@@ -82,7 +82,7 @@ export async function upload(thread: string, uri: string, type: string) {
   const path = thread + "/" + randomUUID();
   const clear=await file.bytes();const data = await seal(thread,clear);
   const { error } = await supabase.storage
-    .from("fixora-chat")
+    .from(thread.startsWith("g_")?"group-files":"fixora-chat")
     .upload(path, new Uint8Array(data).buffer, {
       contentType: "application/octet-stream",
     });
@@ -96,7 +96,7 @@ export async function download(thread: string, path: string, voice: boolean) {
   let bytes=readBytes("chat-file:"+path)
   if(!bytes){
   const { data, error } = await supabase.storage
-    .from("fixora-chat")
+    .from(thread.startsWith("g_")?"group-files":"fixora-chat")
     .createSignedUrl(path, 60);
   if (error) throw error;
   const res = await fetch(data.signedUrl);

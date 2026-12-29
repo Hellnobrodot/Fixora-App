@@ -1,3 +1,8 @@
+import { useGroupLock } from "./GroupLock";
+import { group as rpc, GroupRoom, NewGroup } from "./GroupUI";
+import { ChatBar, ChatContent } from "./ChatTools";
+import { Image } from "./DeviceImage";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { usePins } from "./Pins";
 import { UsersRound, Pin } from "./StudioIcons";
 import React, { useEffect, useRef, useState } from "react";
@@ -21,6 +26,7 @@ import { supabase } from "../supabase";
 
 type Group = {
   id: string;
+  photo?: string;
   title: string;
   pending: boolean;
   unread?: boolean;
@@ -28,6 +34,7 @@ type Group = {
   size: number;
 };
 type Post = {
+  expires?: string;
   seq: number;
   author: string;
   name: string;
@@ -38,23 +45,6 @@ type Post = {
 };
 type Member = { id: string; name: string };
 type Page = { posts: Post[]; version: number; keys: Record<number, string> };
-async function rpc(
-  action: string,
-  gid?: string,
-  val?: string,
-  version?: number,
-  before_seq?: number,
-) {
-  const { data, error } = await supabase.rpc("fixora_groups", {
-    action,
-    gid,
-    val,
-    version,
-    before_seq,
-  });
-  if (error) throw error;
-  return data;
-}
 function unpack(p: Post, id: string, key: string) {
   try {
     const bytes = Buffer.from(p.cipher, "base64");
@@ -103,7 +93,13 @@ function Button({
     </Pressable>
   );
 }
-export function MessageGroups({ onClose,active=true }: { onClose?: () => void;active?:boolean }) {
+export function MessageGroups({
+  onClose,
+  active = true,
+}: {
+  onClose?: () => void;
+  active?: boolean;
+}) {
   const uid = useAuth().session?.user.id;
   return uid ? (
     <Groups key={uid} uid={uid} close={onClose} active={active} />
@@ -111,40 +107,30 @@ export function MessageGroups({ onClose,active=true }: { onClose?: () => void;ac
     <Text style={s.note}>Sign in to see groups.</Text>
   );
 }
-function Groups({ uid, close,active }: { uid: string; close?: () => void;active:boolean }) {
+function Groups({
+  uid,
+  close,
+  active,
+}: {
+  uid: string;
+  close?: () => void;
+  active: boolean;
+}) {
   const [room, setRoom] = useState<Group>();
-  const [members, setMembers] = useState(false);
-  const back = members
-    ? () => setMembers(false)
-    : room
-      ? () => setRoom(undefined)
-      : close;
   useEffect(() => {
-    if (!active||!back) return;
+    if (!active || room || !close) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
+      close();
       return true;
     });
     return () => sub.remove();
-  }, [active,back]);
+  }, [active, room, close]);
   return (
     <View style={s.root}>
-      <View style={s.row}>
-        {back && <Button title={room ? "‹ Back" : "Close"} onPress={back} />}
-        <Text numberOfLines={1} style={s.heading}>
-          {members ? "Members" : room?.title || "Groups"}
-        </Text>
-        {room && !members && (
-          <Button title="Members" onPress={() => setMembers(true)} />
-        )}
-      </View>
       <Panel
         key={room?.id || "list"}
-        {...{ uid, room, members, setRoom }}
-        leave={() => {
-          setMembers(false);
-          setRoom(undefined);
-        }}
+        {...{ uid, room, setRoom, close }}
+        leave={() => setRoom(undefined)}
       />
     </View>
   );
@@ -152,24 +138,32 @@ function Groups({ uid, close,active }: { uid: string; close?: () => void;active:
 function Panel({
   uid,
   room,
-  members,
+  close,
   setRoom,
   leave,
 }: {
   uid: string;
   room?: Group;
-  members: boolean;
+  close?: () => void;
   setRoom: (g: Group) => void;
   leave: () => void;
 }) {
   const pins = usePins(uid, "group");
+  const lock = useGroupLock(uid);
+  useEffect(() => {
+    if (!room || !lock.ids.includes(room.id)) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") leave();
+    });
+    return () => sub.remove();
+  }, [room, lock.ids, leave]);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [people, setPeople] = useState<Member[]>([]);
+  const [creating, create] = useState(false);
+  const [epoch, setEpoch] = useState(0);
   const [posts, setPosts] = useState<Post[]>([]);
   const newest = useRef<number | undefined>(undefined);
   const [more, setMore] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [name, setName] = useState("");
+
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -185,7 +179,7 @@ function Panel({
     reading.current = true;
     try {
       const result = await rpc(
-        !id ? "list" : members ? "members" : "read",
+        !id ? "list" : "read",
         id,
         undefined,
         undefined,
@@ -193,9 +187,16 @@ function Panel({
       );
       if (token !== generation.current) return;
       if (!id) setGroups(result);
-      else if (members) setPeople(result);
       else {
         const page: Page = result;
+        setEpoch(page.version);
+        setPosts((old) =>
+          old.some((x) => x.expires && Date.parse(x.expires) <= Date.now())
+            ? old.filter(
+                (x) => !x.expires || Date.parse(x.expires) > Date.now(),
+              )
+            : old,
+        );
         const latest = page.posts[0]?.seq;
         if (
           !cursor &&
@@ -238,7 +239,7 @@ function Panel({
         if (e.message === "Group unavailable") {
           newest.current = undefined;
           setPosts([]);
-          setPeople([]);
+          leave();
           key.current = null;
         }
       }
@@ -263,8 +264,8 @@ function Panel({
       clearInterval(timer);
       generation.current++;
     };
-  }, [members]);
-  async function run(action: string, g = room) {
+  }, [id]);
+  async function run(action: string, g = room, body = "") {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
@@ -278,40 +279,23 @@ function Panel({
         if (!current) throw Error("Refresh to send");
         version = current.version;
         const nonce = await getRandomBytesAsync(24);
-        const bytes = Buffer.from(JSON.stringify([id, uid, draft.trim()]));
+        const bytes = Buffer.from(JSON.stringify([id, uid, body.trim()]));
         val = Buffer.concat([
           nonce,
           secretbox(bytes, nonce, Buffer.from(current.secret, "base64")),
         ]).toString("base64");
-      } else if (action === "invite" || action === "add")
-        val = name.trim().replace(/^@/, "");
-      else if (action === "create") val = name.trim();
+      }
       if (token !== generation.current) return;
       const result = await rpc(action, g?.id, val, version);
       if (token !== generation.current) return;
-      if (action === "create")
-        return setRoom({
-          id: result,
-          title: name.trim(),
-          pending: false,
-          size: 1,
-          inviter: "",
-        });
-      if (action === "join" && g) return setRoom({ ...g, pending: false });
-      if (action === "leave") return leave();
-      if (action === "add") {
-        setName("");
-        setNotice("Added @" + val);
-      }
-      if (action === "invite") {
-        setName("");
-        setNotice("Invitation sent to @" + val);
-      }
+      if (action === "join" && g && result !== "requested")
+        return setRoom({ ...g, pending: false });
+      if (result === "requested") setNotice("Request sent to admin");
       if (action === "send") {
-        setDraft("");
         list.current?.scrollToOffset({ offset: 0 });
       }
       await refresh();
+      return true;
     } catch (e: any) {
       setNotice(e.message || "Please try again");
       if (token === generation.current) await refresh();
@@ -320,57 +304,65 @@ function Panel({
       setBusy(false);
     }
   }
-  const chat = !!room && !members;
-  const form = (
-    <View style={s.row}>
-      <TextInput
-        style={s.input}
-        editable={!busy}
-        value={chat ? draft : name}
-        onChangeText={chat ? setDraft : setName}
-        maxLength={chat ? 2000 : 80}
-        multiline={chat}
-        autoCapitalize={members ? "none" : "sentences"}
-        placeholderTextColor="#65748a"
-        placeholder={
-          chat ? "Message" : members ? "Exact @username" : "New group name"
-        }
-      />
-      {members && (
-        <Button
-          title="Add"
-          disabled={busy || !name.trim()}
-          onPress={() => run("add")}
-        />
-      )}
-      <Button
-        title={chat ? "Send" : members ? "Invite" : "Create"}
-        disabled={
-          busy || !(chat ? draft : name).trim() || (chat && !key.current)
-        }
-        onPress={() => run(chat ? "send" : members ? "invite" : "create")}
-      />
-    </View>
-  );
-  return (
+  const status = (
     <>
-      {!chat && form}
       {!!notice && <Text style={s.note}>{notice}</Text>}
       {!!error && (
-        <Pressable onPress={() => !busy && refresh()}>
+        <Pressable onPress={() => refresh()}>
           <Text style={s.note}>{error} · Retry</Text>
         </Pressable>
       )}
-      {(busy || loading) && <ActivityIndicator />}
-      {!room ? (
+      {loading && <ActivityIndicator />}
+    </>
+  );
+  if (!room)
+    return (
+      <>
+        <View style={[s.row, { minHeight: 56 }]}>
+          <Pressable onPress={close} hitSlop={10}>
+            <Icon name="arrow-left" size={24} />
+          </Pressable>
+          <Text style={{ fontSize: 23, flex: 1, marginLeft: 12 }}>Groups</Text>
+          <Pressable onPress={() => create(true)} hitSlop={10}>
+            <Icon name="account-multiple-plus" color="#156046" size={26} />
+          </Pressable>
+        </View>
+        <Pressable
+          style={[s.row, { paddingVertical: 14 }]}
+          onPress={() => create(true)}
+        >
+          <View
+            style={{
+              padding: 10,
+              borderRadius: 25,
+              backgroundColor: "#156046",
+            }}
+          >
+            <Icon name="account-multiple-plus" size={23} color="white" />
+          </View>
+          <Text style={{ fontSize: 18, marginLeft: 12 }}>New group</Text>
+        </Pressable>
+        {lock.prompt}
+        {!!lock.ids.length && !lock.open && (
+          <Pressable style={s.row} onPress={() => lock.toggle("")}>
+            <Icon name="lock-outline" color="#156046" size={22} />
+            <Text style={s.note}>Locked chats</Text>
+          </Pressable>
+        )}
+        {creating && <NewGroup close={() => create(false)} done={setRoom} />}
+        {status}
         <FlatList
-          data={pins.sorted(groups)}
+          data={
+            lock.ready
+              ? pins.sorted(
+                  groups.filter((g) => lock.open || !lock.ids.includes(g.id)),
+                )
+              : []
+          }
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             !loading && !error ? (
-              <Text style={s.note}>
-                Create a group, then invite people from Members.
-              </Text>
+              <Text style={s.note}>Tap New group to select members.</Text>
             ) : null
           }
           renderItem={({ item: g }) => (
@@ -385,7 +377,14 @@ function Panel({
                   backgroundColor: "#eaf1ff",
                 }}
               >
-                <UsersRound size={23} color="#286af9" />
+                {g.photo ? (
+                  <Image
+                    source={{ uri: g.photo }}
+                    style={{ width: 46, height: 46, borderRadius: 23 }}
+                  />
+                ) : (
+                  <UsersRound size={23} color="#5944c9" />
+                )}
               </View>
               <Pressable
                 style={{ flex: 1 }}
@@ -428,48 +427,27 @@ function Panel({
             </View>
           )}
         />
-      ) : members ? (
+      </>
+    );
+  return (
+    <GroupRoom
+      lock={lock}
+      room={room}
+      posts={posts}
+      close={leave}
+      clear={() => {
+        newest.current = undefined;
+        setPosts([]);
+        refresh();
+      }}
+      refresh={refresh}
+    >
+      {(intro: any, canSend: boolean, d: any) => (
         <>
-          <Text style={s.note}>
-            {people.length} / 1,000 members · Add mutual followers or invite
-            others
-          </Text>
-          <FlatList
-            data={people}
-            renderItem={({ item }) => (
-              <View style={s.row}>
-                <Text style={s.title}>
-                  @{item.name}
-                  {item.id === uid ? " (you)" : ""}
-                </Text>
-              </View>
-            )}
-          />
-          <Button
-            title="Leave group"
-            danger
-            disabled={busy}
-            onPress={() =>
-              Alert.alert(
-                "Leave group?",
-                "You’ll lose access to this chat. Leaving as the last member deletes it.",
-                [
-                  { text: "Cancel" },
-                  {
-                    text: "Leave",
-                    style: "destructive",
-                    onPress: () => run("leave"),
-                  },
-                ],
-              )
-            }
-          />
-        </>
-      ) : (
-        <>
+          {status}
           <FlatList
             ref={list}
-            inverted
+            inverted={!!posts.length}
             data={posts}
             keyExtractor={(p) => String(p.seq)}
             keyboardShouldPersistTaps="handled"
@@ -481,9 +459,7 @@ function Panel({
                   onPress={() => refresh(posts[posts.length - 1].seq)}
                 />
               ) : !posts.length && !loading ? (
-                <Text style={s.note}>
-                  No messages yet. New members see messages from when they join.
-                </Text>
+                intro
               ) : null
             }
             renderItem={({ item: p }) => {
@@ -491,20 +467,42 @@ function Panel({
               return (
                 <View style={[s.bubble, mine && s.mine]}>
                   <Text style={s.meta}>
-                    {mine ? "You" : p.name ? "@" + p.name : "Former member"} ·{" "}
-                    {new Date(p.sent).toLocaleString()}
+                    {mine
+                      ? "You"
+                      : d.people.find((m: any) => m.id === p.author)?.name ||
+                        "Former member"}{" "}
+                    · {new Date(p.sent).toLocaleString()}
                   </Text>
-                  <Text selectable style={s.body}>
-                    {p.body}
-                  </Text>
+                  {d.hidden && p.body.startsWith("fxmedia:") ? (
+                    <Text>Media hidden</Text>
+                  ) : (
+                    <ChatContent
+                      body={p.body}
+                      mine={mine}
+                      thread={"g_" + room.id + "_" + p.epoch}
+                    >
+                      <Text selectable style={s.body}>
+                        {p.body}
+                      </Text>
+                    </ChatContent>
+                  )}
                 </View>
               );
             }}
           />
-          {form}
+          {epoch > 0 && canSend ? (
+            <ChatBar
+              thread={"g_" + room.id + "_" + epoch}
+              user={uid}
+              busy={busy}
+              send={async (body) => !!(await run("send", room, body))}
+            />
+          ) : !!d.admin_id && !canSend ? (
+            <Text style={s.note}>Only admins can send messages</Text>
+          ) : null}
         </>
       )}
-    </>
+    </GroupRoom>
   );
 }
 const s = StyleSheet.create({
@@ -532,24 +530,24 @@ const s = StyleSheet.create({
   },
   note: { textAlign: "center", padding: 12, color: "#50627a" },
   meta: { fontFamily: "JakartaSemi", fontSize: 14, color: "#536680" },
-  body: { fontFamily: "JakartaSemi", fontSize: 16, color: "#11243c", marginTop: 4 },
+  body: { fontFamily: "Jakarta", fontSize: 16, color: "#11243c", marginTop: 4 },
   bubble: {
     alignSelf: "flex-start",
-    backgroundColor: "#f1f4f8",
+    backgroundColor: "#fff",
     maxWidth: "85%",
     marginHorizontal: 12,
     marginVertical: 4,
     borderRadius: 16,
     padding: 12,
   },
-  mine: { alignSelf: "flex-end", backgroundColor: "#dceeff" },
+  mine: { alignSelf: "flex-end", backgroundColor: "#d7fbd2" },
   input: {
     fontFamily: "JakartaSemi",
     flex: 1,
     maxHeight: 112,
     minHeight: 44,
     borderRadius: 20,
-    backgroundColor: "#f1f4f8",
+    backgroundColor: "#fff",
     paddingHorizontal: 16,
     color: "#152943",
   },
