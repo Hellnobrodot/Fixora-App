@@ -1,11 +1,11 @@
 import {usePreferences} from "../data/localPreferences"
-import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "lucide-react-native"
+import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
 import {Studio} from "./Studio"
-import {usePins} from "./Pins";import {Pin} from "lucide-react-native";import {TextInput as InboxSearch} from "react-native";
+import {usePins} from "./Pins";import {Pin} from "./StudioIcons";import {TextInput as InboxSearch} from "react-native";
 import { messagePreview, plainNotice } from "../data/alerts";
 import {RecentCalls} from "./RecentCalls"
 import {MessageGroups} from "./MessageGroups"
-import {MessageCircle,UsersRound,Phone} from "lucide-react-native"
+import {MessageCircle,UsersRound,Phone} from "./StudioIcons"
 import {CallCard,useCallHistory} from "./CallHistory"
 import {timeline,dayLabel,badgeLabel} from "../data/callTimeline"
 import {MarketHighlights} from "./Offers"
@@ -294,7 +294,7 @@ function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; 
     <Text style={feedStyles.storyName} numberOfLines={2}>{story.name}</Text>
   </Pressable>;
 }
-export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {groupCount?:number;backRef?:{current:(()=>boolean)|null};direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
+export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef,direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {stories?:CommunityStory[];seeStory?:(x:CommunityStory)=>void;addStory?:()=>void;groupCount?:number;backRef?:{current:(()=>boolean)|null};direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
   const slide = useRef(new Animated.Value(direct?0:1)).current;
   const [tab,changeTab]=useState<"Chats"|"Groups"|"Calls"|"Menu">("Chats")
   const [selected, setSelected] = useState<string | null>(initialSelected);
@@ -482,7 +482,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
         <Pressable onPress={()=>{if(!returnToInbox())onClose()}} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
-          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
+          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>}
@@ -533,12 +533,16 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
           {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
         </> : <>
           {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
+          <InboxSearch style={{fontFamily:"Jakarta",backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>
+ {(!filter&&addStory)&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:8}}>
+ <Pressable onPress={addStory} style={{alignItems:"center",gap:7,width:74}}><View style={{width:60,height:60,alignItems:"center",justifyContent:"center",borderRadius:30,backgroundColor:"#ecf3ff"}}><Ionicons name="add-circle" color={colors.blue} size={29}/></View><Text style={{fontFamily:"JakartaSemi",fontSize:11}}>Create story</Text></Pressable>
+ {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
           <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
             <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
 
           </Pressable>
-          <InboxSearch style={{backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>{pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
+{pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
             const user = item.other_user;
             const name = user?.full_name || user?.username || "Fixora member";
             return <Pressable key={item.id} onLongPress={()=>pins.toggle(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
@@ -877,7 +881,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
     {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
-    {messagesOpen && <MessagesPage groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
+    {messagesOpen && <MessagesPage stories={storyGroups.map(g=>g[0])} seeStory={x=>setStory(x)} addStory={()=>setStoryPickerOpen(true)} groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
     {storyPickerOpen&&<ContentBoundary label="story editor" close={()=>setStoryPickerOpen(false)}><CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/></ContentBoundary>}
     {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});void loadPage(true);listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
   </View>;
@@ -1058,7 +1062,7 @@ const feedStyles = StyleSheet.create({
   messageKeyboard: { flex: 1 },
   messageHeader: { height: 60, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   messageTitleWrap: { flex: 1 },
-  messageTitle: { color: colors.ink, fontSize: 22, fontWeight: "800" },
+  messageTitle: { color: colors.ink, fontSize: 22, fontFamily:"JakartaBold" },
   messageSubtitle: { color: colors.green, fontSize: 11, marginTop: 2 },
   newMessageButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   messageList: { paddingTop: 7, paddingBottom: 24 },
@@ -1066,8 +1070,8 @@ const feedStyles = StyleSheet.create({
   messageAvatar: { width: 50, height: 50, borderRadius: 25 },
   avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   messageCopy: { flex: 1 },
-  messageName: { color: colors.ink, fontSize: 15, fontWeight: "700" },
-  messagePreview: { color: colors.muted, fontSize: 13, marginTop: 5 },
+  messageName: { color: colors.ink, fontSize: 15, fontFamily:"JakartaBold" },
+  messagePreview: {fontFamily:"Jakarta",color: colors.muted, fontSize: 13, marginTop: 5 },
   newMessageHint: { color: colors.muted, fontSize: 13, paddingVertical: 14 },
   recipientSearch: { height: 46, borderRadius: 15, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, marginBottom: 8 },
   emptyMessages: { color: colors.muted, textAlign: "center", paddingVertical: 24, fontSize: 13, lineHeight: 19 },

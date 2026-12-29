@@ -5,7 +5,7 @@ import {
   Platform,
   Modal,
   TextInput,
-  Button,
+  Pressable,
   KeyboardAvoidingView,
   Alert,
   ScrollView,
@@ -14,6 +14,40 @@ import QRCode from "react-native-qrcode-svg";
 import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 import { Buffer } from "buffer";
+function Button({
+  title,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        backgroundColor: title === "Sign out" ? "#eff4ff" : "#2779ef",
+        paddingVertical: 14,
+        alignItems: "center",
+        borderRadius: 27,
+        opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
+      })}
+    >
+      <Text
+        style={{
+          fontFamily: "JakartaBold",
+          fontSize: 15,
+          color: title === "Sign out" ? "#2779ef" : "white",
+        }}
+      >
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
 export function DeviceCheck() {
   const { session, signOut } = useAuth();
   const factor = session?.user.factors?.find(
@@ -125,14 +159,14 @@ export function Authenticator({
   }
   return (
     <View style={{ gap: 14, paddingVertical: 18 }}>
-      <Text style={{ fontSize: 20, fontWeight: "700" }}>
+      <Text style={{ fontSize: 20, fontFamily: "JakartaBold" }}>
         {challenge
           ? "Verify your sign-in"
           : active
             ? "Authenticator enabled"
             : "Authenticator app"}
       </Text>
-      <Text>
+      <Text style={{ fontFamily: "Jakarta" }}>
         {challenge
           ? "Enter your six-digit Fixora code."
           : active
@@ -154,6 +188,7 @@ export function Authenticator({
           style={{
             borderRadius: 14,
             backgroundColor: "#eff4fa",
+            fontFamily: "JakartaSemi",
             fontSize: 20,
             padding: 16,
           }}

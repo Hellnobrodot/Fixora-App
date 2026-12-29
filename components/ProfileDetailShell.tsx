@@ -1,4 +1,4 @@
-import {Scene} from "./Scene"
+import { Scene } from "./Scene";
 import { FilledIcon as Ionicons } from "./FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -18,6 +18,7 @@ export function ProfileDetailShell({
   subtitle: string;
   children: ReactNode;
 }) {
+  const compact = eyebrow === "YOUR PREFERENCES" || eyebrow === "FIXORA";
   const router = useRouter();
   const entrance = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -28,16 +29,46 @@ export function ProfileDetailShell({
     }).start();
   }, [entrance]);
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView
+      style={[styles.safe, compact && { backgroundColor: "#f6f6f7" }]}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          compact && { padding: 12, paddingTop: 0 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
+        <View
+          style={[
+            styles.header,
+            compact && {
+              marginHorizontal: -12,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              backgroundColor: "white",
+            },
+          ]}
+        >
           <IconButton name="chevron-back" onPress={() => router.back()} />
-          <Text style={styles.headerTitle}>{eyebrow}</Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[
+              styles.headerTitle,
+              compact && {
+                flex: 1,
+                letterSpacing: -0.35,
+                textAlign: "center",
+                fontSize: 17,
+                color: colors.ink,
+              },
+            ]}
+          >
+            {compact ? title : eyebrow}
+          </Text>
           <View style={styles.spacer} />
         </View>
         <Animated.View
@@ -53,9 +84,18 @@ export function ProfileDetailShell({
             ],
           }}
         >
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
-          <View style={styles.rule} />
+          {!compact && <Text style={styles.title}>{title}</Text>}
+          {eyebrow !== "YOUR PREFERENCES" && (
+            <Text
+              style={[
+                styles.subtitle,
+                compact && { fontFamily: "Jakarta", fontSize: 13, padding: 8 },
+              ]}
+            >
+              {subtitle}
+            </Text>
+          )}
+          {!compact && <View style={styles.rule} />}
           {children}
         </Animated.View>
       </ScrollView>
@@ -94,7 +134,7 @@ export function DetailEmpty({
 }) {
   return (
     <View style={styles.empty}>
-      <Scene name={emoji==="📚"?"learning":"saved"}/>
+      <Scene name={emoji === "📚" ? "learning" : "saved"} />
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyCopy}>{copy}</Text>
     </View>
@@ -146,7 +186,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 11,
   },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily:"JakartaBold" },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontFamily: "JakartaBold" },
   sectionAction: { color: colors.blue, fontSize: 14, fontWeight: "800" },
   empty: { alignItems: "center", paddingTop: 38, paddingHorizontal: 24 },
   emptyEmoji: { fontSize: 43 },

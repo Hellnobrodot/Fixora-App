@@ -1,3 +1,13 @@
+import { StudioHome, PostRow, PhotoGrid, Banner, Thumb } from "./StudioMedia";
+import { Character } from "./CharacterPack";
+import { Image } from "./DeviceImage";
+import Svg, {
+  Path,
+  Defs,
+  LinearGradient,
+  Stop,
+  Polyline,
+} from "react-native-svg";
 import { Promote } from "./Promote";
 import { useCallback, useState } from "react";
 import {
@@ -36,7 +46,7 @@ import {
   Search,
   Bookmark,
   Lock,
-} from "lucide-react-native";
+} from "./StudioIcons";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { Pressable } from "./TouchFeedback";
 import { useAuth } from "../data/AuthContext";
@@ -45,6 +55,7 @@ import { Scene } from "./Scene";
 import { LiveRooms } from "./LiveRooms";
 import { colors } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
+const studioCache = new Map<string, any>();
 const periods = [7, 28, 60, 365];
 const blue = colors.blue;
 export function Studio({
@@ -59,7 +70,9 @@ export function Studio({
   const uid = useAuth().session?.user.id,
     router = useRouter();
   const [days, choose] = useState(initialDays),
-    [result, save] = useState<any>(),
+    [result, save] = useState<any>(() =>
+      uid && page === "Studio" ? studioCache.get(uid) : null,
+    ),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
     [refresh, update] = useState(0);
@@ -68,9 +81,11 @@ export function Studio({
   const control = (title: string) =>
     "/profile/controls?page=" + encodeURIComponent(title);
   const open = (p: string) =>
-    p.startsWith("/")
-      ? go(p)
-      : go("/studio?page=" + encodeURIComponent(p) + "&days=" + days);
+    p === page
+      ? undefined
+      : p.startsWith("/")
+        ? go(p)
+        : go("/studio?page=" + encodeURIComponent(p) + "&days=" + days);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -84,6 +99,35 @@ export function Studio({
         const { data, error } = await supabase.rpc("fixora_studio", { days });
         if (error) throw error;
         let items: any[] = [];
+        const feedIds = [...(data?.trending || []), ...(data?.top || [])].map(
+          (x) => x.id,
+        );
+        const [
+          { data: media },
+          { data: viewer },
+          { data: boundaries, error: blockedError },
+        ] = await Promise.all([
+          feedIds.length
+            ? supabase
+                .from("posts_feed")
+                .select("id,author_id,username,avatar_url,media_urls,body")
+                .in("id", feedIds)
+            : Promise.resolve({ data: [] }),
+          supabase
+            .from("profiles")
+            .select("avatar_url,username")
+            .eq("id", uid)
+            .maybeSingle(),
+          supabase.rpc("fixora_boundaries"),
+        ]);
+        if (blockedError) throw blockedError;
+        const hidden = new Set(boundaries.map((x: any) => x.blocked_id));
+        const combine = (rows: any[]) =>
+          rows?.flatMap((x) => {
+            const m = media?.find((y) => y.id === x.id);
+            return m && !hidden.has(m.author_id) ? [{ ...x, ...m }] : [];
+          }) || [];
+
         const history = page === "Watch history",
           comments = page === "Comment history",
           likes = page === "Liked posts";
@@ -100,14 +144,15 @@ export function Studio({
           if (ids.length) {
             const posts = await supabase
               .from("posts_feed")
-              .select("id,body")
+              .select("id,body,author_id,media_urls")
               .in("id", ids);
             if (posts.error) throw posts.error;
             items = (r.data || []).flatMap((x) => {
               const post = posts.data.find((y) => y.id === x.post_id);
-              return post
+              return post && !hidden.has(post.author_id)
                 ? [
                     {
+                      media_urls: post.media_urls,
                       title: x.body || post.body || "Media post",
                       id: x.post_id,
                       date: new Date(x[date]).toLocaleString(),
@@ -117,7 +162,22 @@ export function Studio({
             });
           }
         }
-        if (live) save({ ...data, items, uid, days });
+        if (live) {
+          const next = {
+            ...data,
+            viewer,
+            top: combine(data?.top),
+            trending: combine(data?.trending),
+            items,
+            uid,
+            days,
+          };
+          if (home && uid) {
+            studioCache.clear();
+            studioCache.set(uid, next);
+          }
+          save(next);
+        }
       }
       load()
         .catch(() => {
@@ -135,7 +195,7 @@ export function Studio({
   const pro = d?.verified && ["vendor", "repairer"].includes(d.role);
   const row = (Icon: any, name: string, to: string, meta?: string) => (
     <Pressable key={name} onPress={() => open(to)} style={s.row}>
-      <Icon size={20} color={blue} />
+      <Icon size={20} color={colors.ink} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={2} style={s.label}>
           {name}
@@ -161,13 +221,13 @@ export function Studio({
             alignItems: "center",
             paddingVertical: 10,
             borderRadius: 20,
-            backgroundColor: days === t ? blue : "white",
+            backgroundColor: days === t ? "#15161c" : "white",
           }}
           onPress={() => choose(t)}
         >
           <Text
             style={{
-              fontWeight: "600",
+              fontFamily: "JakartaSemi",
               fontSize: 12,
               color: days === t ? "white" : colors.ink,
             }}
@@ -205,34 +265,76 @@ export function Studio({
       ))
     );
   };
-  const summary = panel(
-    "Your last " + days + " days",
-    <>
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {[
-          ["Views", d?.views, "Top posts"],
-          ["Followers added", d?.newFollowers, "Audience"],
-          ["Likes", d?.likes, "Analytics"],
-        ].map(([label, value, target]) => (
+  const summary = (
+    <View style={s.card}>
+      <Pressable
+        disabled={!home}
+        onPress={() => open("Analytics")}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Text style={s.h}>{home ? "Analytics" : "Key metrics"}</Text>
+        {home ? (
+          <ChevronRight size={17} color="#888" />
+        ) : (
+          <Text style={s.meta}>Last {days} days</Text>
+        )}
+      </Pressable>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          rowGap: 8,
+          marginTop: 6,
+        }}
+      >
+        {(home
+          ? [
+              ["Post views", d?.views, "Top posts"],
+              ["New followers", d?.newFollowers, "Audience"],
+              ["Likes", d?.likes, "Analytics"],
+            ]
+          : [
+              ["Post views", d?.views, "Top posts"],
+              ["Viewers", d?.people, "Audience"],
+              ["Likes", d?.likes, "Top posts"],
+              ["Comments", d?.comments, "Top posts"],
+              ["New followers", d?.newFollowers, "Audience"],
+              ["Followers", d?.followers, "Audience"],
+            ]
+        ).map(([label, value, to], i) => (
           <Pressable
             key={label}
-            onPress={() => open(target)}
-            style={{ flex: 1, paddingVertical: 14 }}
+            onPress={() => open(to)}
+            style={
+              home
+                ? { width: "32%", gap: 4 }
+                : {
+                    width: "48.6%",
+                    padding: 12,
+                    gap: 6,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: i ? "#ebedf2" : "#8ab9fa",
+                    backgroundColor: i ? "white" : "#f1f7ff",
+                  }
+            }
           >
-            <Text style={s.meta}>{label}</Text>
-            <Text style={s.number}>{value ?? "—"}</Text>
+            <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
+              {label}
+            </Text>
+            <Text style={s.number}>{Number(value || 0).toLocaleString()}</Text>
           </Pressable>
         ))}
       </View>
-      {home
-        ? row(BarChart3, "View analytics", "Analytics")
-        : row(
-            MessageCircle,
-            "Comments received",
-            "Top posts",
-            String(d?.comments),
-          )}
-    </>,
+      {home && (
+        <Text style={[s.meta, { color: blue, marginTop: 5 }]}>Last 7 days</Text>
+      )}
+    </View>
   );
   const analytics = (
     <>
@@ -251,81 +353,16 @@ export function Studio({
     </>
   );
   const content: Record<string, any> = {
-    Studio: (
-      <>
-        {summary}
-        {panel(
-          "Business tools",
-          <>
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
-              {[
-                [BriefcaseBusiness, "Business suite", "#e7f1ff"],
-                [Wallet, "Monetization", "#e6f8f5"],
-              ].map(([I, title, bg]: any) => (
-                <Pressable
-                  key={title}
-                  style={{
-                    flex: 1,
-                    backgroundColor: bg,
-                    borderRadius: 18,
-                    padding: 14,
-                    gap: 10,
-                  }}
-                  onPress={() => open(title)}
-                >
-                  <I color="#193d6f" />
-                  <Text style={s.label}>{title}</Text>
-                  <Text style={s.meta}>
-                    {title === "Monetization"
-                      ? pro
-                        ? "View benefits"
-                        : "Check eligibility"
-                      : "Manage your work"}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            {row(
-              TrendingUp,
-              "Promote",
-              "Promote",
-              "Share a post and track its performance",
-            )}
-            {row(FileText, "Manage posts", "/profile/manage-posts")}
-            {row(Video, "Live center", "Live center")}
-            {row(Plus, "Create a post", "/profile/me?compose=1")}
-          </>,
-        )}
-        {panel(
-          "Your tools",
-          <>
-            {row(History, "Activity center", "Activity center")}
-            {row(Search, "Inspiration", "Inspiration", "Trending public posts")}
-            {row(BookOpen, "Academy", "/learn")}
-            {row(
-              ShieldCheck,
-              "Security and permissions",
-              "Security and permissions",
-            )}
-            {row(Settings, "Settings and privacy", "/profile/settings")}
-          </>,
-        )}
-      </>
-    ),
+    Studio: <StudioHome d={d} pro={pro} open={open} summary={summary} />,
     Inspiration: (
       <>
         {tabs}
         {panel(
           "Trending posts",
           d?.trending?.length ? (
-            d.trending.map((x: any, i: number) =>
-              row(
-                TrendingUp,
-                i + 1 + ". " + (x.title || "Media post"),
-                "/community?post=" + x.id,
-                x.n + " viewers",
-              ),
-            )
+            d.trending.map((x: any, i: number) => (
+              <PostRow key={x.id} x={x} i={i} open={open} />
+            ))
           ) : (
             <Scene name="posts" />
           ),
@@ -340,14 +377,9 @@ export function Studio({
         {panel(
           "Ranked by views",
           d?.top?.length ? (
-            d.top.map((x: any, i: number) =>
-              row(
-                FileText,
-                i + 1 + ". " + (x.title || "Media post"),
-                "/community?post=" + x.id,
-                x.n + " views",
-              ),
-            )
+            d.top.map((x: any, i: number) => (
+              <PostRow key={x.id} x={x} i={i} open={open} />
+            ))
           ) : (
             <Scene name="posts" />
           ),
@@ -388,18 +420,28 @@ export function Studio({
     "Live center": (
       <>
         {tabs}
-        {panel("Broadcast", <LiveRooms composer />)}
+        <View
+          style={[
+            s.card,
+            { alignItems: "center", gap: 12, paddingVertical: 24 },
+          ]}
+        >
+          <Character index={5} size={135} />
+          <Text style={s.number}>Live analytics</Text>
+          <Text style={s.meta}>Review past broadcasts and peak viewers.</Text>
+          <LiveRooms composer />
+        </View>
         {panel(
           "Past broadcasts",
           d?.live?.length ? (
             d.live.map((x: any) => (
               <View style={s.row} key={x.started}>
-                <Text style={{ flex: 1 }}>
+                <Text style={{ flex: 1, fontFamily: "JakartaSemi" }}>
                   {x.title}
                   {"\n"}
                   {new Date(x.started).toLocaleDateString()}
                 </Text>
-                <Text>Peak {x.peak}</Text>
+                <Text style={{ fontFamily: "Jakarta" }}>Peak {x.peak}</Text>
               </View>
             ))
           ) : (
@@ -411,6 +453,29 @@ export function Studio({
     "Business suite": panel(
       "Business suite",
       <>
+        <Pressable onPress={() => open("/profile/me")} style={s.row}>
+          {d?.viewer?.avatar_url ? (
+            <Image
+              source={{ uri: d.viewer.avatar_url }}
+              style={{ width: 52, height: 52, borderRadius: 26 }}
+            />
+          ) : (
+            <CircleUserRound size={44} color={blue} />
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={s.h}>{d?.name}</Text>
+            <Text style={s.meta}>
+              {pro ? "Verified " + d.role : "Personal account"}
+            </Text>
+          </View>
+          <ChevronRight size={16} />
+        </Pressable>
+        <Banner
+          title="Reach more people"
+          copy="Promote your work on Fixora"
+          image={3}
+          press={() => open("Promote")}
+        />
         {row(CircleUserRound, "Edit profile", "/profile/edit")}
         {row(BarChart3, "Analytics", "Analytics")}
         {pro ? (
@@ -434,11 +499,37 @@ export function Studio({
     Monetization: panel(
       pro ? "Your benefits" : "Eligibility",
       <>
-        <Scene name="services" />
-        <Text style={s.label}>For verified vendors and repairers</Text>
+        <Text style={[s.number, { fontSize: 27, marginVertical: 10 }]}>
+          Monetize your work
+        </Text>
+        {[
+          [1, "Offer repair services", "Show your prices and take bookings."],
+          [2, "Sell products", "Manage your shop and track orders."],
+          [3, "Build your audience", "See which posts bring people in."],
+        ].map(([image, title, copy]: any) => (
+          <Banner
+            key={title}
+            image={image}
+            title={title}
+            copy={copy}
+            press={() =>
+              open(
+                image === 3
+                  ? "Analytics"
+                  : !pro
+                    ? "/profile/join"
+                    : image === 1
+                      ? "/services-manage"
+                      : d.role === "vendor"
+                        ? "/vendor-shop"
+                        : "/profile/join",
+              )
+            }
+          />
+        ))}
+        <Text style={s.h}>Requirements</Text>
         <Text style={s.meta}>
-          List services, manage orders and track performance. Only verified
-          businesses can access these earning tools.
+          Earning tools are for approved repairers and vendors.
         </Text>
         {pro ? (
           <>
@@ -502,19 +593,43 @@ export function Studio({
       onScroll={onScroll}
       refreshControl={
         <RefreshControl
-          refreshing={busy}
+          refreshing={busy && refresh > 0}
           onRefresh={() => update((x) => x + 1)}
         />
       }
       contentContainerStyle={s.body}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {!home && (
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          backgroundColor: "white",
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+          marginHorizontal: -12,
+          marginTop: -12,
+        }}
+      >
+        {home ? (
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : go("/"))}
+          >
+            <ArrowLeft />
+          </Pressable>
+        ) : (
           <Pressable hitSlop={12} onPress={() => router.back()}>
             <ArrowLeft color={colors.ink} />
           </Pressable>
         )}
-        <Text style={{ flex: 1, fontFamily: "JakartaBold", fontSize: 22 }}>
+        <Text
+          style={{
+            flex: 1,
+            fontFamily: "JakartaBold",
+            fontSize: 17,
+            textAlign: "center",
+          }}
+        >
           {home ? "Fixora Studio" : page}
         </Text>
         <Pressable
@@ -524,47 +639,124 @@ export function Studio({
           <Settings color={colors.ink} />
         </Pressable>
       </View>
+      {[
+        "Analytics",
+        "Top posts",
+        "Audience",
+        "Traffic sources",
+        "Live center",
+        "Inspiration",
+      ].includes(page) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{
+            marginHorizontal: -12,
+            marginTop: -10,
+            backgroundColor: "white",
+          }}
+          contentContainerStyle={{ gap: 18, paddingHorizontal: 16 }}
+        >
+          {[
+            ["Overview", "Analytics"],
+            ["Content", "Top posts"],
+            ["Viewers", "Audience"],
+            ["Traffic", "Traffic sources"],
+            ["LIVE", "Live center"],
+            ["Inspiration", "Inspiration"],
+          ].map(([label, to]) => (
+            <Pressable
+              key={label}
+              style={{
+                paddingVertical: 11,
+                borderBottomWidth: page === to ? 2 : 0,
+                borderColor: blue,
+              }}
+              onPress={() =>
+                router.replace(
+                  ("/studio?page=" +
+                    encodeURIComponent(to) +
+                    "&days=" +
+                    days) as never,
+                )
+              }
+            >
+              <Text
+                style={[s.label, { color: page === to ? blue : "#656976" }]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       {!!error && (
         <Pressable onPress={() => update((x) => x + 1)}>
-          <Text>{error}</Text>
+          <Text style={{ fontFamily: "Jakarta" }}>{error}</Text>
         </Pressable>
       )}
-      {!uid
-        ? row(Lock, "Sign in", "/sign-in")
-        : !d
-          ? null
-          : content[page] ||
-            panel(
-              "Recent activity",
-              d.items.length ? (
-                d.items.map((x: any, i: number) => (
-                  <View key={i}>
-                    {row(FileText, x.title, "/community?post=" + x.id, x.date)}
-                  </View>
-                ))
-              ) : (
-                <Scene name="posts" />
-              ),
-            )}
+      {!uid ? (
+        row(Lock, "Sign in", "/sign-in")
+      ) : !d ? (
+        home ? (
+          <StudioHome
+            d={null}
+            pro={false}
+            open={open}
+            summary={
+              <View style={s.card}>
+                <Text style={s.h}>Analytics</Text>
+                <View
+                  style={{
+                    height: 48,
+                    backgroundColor: "#f5f6fa",
+                    borderRadius: 8,
+                  }}
+                />
+              </View>
+            }
+          />
+        ) : (
+          <View style={{ alignItems: "center", paddingTop: 42 }}>
+            <Scene name="posts" />
+          </View>
+        )
+      ) : (
+        content[page] ||
+        panel(
+          "Recent activity",
+          d.items.length ? (
+            page === "Watch history" || page === "Liked posts" ? (
+              <PhotoGrid items={d.items} open={open} />
+            ) : (
+              d.items.map((x: any, i: number) => (
+                <PostRow key={x.id + i} x={x} i={i} sub={x.date} open={open} />
+              ))
+            )
+          ) : (
+            <Scene name="posts" />
+          ),
+        )
+      )}
     </ScrollView>
   );
   return home ? (
     body
   ) : (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#f5f7fc" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f5f5f6" }}>
       {body}
     </SafeAreaView>
   );
 }
 const s = StyleSheet.create({
   body: {
-    backgroundColor: "#f5f7fc",
+    backgroundColor: "#f5f5f6",
     flexGrow: 1,
-    gap: 14,
-    padding: 17,
+    gap: 10,
+    padding: 12,
     paddingBottom: 126,
   },
-  card: { borderRadius: 22, padding: 17, backgroundColor: "white", gap: 6 },
+  card: { borderRadius: 14, padding: 15, backgroundColor: "white", gap: 6 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -573,9 +765,14 @@ const s = StyleSheet.create({
     paddingVertical: 9,
   },
   number: { fontFamily: "JakartaBold", fontSize: 22, color: colors.ink },
-  h: { fontFamily: "JakartaBold", fontSize: 17, color: colors.ink },
+  h: { fontFamily: "JakartaBold", fontSize: 16, color: colors.ink },
   label: { fontFamily: "JakartaSemi", fontSize: 14, color: colors.ink },
-  meta: { fontSize: 12, color: "#576479", lineHeight: 18 },
+  meta: {
+    fontFamily: "Jakarta",
+    fontSize: 12,
+    color: "#576479",
+    lineHeight: 18,
+  },
 });
 function Trend({
   days,
@@ -612,23 +809,70 @@ function Trend({
           : ""}{" "}
         · {values[active]} views
       </Text>
-      <View style={{ height: 108, flexDirection: "row", gap: 3 }}>
-        {values.map((n, i) => (
-          <Pressable
-            key={i}
-            onPress={() => set(i)}
-            accessibilityLabel={n + " views"}
-            style={{ flex: 1, justifyContent: "flex-end" }}
-          >
-            <View
-              style={{
-                borderRadius: 5,
-                height: n ? Math.max(5, (n * 108) / max) : 2,
-                backgroundColor: i === active ? blue : "#b6d4ff",
-              }}
+      <View style={{ height: 146 }}>
+        <Svg
+          width="100%"
+          height={146}
+          viewBox="0 0 320 146"
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#459cff" stopOpacity=".32" />
+              <Stop offset="1" stopColor="#459cff" stopOpacity=".02" />
+            </LinearGradient>
+          </Defs>
+          {[12, 54, 96, 138].map((y) => (
+            <Path
+              key={y}
+              d={"M0 " + y + "H320"}
+              stroke="#e9edf6"
+              strokeDasharray="4 4"
             />
-          </Pressable>
-        ))}
+          ))}
+          <Path
+            d={
+              "M0 138 " +
+              values
+                .map(
+                  (v, i) =>
+                    "L" +
+                    (320 * i) / (values.length - 1) +
+                    " " +
+                    (138 - (126 * v) / max),
+                )
+                .join(" ") +
+              " L320 138 Z"
+            }
+            fill="url(#area)"
+          />
+          <Polyline
+            points={values
+              .map(
+                (v, i) =>
+                  (320 * i) / (values.length - 1) +
+                  "," +
+                  (138 - (126 * v) / max),
+              )
+              .join(" ")}
+            fill="none"
+            stroke="#2385ee"
+            strokeWidth={2}
+          />
+        </Svg>
+        <View style={[StyleSheet.absoluteFill, { flexDirection: "row" }]}>
+          {values.map((n, i) => (
+            <Pressable
+              key={i}
+              style={{
+                flex: 1,
+                backgroundColor: i === active ? "#247ef30c" : "transparent",
+              }}
+              accessibilityLabel={n + " views"}
+              onPress={() => set(i)}
+            />
+          ))}
+        </View>
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={s.meta}>{fmt(dates[0])}</Text>

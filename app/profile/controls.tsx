@@ -1,3 +1,6 @@
+import { FilledIcon } from "../../components/FilledIcon";
+import { Image } from "../../components/DeviceImage";
+import { Character } from "../../components/CharacterPack";
 import { Authenticator } from "../../components/Verification";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { useState, useCallback } from "react";
@@ -97,7 +100,7 @@ export default function Controls() {
             const { data, error } = await supabase
               .from("member_blocks")
               .select(
-                "blocked_id,person:profiles!member_blocks_blocked_id_fkey(username,full_name)",
+                "blocked_id,person:profiles!member_blocks_blocked_id_fkey(username,full_name,avatar_url)",
               );
             if (error) throw error;
             if (live) set(data || []);
@@ -178,6 +181,11 @@ export default function Controls() {
   }
   return (
     <ProfileDetailShell title={page} eyebrow="FIXORA" subtitle={copy}>
+      {page === "Security center" && (
+        <View style={{ alignItems: "center" }}>
+          <Character index={2} size={119} />
+        </View>
+      )}
       {busy && <ActivityIndicator color={colors.blue} />}
       {!!error && <Text style={s.body}>{error}</Text>}
       {!busy && !error && !rows.length && page === "Blocked users" && (
@@ -189,7 +197,15 @@ export default function Controls() {
       {page === "Blocked users" &&
         rows.map((r) => (
           <View key={r.blocked_id} style={s.row}>
-            <Text style={s.body}>
+            {r.person?.avatar_url ? (
+              <Image
+                source={{ uri: r.person.avatar_url }}
+                style={{ width: 44, height: 44, borderRadius: 22 }}
+              />
+            ) : (
+              <FilledIcon name="person-circle" size={44} />
+            )}
+            <Text style={[s.body, { flex: 1 }]}>
               {r.person?.full_name || r.person?.username || "Member"}
             </Text>
             <Pressable onPress={() => act("Unblock", r.blocked_id)}>
@@ -198,24 +214,71 @@ export default function Controls() {
           </View>
         ))}
       {page === "Login devices / active sessions" &&
-        rows.map((r, i) => (
-          <View key={i} style={s.row}>
-            <Text style={s.body}>
-              {r.current_device ? "This device · " : ""}
-              {r.device || "Unknown device"}
-              {"\n"}
-              {r.ip_address || "IP unavailable"}
-              {"\n"}
-              {new Date(r.last_seen).toLocaleString()}
-            </Text>
-          </View>
-        ))}
+        [true, false].map((current) => {
+          const group = rows.filter((r) => !!r.current_device === current);
+          if (!group.length) return null;
+          return (
+            <View key={String(current)} style={{ gap: 6, marginBottom: 14 }}>
+              <Text
+                style={{
+                  fontFamily: "JakartaBold",
+                  fontSize: 16,
+                  paddingVertical: 8,
+                }}
+              >
+                {current ? "Current device" : "Other devices"}
+              </Text>
+              {group.map((r, i) => (
+                <View key={i} style={s.row}>
+                  <FilledIcon
+                    name={
+                      /windows|macintosh|linux x/i.test(r.device)
+                        ? "desktop"
+                        : "phone-portrait"
+                    }
+                    size={24}
+                    color={colors.ink}
+                  />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ fontFamily: "JakartaBold", fontSize: 14 }}>
+                      {r.device || "Unknown device"}
+                    </Text>
+                    <Text style={s.small}>
+                      {new Date(r.last_seen).toLocaleString()}
+                    </Text>
+                    <Text style={s.small} selectable>
+                      {r.ip_address || "IP unavailable"}
+                    </Text>
+                  </View>
+                  {current && (
+                    <FilledIcon name="checkmark-circle" color={colors.blue} />
+                  )}
+                </View>
+              ))}
+            </View>
+          );
+        })}
       {page === "Two-factor authentication" && !busy && !error && (
         <Authenticator />
       )}
       {links.map((l) => (
         <Pressable key={l} style={s.row} onPress={() => act(l)}>
-          <Text style={s.link}>{l}</Text>
+          <FilledIcon
+            name={
+              l.includes("devices")
+                ? "phone-portrait"
+                : l.includes("password")
+                  ? "key"
+                  : l.includes("factor")
+                    ? "shield-checkmark"
+                    : l.includes("Blocked")
+                      ? "person-remove"
+                      : "document-text"
+            }
+            size={20}
+          />
+          <Text style={[s.link, { flex: 1, color: colors.ink }]}>{l}</Text>
+          <FilledIcon name="chevron-forward" size={16} color={colors.muted} />
         </Pressable>
       ))}
       {["Request deletion", "Report a problem"].includes(page) &&
@@ -266,9 +329,14 @@ const s = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 62,
+    minHeight: 54,
+    backgroundColor: "white",
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    gap: 12,
+    marginBottom: 3,
     paddingVertical: 14,
-    borderBottomWidth: 1,
+    borderBottomWidth: 0,
     borderBottomColor: colors.line,
   },
   body: {
@@ -279,5 +347,6 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     marginRight: 12,
   },
-  link: { fontSize: 16, fontFamily: "JakartaBold", color: colors.blue },
+  small: { fontFamily: "Jakarta", fontSize: 12, color: colors.muted },
+  link: { fontSize: 14, fontFamily: "JakartaSemi", color: colors.blue },
 });

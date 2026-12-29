@@ -1,3 +1,6 @@
+import { Thumb } from "./StudioMedia";
+import { Character } from "./CharacterPack";
+import { FilledIcon } from "./FilledIcon";
 import { useState, useEffect } from "react";
 import { View, Text, TextInput, Share, StyleSheet, Alert } from "react-native";
 import { Pressable } from "./TouchFeedback";
@@ -7,7 +10,7 @@ import { useAuth } from "../data/AuthContext";
 import { read, save } from "../data/device";
 import { useRouter } from "expo-router";
 import Motion, { FadeInDown } from "react-native-reanimated";
-import { CheckCircle, ChevronRight, Share2 } from "lucide-react-native";
+import { CheckCircle, ChevronRight, Share2 } from "./StudioIcons";
 type Plan = {
   id: string;
   goal: string;
@@ -32,7 +35,7 @@ export function Promote() {
     let active = true;
     supabase
       .from("posts_feed")
-      .select("id,body,view_count,like_count")
+      .select("id,body,view_count,like_count,media_urls")
       .eq("author_id", uid)
       .eq("visibility", "public")
       .order("created_at", { ascending: false })
@@ -102,6 +105,18 @@ export function Promote() {
       entering={FadeInDown.duration(220)}
       style={s.panel}
     >
+      {stage === 0 && (
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: "#e9f1ff",
+            padding: 16,
+            borderRadius: 15,
+          }}
+        >
+          <Character index={2} size={148} />
+        </View>
+      )}
       <Text style={s.title}>
         {
           [
@@ -115,18 +130,40 @@ export function Promote() {
       </Text>
       {stage === 0 && (
         <>
-          <Text style={s.copy}>
-            Share a public post through your phone’s share menu. Pick a
-            destination for people with Fixora, then track changes in views and
-            likes.
-          </Text>
+          {(
+            [
+              [
+                "images",
+                "Select your content",
+                "Choose a public post from your profile.",
+              ],
+              [
+                "people",
+                "Choose your goal",
+                "Invite people to message you, visit your profile or see your work.",
+              ],
+              [
+                "stats-chart",
+                "Track your results",
+                "Compare views and likes in Share history.",
+              ],
+            ] as const
+          ).map(([icon, title, desc]) => (
+            <View key={title} style={s.row}>
+              <FilledIcon name={icon} color="#2478f4" size={24} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.text}>{title}</Text>
+                <Text style={s.copy}>{desc}</Text>
+              </View>
+            </View>
+          ))}
           <Text style={s.copy}>Free sharing · No paid placement</Text>
           {button("Start", () => go(1))}
           {button("Share history", () => go(4), true)}
         </>
       )}
       {stage === 1 &&
-        goals.map((x) => (
+        goals.map((x, i) => (
           <Pressable
             key={x}
             style={s.row}
@@ -135,13 +172,16 @@ export function Promote() {
               go(2);
             }}
           >
-            <Text style={s.text}>{x}</Text>
+            <FilledIcon
+              name={i === 0 ? "eye" : i === 1 ? "chatbubbles" : "people"}
+            />
+            <Text style={[s.text, { flex: 1 }]}>{x}</Text>
             <ChevronRight color={colors.blue} />
           </Pressable>
         ))}
       {stage === 2 &&
         (list.length ? (
-          list.map((x) => (
+          list.map((x, i) => (
             <Pressable
               key={x.id}
               style={s.row}
@@ -151,23 +191,29 @@ export function Promote() {
                 go(3);
               }}
             >
-              <Text style={s.text} numberOfLines={2}>
+              <Thumb item={x} poster={i < 3} active={i === 0} />
+              <Text style={[s.text, { flex: 1 }]} numberOfLines={2}>
                 {x.body || "Media post"}
               </Text>
-              <Text>{x.view_count} views</Text>
+              <Text style={{ fontFamily: "Jakarta" }}>
+                {x.view_count} views
+              </Text>
             </Pressable>
           ))
         ) : (
-          <Text>{message}</Text>
+          <Text style={{ fontFamily: "Jakarta" }}>{message}</Text>
         ))}
       {stage === 3 && (
         <>
+          <View style={{ height: 186, overflow: "hidden", borderRadius: 16 }}>
+            <Thumb wide active item={post} />
+          </View>
           <Text style={s.text}>{goal}</Text>
           <TextInput
             value={copy}
             onChangeText={type}
             multiline
-            style={s.field}
+            style={[s.field, { fontFamily: "Jakarta" }]}
             maxLength={600}
           />
           <Text style={s.copy}>
@@ -188,7 +234,11 @@ export function Promote() {
             On this device · Changes since opening the share sheet include
             traffic from all sources.
           </Text>
-          {!plans.length && <Text>No shares recorded yet.</Text>}
+          {!plans.length && (
+            <Text style={{ fontFamily: "Jakarta" }}>
+              No shares recorded yet.
+            </Text>
+          )}
           {plans.map((p, i) => {
             const x = list.find((y) => y.id === p.id);
             return (
@@ -229,7 +279,12 @@ export function Promote() {
 const s = StyleSheet.create({
   panel: { backgroundColor: "white", borderRadius: 22, padding: 18, gap: 18 },
   title: { fontFamily: "JakartaBold", fontSize: 21 },
-  copy: { fontSize: 14, lineHeight: 21, color: "#526278" },
+  copy: {
+    fontFamily: "Jakarta",
+    fontSize: 14,
+    lineHeight: 21,
+    color: "#526278",
+  },
   text: { fontFamily: "JakartaSemi", fontSize: 15, flexShrink: 1 },
   row: {
     flexDirection: "row",

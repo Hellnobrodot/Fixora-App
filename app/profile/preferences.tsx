@@ -1,9 +1,11 @@
+import { FilledIcon } from "../../components/FilledIcon";
+import { Character } from "../../components/CharacterPack";
 import { View, Text, Switch, StyleSheet, Linking, Alert } from "react-native";
 import { useState, useCallback } from "react";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
 import { Pressable } from "../../components/TouchFeedback";
-import { Check, ChevronRight } from "lucide-react-native";
+import { Check, ChevronRight } from "../../components/StudioIcons";
 import { usePreferences, changePreference } from "../../data/localPreferences";
 import { ChatWallpaper } from "../../components/ChatWallpaper";
 import { colors } from "../../constants/theme";
@@ -88,6 +90,35 @@ export default function Preferences() {
   );
   const link = (title: string, detail: string, action: () => void) => (
     <Pressable key={title} onPress={action} style={s.row}>
+      <FilledIcon
+        size={21}
+        color={
+          detail === "On" || detail === "Verified" || detail === "granted"
+            ? "#07936e"
+            : colors.ink
+        }
+        name={
+          detail === "On" || detail === "Verified" || detail === "granted"
+            ? "checkmark-circle"
+            : title === "Camera"
+              ? "camera"
+              : title === "Microphone"
+                ? "mic"
+                : title === "Photo library"
+                  ? "images"
+                  : title === "Location"
+                    ? "location"
+                    : title.includes("devices")
+                      ? "phone-portrait"
+                      : title === "Password"
+                        ? "key"
+                        : title === "Email"
+                          ? "mail"
+                          : title === "Sign-in history"
+                            ? "time"
+                            : "shield-checkmark"
+        }
+      />
       <View style={{ flex: 1, gap: 5 }}>
         <Text style={[s.label, { flex: 0 }]}>{title}</Text>
         <Text style={s.note}>{detail}</Text>
@@ -113,6 +144,54 @@ export default function Preferences() {
     >
       {session && (
         <View style={{ gap: 8 }}>
+          {page === "Account" && (
+            <>
+              {link("Account information", "Email, phone and region", () =>
+                open("Account information"),
+              )}
+              {link("Password", "Reset password", () =>
+                router.push("/forgot-password"),
+              )}
+              {link("Verification", "Apply as a repairer or vendor", () =>
+                router.push("/profile/join"),
+              )}
+              {link("Business suite", "Tools for your business", () =>
+                router.push("/studio?page=Business%20suite" as never),
+              )}
+              {link(
+                "Data and account controls",
+                "Export data or request deletion",
+                () => controls("Data & account controls"),
+              )}
+            </>
+          )}
+          {page === "Account information" && (
+            <>
+              {link(
+                "Email",
+                session.user.email?.replace(/^(.).+(@.*)$/, "$1••••$2") ||
+                  "Unavailable",
+                () => router.push("/profile/edit"),
+              )}
+              <View style={s.row}>
+                <Text style={s.label}>Phone number</Text>
+                <Text style={s.note}>
+                  {session.user.phone
+                    ? "•••• " + session.user.phone.slice(-4)
+                    : "Not linked"}
+                </Text>
+              </View>
+              <View style={s.row}>
+                <Text style={s.label}>Account region</Text>
+                <Text style={s.note}>
+                  {session.user.user_metadata?.country || "Unavailable"}
+                </Text>
+              </View>
+              {link("Edit profile", "Name, photo and location", () =>
+                router.push("/profile/edit"),
+              )}
+            </>
+          )}
           {page === "In-app alerts" && (
             <>
               {toggle("like", "Likes")}
@@ -236,6 +315,15 @@ export default function Preferences() {
           )}
           {page === "Security checkup" && (
             <>
+              <View style={{ alignItems: "center", gap: 9, paddingBottom: 16 }}>
+                <Character index={2} size={110} />
+                <Text style={{ fontFamily: "JakartaBold", fontSize: 21 }}>
+                  Security checkup
+                </Text>
+                <Text style={s.note}>
+                  Review your sign-in and recovery options.
+                </Text>
+              </View>
               {link("Sign-in history", "Review recent sessions", () =>
                 open("Sign-in history"),
               )}
@@ -277,7 +365,7 @@ const s = StyleSheet.create({
     minHeight: 60,
     gap: 10,
     borderRadius: 16,
-    backgroundColor: "#f6f8fc",
+    backgroundColor: "white",
   },
   label: {
     flex: 1,
@@ -285,7 +373,7 @@ const s = StyleSheet.create({
     fontFamily: "JakartaSemi",
     fontSize: 14,
   },
-  note: { fontSize: 13, color: colors.muted },
+  note: { fontFamily: "Jakarta", fontSize: 13, color: colors.muted },
   bubble: {
     padding: 12,
     backgroundColor: "white",

@@ -1,4 +1,4 @@
-import {ChartNoAxesCombined} from "lucide-react-native";
+import {ChartNoAxesCombined} from "./StudioIcons";
 import { useEffect, useCallback, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import { Animated, StyleSheet, Text, View } from "react-native";

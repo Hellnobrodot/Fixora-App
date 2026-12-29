@@ -1,11 +1,11 @@
-import {Dialog as Alert} from "../../components/Dialogs"
+import { Dialog as Alert } from "../../components/Dialogs";
 import Storage from "@react-native-async-storage/async-storage";
-import {soundKey} from "../../data/chatSound";
-import {ReelSaving} from "../../components/ReelSaving"
-import {LiveRooms} from "../../components/LiveRooms"
+import { soundKey } from "../../data/chatSound";
+import { ReelSaving } from "../../components/ReelSaving";
+import { LiveRooms } from "../../components/LiveRooms";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable } from "../../components/TouchFeedback";
-import {  StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, StyleSheet, Switch, Text, View } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { colors } from "../../constants/theme";
@@ -20,9 +20,20 @@ type ToggleKey = "push" | "tips" | "location" | "activity" | "messages";
 export default function Settings() {
   const router = useRouter();
   const { session, signOut } = useAuth();
-  const [sound,setSound]=useState(true);
-  const key=soundKey(session?.user.id||"");
-  useEffect(()=>{let live=true;Storage.getItem(key).then(v=>{if(live)setSound(v!=="off")}).catch(()=>{});return ()=>{live=false}},[key]);
+  const [confirm, showConfirm] = useState(false);
+  const [sound, setSound] = useState(true);
+  const key = soundKey(session?.user.id || "");
+  useEffect(() => {
+    let live = true;
+    Storage.getItem(key)
+      .then((v) => {
+        if (live) setSound(v !== "off");
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [key]);
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({
     push: true,
     tips: true,
@@ -97,20 +108,60 @@ export default function Settings() {
   };
   const open = (page: string) =>
     router.push({ pathname: "/profile/controls", params: { page } });
-  const prefs=(page:string)=>router.push({pathname:"/profile/preferences",params:{page}});const deleteAccount = () => open("Request deletion");
+  const prefs = (page: string) =>
+    router.push({ pathname: "/profile/preferences", params: { page } });
+  const deleteAccount = () => open("Request deletion");
   return (
     <ProfileDetailShell
       title="Settings and privacy"
       eyebrow="YOUR PREFERENCES"
       subtitle="Manage alerts, privacy and account access."
     >
-      <DetailSection title="Activity">
-        <SettingRow icon="time-outline" label="Activity center" meta="Watch history, comments and likes" onPress={()=>router.push("/studio?page=Activity%20center" as never)}/>
-        <SettingRow icon="shield-checkmark-outline" label="Security and permissions" meta="Devices, verification and phone permissions" onPress={()=>router.push("/studio?page=Security%20and%20permissions" as never)}/>
-      </DetailSection>
-      <DetailSection title="Content and display"><SettingRow icon="options-outline" label="Display and playback" meta="Video autoplay, chat previews and wallpaper" onPress={()=>prefs("Display and playback")}/></DetailSection>
-<DetailSection title="Notifications"><SettingRow icon="options-outline" label="In-app alerts" meta="Likes, followers, Live and quiet hours" onPress={()=>prefs("In-app alerts")}/>
-        <ToggleRow icon="volume-medium" label="Message sent sound" meta="Play a soft pop after sending a message on this device." value={sound} disabled={!session} onPress={()=>{setSound(!sound);Storage.setItem(key,sound?"off":"on").catch(()=>{setSound(sound);Alert.alert("Could not save sound setting")})}}/>
+      <SettingsGroup title="Activity">
+        <SettingRow
+          icon="time-outline"
+          label="Activity center"
+          meta="Watch history, comments and likes"
+          onPress={() => router.push("/studio?page=Activity%20center" as never)}
+        />
+        <SettingRow
+          icon="shield-checkmark-outline"
+          label="Security and permissions"
+          meta="Devices, verification and phone permissions"
+          onPress={() =>
+            router.push("/studio?page=Security%20and%20permissions" as never)
+          }
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Content and display">
+        <SettingRow
+          icon="options-outline"
+          label="Display and playback"
+          meta="Video autoplay, chat previews and wallpaper"
+          onPress={() => prefs("Display and playback")}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Notifications">
+        <SettingRow
+          icon="options-outline"
+          label="In-app alerts"
+          meta="Likes, followers, Live and quiet hours"
+          onPress={() => prefs("In-app alerts")}
+        />
+        <ToggleRow
+          icon="volume-medium"
+          label="Message sent sound"
+          meta="Play a soft pop after sending a message on this device."
+          value={sound}
+          disabled={!session}
+          onPress={() => {
+            setSound(!sound);
+            Storage.setItem(key, sound ? "off" : "on").catch(() => {
+              setSound(sound);
+              Alert.alert("Could not save sound setting");
+            });
+          }}
+        />
         <ToggleRow
           disabled={pending || settingsLoading}
           icon="chatbubble"
@@ -143,8 +194,22 @@ export default function Settings() {
           value={toggles.activity}
           onPress={() => setToggle("activity")}
         />
-      </DetailSection>
-      <DetailSection title="Privacy & security"><SettingRow icon="shield-checkmark-outline" label="Security checkup" meta="Review your account protection" onPress={()=>prefs("Security checkup")}/><SettingRow icon="options-outline" label="Permissions" meta="Review device access" onPress={()=>prefs("Permissions")}/><LiveRooms settings/><ReelSaving/>
+      </SettingsGroup>
+      <SettingsGroup title="Privacy & security">
+        <SettingRow
+          icon="shield-checkmark-outline"
+          label="Security checkup"
+          meta="Review your account protection"
+          onPress={() => prefs("Security checkup")}
+        />
+        <SettingRow
+          icon="options-outline"
+          label="Permissions"
+          meta="Review device access"
+          onPress={() => prefs("Permissions")}
+        />
+        <LiveRooms settings />
+        <ReelSaving />
         <ToggleRow
           disabled={pending || settingsLoading}
           icon="location-outline"
@@ -178,8 +243,20 @@ export default function Settings() {
           label="Blocked users"
           onPress={() => open("Blocked users")}
         />
-      </DetailSection>
-      <DetailSection title="Account"><SettingRow icon="archive" label="Manage posts" meta="Scheduled, archived and trashed posts" onPress={()=>router.push("/profile/manage-posts")}/>
+      </SettingsGroup>
+      <SettingsGroup title="Account">
+        <SettingRow
+          icon="person"
+          label="Account"
+          meta="Account information, password and verification"
+          onPress={() => prefs("Account")}
+        />
+        <SettingRow
+          icon="archive"
+          label="Manage posts"
+          meta="Scheduled, archived and trashed posts"
+          onPress={() => router.push("/profile/manage-posts")}
+        />
         <SettingRow
           icon="person-outline"
           label="Edit profile"
@@ -200,8 +277,8 @@ export default function Settings() {
             <Text style={s.meta}>Request removal of your Fixora account</Text>
           </View>
         </Pressable>
-      </DetailSection>
-      <DetailSection title="About Fixora">
+      </SettingsGroup>
+      <SettingsGroup title="About Fixora">
         <SettingRow
           icon="document-text-outline"
           label="Terms"
@@ -222,7 +299,7 @@ export default function Settings() {
           label="Report a problem"
           onPress={() => open("Report a problem")}
         />
-      </DetailSection>
+      </SettingsGroup>
       {settingsLoading && (
         <Text style={s.meta}>Loading saved preferences…</Text>
       )}
@@ -240,28 +317,132 @@ export default function Settings() {
         </Text>
       )}
       {session && (
-        <Pressable
-          onPress={async () => {
-            try {
-              await signOut();
-              router.replace("/sign-in" as never);
-            } catch (error) {
-              Alert.alert(
-                "Sign out failed",
-                error instanceof Error ? error.message : "Please try again.",
-              );
-            }
-          }}
-          style={s.authLink}
-        >
-          <Text style={[s.label, { color: "#D74747" }]}>Sign out</Text>
-          <Ionicons name="log-out-outline" size={18} color="#D74747" />
-        </Pressable>
+        <View style={{ marginTop: 12 }}>
+          <Pressable
+            onPress={() => showConfirm(true)}
+            style={[
+              s.authLink,
+              {
+                paddingHorizontal: 16,
+                backgroundColor: "white",
+                borderRadius: 12,
+              },
+            ]}
+          >
+            <Text style={s.label}>Log out</Text>
+            <Ionicons name="log-out" size={19} />
+          </Pressable>
+          <Modal
+            transparent
+            visible={confirm}
+            animationType="slide"
+            onRequestClose={() => showConfirm(false)}
+          >
+            <View style={{ flex: 1, justifyContent: "flex-end" }}>
+              <Pressable
+                style={[StyleSheet.absoluteFill, { backgroundColor: "#0007" }]}
+                onPress={() => showConfirm(false)}
+              />
+              <View
+                style={{
+                  backgroundColor: "white",
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  paddingBottom: 36,
+                  paddingHorizontal: 18,
+                }}
+              >
+                <View
+                  style={{
+                    width: 42,
+                    height: 4,
+                    borderRadius: 4,
+                    alignSelf: "center",
+                    marginTop: 9,
+                    backgroundColor: "#c9ccd4",
+                  }}
+                />
+                <Text
+                  style={{
+                    textAlign: "center",
+                    padding: 22,
+                    fontFamily: "JakartaBold",
+                    fontSize: 17,
+                  }}
+                >
+                  Log out of Fixora?
+                </Text>
+                <Pressable
+                  onPress={async () => {
+                    showConfirm(false);
+                    try {
+                      await signOut();
+                      router.replace("/sign-in" as never);
+                    } catch (error) {
+                      Alert.alert(
+                        "Sign out failed",
+                        error instanceof Error
+                          ? error.message
+                          : "Please try again.",
+                      );
+                    }
+                  }}
+                  style={{
+                    padding: 16,
+                    alignItems: "center",
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderColor: colors.line,
+                  }}
+                >
+                  <Text style={[s.label, { color: colors.blue }]}>Log out</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => showConfirm(false)}
+                  style={{ padding: 16, alignItems: "center" }}
+                >
+                  <Text style={s.label}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
+        </View>
       )}
     </ProfileDetailShell>
   );
 }
 
+function SettingsGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: "white",
+        marginTop: 10,
+        paddingHorizontal: 15,
+        paddingTop: 14,
+        paddingBottom: 5,
+        borderRadius: 13,
+      }}
+    >
+      <Text
+        style={{
+          color: "#71747e",
+          fontFamily: "JakartaSemi",
+          fontSize: 12,
+          marginBottom: 4,
+        }}
+      >
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
 function ToggleRow({
   icon,
   label,
@@ -324,65 +505,68 @@ function SettingRow({
         <Text style={s.label}>{label}</Text>
         {meta && <Text style={s.meta}>{meta}</Text>}
       </View>
+      <Ionicons name="chevron-forward" color="#9296a2" size={16} />
     </Pressable>
   );
 }
 const s = StyleSheet.create({
   row: {
-    minHeight: 67,
-    borderBottomWidth: 1,
+    minHeight: 53,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
   },
   icon: {
-    width: 38,
-    height: 38,
+    width: 24,
+    height: 26,
     borderRadius: 13,
-    backgroundColor: colors.soft,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
-  iconActive: { backgroundColor: colors.soft },
+  iconActive: { backgroundColor: "transparent" },
   copy: { flex: 1 },
-  label: { color: colors.ink, fontSize: 16, fontFamily: "JakartaBold" },
+  label: { color: colors.ink, fontSize: 14, fontFamily: "JakartaSemi" },
   meta: {
     color: colors.muted,
-    fontSize: 14,
-    fontFamily: "JakartaSemi",
-    lineHeight: 21,
+    fontSize: 12,
+    fontFamily: "Jakarta",
+    lineHeight: 17,
     marginTop: 4,
   },
   error: { color: "#D74747", fontSize: 14, marginTop: 10 },
   authLink: {
     minHeight: 55,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
   dangerRow: {
-    minHeight: 67,
+    minHeight: 53,
+    paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
   },
   dangerIcon: {
-    width: 38,
-    height: 38,
+    width: 24,
+    height: 26,
     borderRadius: 13,
-    backgroundColor: colors.soft,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
-  dangerLabel: { color: "#D74747", fontSize: 16, fontFamily: "JakartaBold" },
+  dangerLabel: { color: "#D74747", fontSize: 14, fontFamily: "JakartaSemi" },
   infoCard: {
     marginTop: 18,
     padding: 15,
     borderRadius: 18,
-    backgroundColor: colors.soft,
+    backgroundColor: "transparent",
     borderWidth: 1,
     borderColor: colors.line,
   },
@@ -392,8 +576,8 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
   infoIcon: {
-    width: 38,
-    height: 38,
+    width: 24,
+    height: 26,
     borderRadius: 13,
     backgroundColor: colors.card,
     alignItems: "center",

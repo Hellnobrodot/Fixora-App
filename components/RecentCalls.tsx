@@ -1,5 +1,5 @@
 import Storage from "@react-native-async-storage/async-storage";
-import { ArrowLeft, Star } from "lucide-react-native";
+import { ArrowLeft, Star } from "./StudioIcons";
 import { Modal, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -16,7 +16,7 @@ import {
   PhoneMissed,
   Search,
   UserRound,
-} from "lucide-react-native";
+} from "./StudioIcons";
 import { Image } from "./DeviceImage";
 import { Pressable } from "./TouchFeedback";
 import { useDial } from "./Calls";
@@ -302,7 +302,11 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             <Text style={[s.title, { fontSize: 19, marginBottom: 6 }]}>
               {filter === "Favourites" ? "Favourites" : "Recent"}
             </Text>
-            {error && <Text>Couldn’t refresh calls.</Text>}
+            {error && (
+              <Text style={{ fontFamily: "Jakarta" }}>
+                Couldn’t refresh calls.
+              </Text>
+            )}
           </View>
         }
         data={filtered}

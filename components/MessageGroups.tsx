@@ -1,5 +1,5 @@
 import { usePins } from "./Pins";
-import { UsersRound, Pin } from "lucide-react-native";
+import { UsersRound, Pin } from "./StudioIcons";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -93,7 +93,10 @@ function Button({
       ]}
     >
       <Text
-        style={{ color: danger ? "#b42330" : "#1064ca", fontWeight: "700" }}
+        style={{
+          color: danger ? "#b42330" : "#1064ca",
+          fontFamily: "JakartaBold",
+        }}
       >
         {title}
       </Text>
@@ -517,19 +520,19 @@ const s = StyleSheet.create({
   heading: {
     flex: 1,
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: "JakartaBold",
     color: "#132139",
     padding: 8,
   },
   title: {
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: "JakartaSemi",
     color: "#192b42",
     paddingVertical: 6,
   },
   note: { textAlign: "center", padding: 12, color: "#50627a" },
-  meta: { fontSize: 12, color: "#536680" },
-  body: { fontSize: 16, color: "#11243c", marginTop: 4 },
+  meta: { fontFamily: "Jakarta", fontSize: 12, color: "#536680" },
+  body: { fontFamily: "Jakarta", fontSize: 16, color: "#11243c", marginTop: 4 },
   bubble: {
     alignSelf: "flex-start",
     backgroundColor: "#f1f4f8",
@@ -541,6 +544,7 @@ const s = StyleSheet.create({
   },
   mine: { alignSelf: "flex-end", backgroundColor: "#dceeff" },
   input: {
+    fontFamily: "Jakarta",
     flex: 1,
     maxHeight: 112,
     minHeight: 44,
