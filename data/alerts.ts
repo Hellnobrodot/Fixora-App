@@ -12,14 +12,18 @@ export type Notice = {
 export function target(n: Notice) {
   const id = encodeURIComponent(n.entity_id || "");
   switch (n.entity_type) {
+    case "support_order":
+    case "support_repair":
+    case "support_delivery":
+      return "/report-order?kind=" + n.entity_type.slice(8) + "&id=" + id;
     case "conversation":
       return "/community?conversation=" + id;
     case "repair":
-      return n.message === "New repair request"
+      return !id && n.message === "New repair request"
         ? "/repairer/dashboard"
         : "/tracking?requestId=" + id;
     case "delivery":
-      return "/delivery";
+      return id ? "/delivery?request=" + id : "/delivery";
     case "live":
       return "/community?live=" + id;
     case "parcel":
@@ -45,6 +49,7 @@ export function target(n: Notice) {
   }
 }
 export function noticeTitle(n: Notice) {
+  if (n.entity_type?.startsWith("support_")) return "Order support";
   if (n.entity_type === "live") return "Live now";
   if (n.entity_type === "parcel") return "Package update";
   return (

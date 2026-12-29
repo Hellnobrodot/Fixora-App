@@ -1,3 +1,4 @@
+
 import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
 import { useState, useCallback } from "react";
@@ -53,7 +54,7 @@ export function Suggestions() {
     [hidden, hide] = useState(false),
     [busy, lock] = useState(""),
     [following, store] = useState(new Set<string>());
-  const w = Math.min(274, useWindowDimensions().width * 0.66);
+  const w = Math.min(249, useWindowDimensions().width * 0.60);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -115,12 +116,12 @@ export function Suggestions() {
               {person.photo ? (
                 <Image
                   source={{ uri: person.photo }}
-                  style={{ width: w, height: w * 0.88 }}
+                  style={{ width: w, height: w * 0.83 }}
                 />
               ) : (
                 <View
                   style={{
-                    height: w * 0.88,
+                    height: w * 0.83,
                     backgroundColor: colors.soft,
                     justifyContent: "center",
                     alignItems: "center",

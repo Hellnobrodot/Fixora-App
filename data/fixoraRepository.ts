@@ -978,7 +978,7 @@ export async function listMyVendorApplications() {
 }
 
 export async function uploadMedia(
-  bucket: "avatars" | "post-media" | "product-media" | "chat-media" | "verification-documents",
+  bucket: "avatars" | "post-media" | "product-media" | "chat-media" | "verification-documents" | "order-evidence",
   path: string,
   file: Blob | ArrayBuffer | Uint8Array,
   contentType: string,
@@ -1001,7 +1001,7 @@ export async function uploadMedia(
 }
 
 export async function uploadMediaFromUri(
-  bucket: "avatars" | "post-media" | "product-media" | "chat-media" | "verification-documents",
+  bucket: "avatars" | "post-media" | "product-media" | "chat-media" | "verification-documents" | "order-evidence",
   path: string,
   uri: string,
   contentType: string,

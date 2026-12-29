@@ -1,3 +1,4 @@
+import {Offers} from "./Offers"
 import { ProfilePhotoPreview } from "./ProfilePhotoPreview";
 import {Image} from "./DeviceImage"
 import {Dialog as Alert} from "./Dialogs"
@@ -280,7 +281,7 @@ function ServicesTab({ profileId }: { profileId?: string }) {
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? getRepairerProfile(profileId) : getMyRepairerProfile()).then(data => { if (mounted) setRow(data); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load services."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const items = (row?.services || []).map((title: string) => ({ title, meta: row.service_area || "", icon: "construct-outline" as const }));
-  return <>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="services"/><SectionHead title="Services" copy="No repair services listed on this profile." /></View>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
+  return <><Offers owner={profileId}/>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!!items.length && <ListTab title="Services" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
 }
 function ClassesTab({ profileId }: { profileId?: string }) {
   const [rows,setRows,cached]=useCachedRows<any>("classes:"+profileId);

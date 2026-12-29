@@ -1,3 +1,5 @@
+import { useLocalSearchParams } from "expo-router";
+import { CopyId, Help } from "../components/OrderKit";
 import { DeliveryHub } from "../components/DeliveryHub";
 import { useCachedRows } from "../data/screenCache";
 import { BackHandler } from "react-native";
@@ -39,6 +41,7 @@ const services = [
 const accra = { latitude: 5.56, longitude: -0.187 };
 type Stop = Point & { label: string };
 type RequestRow = {
+  repair_id?: string;
   id: string;
   status: string;
   service: string;
@@ -52,7 +55,11 @@ type RequestRow = {
 export default function Delivery() {
   const router = useRouter(),
     { session } = useAuth();
-  const [preview, previewStop] = useState("");
+  const { request, repair } = useLocalSearchParams<{
+    request?: string;
+    repair?: string;
+  }>();
+  const [preview, previewStop] = useState(request || "");
   const [service, choose] = useState("Delivery");
   const [index, select] = useState(0),
     [point, move] = useState<Point>(accra);
@@ -61,7 +68,7 @@ export default function Delivery() {
   const [label, setLabel] = useState(""),
     [editing, edit] = useState(true);
   const [rows, setRows] = useCachedRows<RequestRow>("requests-delivery");
-  const [hub, home] = useState(true);
+  const [hub, home] = useState(!request && !repair);
   const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
   const [confirmed, confirm] = useState("");
@@ -78,7 +85,7 @@ export default function Delivery() {
           .select("*")
           .eq("customer_id", uid)
           .order("created_at", { ascending: false })
-          .limit(20);
+          .limit(1000);
         if (live) {
           report(!!error);
           if (data) setRows(data);
@@ -179,6 +186,7 @@ export default function Delivery() {
       const { data, error } = await supabase
         .from("delivery_requests")
         .insert({
+          ...(repair ? { repair_id: repair } : {}),
           service,
           pickup: a.label,
           destination: b.label,
@@ -218,7 +226,7 @@ export default function Delivery() {
   }
   useFocusEffect(
     useCallback(() => {
-      if (hub) return;
+      if (hub || request || repair) return;
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
         home(true);
         return true;
@@ -244,7 +252,10 @@ export default function Delivery() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
       <View style={[s.row, { paddingHorizontal: 18, paddingVertical: 8 }]}>
-        <IconButton name="chevron-back" onPress={() => home(true)} />
+        <IconButton
+          name="chevron-back"
+          onPress={() => (repair || request ? router.back() : home(true))}
+        />
         <Text style={[s.bold, { flex: 1, textAlign: "center" }]}>
           Fixora Delivery
         </Text>
@@ -273,6 +284,7 @@ export default function Delivery() {
             </Text>
             <Pressable
               onPress={() => {
+                if (repair) return router.back();
                 confirm("");
                 setStops([null, null]);
                 select(0);
@@ -282,30 +294,36 @@ export default function Delivery() {
                 locatePin(false);
               }}
             >
-              <Text style={s.link}>New request</Text>
+              <Text style={s.link}>
+                {repair ? "Return to repair" : "New request"}
+              </Text>
             </Pressable>
           </A.View>
         ) : (
           <>
-            <Text style={s.title}>Where to?</Text>
+            <Text style={s.title}>
+              {repair ? "Your pickup and repair shop" : "Where to?"}
+            </Text>
             <View style={s.row}>
-              {services.map(([name, icon]) => (
-                <Pressable
-                  disabled={busy}
-                  key={name}
-                  onPress={() => choose(name)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: name === service }}
-                  style={[s.service, name === service && s.selected]}
-                >
-                  <Ionicons
-                    name={icon}
-                    size={24}
-                    color={service === name ? colors.blue : colors.ink}
-                  />
-                  <Text style={s.bold}>{name}</Text>
-                </Pressable>
-              ))}
+              {services
+                .filter(([name]) => !repair || name === "Delivery")
+                .map(([name, icon]) => (
+                  <Pressable
+                    disabled={busy}
+                    key={name}
+                    onPress={() => choose(name)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: name === service }}
+                    style={[s.service, name === service && s.selected]}
+                  >
+                    <Ionicons
+                      name={icon}
+                      size={24}
+                      color={service === name ? colors.blue : colors.ink}
+                    />
+                    <Text style={s.bold}>{name}</Text>
+                  </Pressable>
+                ))}
             </View>
             <A.View layout={LinearTransition.duration(200)} style={s.panel}>
               {["Pickup", "Destination"].map((title, n) => (
@@ -448,9 +466,7 @@ export default function Delivery() {
               style={s.panel}
             >
               <View style={s.row}>
-                <Text style={[s.bold, { flex: 1 }]}>
-                  {r.service} · {r.id.slice(0, 8)}
-                </Text>
+                <Text style={[s.bold, { flex: 1 }]}>{r.service}</Text>
                 <Text style={[s.link, { textTransform: "capitalize" }]}>
                   {r.status.replace("_", " ")}
                 </Text>
@@ -458,6 +474,17 @@ export default function Delivery() {
               <Text style={s.sub}>
                 {r.pickup} → {r.destination}
               </Text>
+              <CopyId value={r.id} />
+              {!!r.repair_id && (
+                <Pressable
+                  onPress={() =>
+                    router.push(("/repair-orders?id=" + r.repair_id) as never)
+                  }
+                >
+                  <Text style={s.link}>Open linked repair →</Text>
+                </Pressable>
+              )}
+              <Help id={r.id} kind="delivery" />
               {preview === r.id && <Stops row={r} />}{" "}
               <View style={[s.row, { justifyContent: "space-between" }]}>
                 <Pressable
@@ -494,7 +521,7 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: {
     fontFamily: "JakartaBold",
-    fontSize: 30,
+    fontSize: 27,
     letterSpacing: -1,
     color: colors.ink,
   },
@@ -506,8 +533,8 @@ const s = StyleSheet.create({
   },
   bold: { fontFamily: "JakartaBold", fontSize: 15, color: colors.ink },
   panel: {
-    padding: 16,
-    gap: 16,
+    padding: 14,
+    gap: 14,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.line,

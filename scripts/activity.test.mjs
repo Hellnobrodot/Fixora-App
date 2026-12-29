@@ -57,3 +57,10 @@ test("in-app package and live alerts open the resource directly",()=>{
  assert.equal(target({entity_type:"live",entity_id:"b"}),"/community?live=b");
  assert.equal(showAlert({type:"system",entity_type:"live"},{community_notifications:false}),false);
 });
+test('new repair and delivery alerts preserve the exact request ID',()=>{
+ assert.equal(target({entity_type:'repair',message:'New repair request',entity_id:'job'}),'/tracking?requestId=job')
+ assert.equal(target({entity_type:'delivery',entity_id:'trip'}),'/delivery?request=trip')
+})
+test('order support notices open the matching case history',()=>{
+ for(const kind of ['repair','order','delivery'])assert.equal(target({entity_type:'support_'+kind,entity_id:'id'}),'/report-order?kind='+kind+'&id=id')
+})

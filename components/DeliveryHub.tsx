@@ -1,3 +1,4 @@
+import { CopyId } from "./OrderKit";
 import { useCallback, useState, useRef } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -130,7 +131,7 @@ export function Progress({ stage }: { stage: string }) {
 }
 export function ProductThumb({
   uri,
-  size = 62,
+  size = 56,
 }: {
   uri?: string;
   size?: number;
@@ -187,7 +188,9 @@ export function DeliveryHub({
     const value = raw.trim().toUpperCase();
     if (!value) return router.push("/profile/orders");
     const match = rows.find((x) =>
-      [x.code, x.number, x.id].some((k) => String(k).toUpperCase() === value),
+      [x.code, x.number, x.id, x.order_id].some(
+        (k) => String(k).toUpperCase() === value,
+      ),
     );
     const request = requests.find((x) =>
       [x.id, x.id.slice(0, 8)].some((k) => k.toUpperCase() === value),
@@ -225,7 +228,7 @@ export function DeliveryHub({
             backgroundColor: "#101b30",
             borderBottomLeftRadius: 34,
             borderBottomRightRadius: 34,
-            padding: 21,
+            padding: 18,
             gap: 16,
           }}
         >
@@ -243,11 +246,11 @@ export function DeliveryHub({
           </View>
           <View style={s.row}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 21, color: "#b4c2da" }}>Hello,</Text>
+              <Text style={{ fontSize: 19, color: "#b4c2da" }}>Hello,</Text>
               <Text
                 numberOfLines={1}
                 style={{
-                  fontSize: 30,
+                  fontSize: 27,
                   fontFamily: "JakartaBold",
                   color: "white",
                 }}
@@ -333,7 +336,7 @@ export function DeliveryHub({
         </View>
         <View style={{ padding: 18, gap: 14 }}>
           <View style={s.row}>
-            <Text style={{ ...s.bold, fontSize: 19 }}>
+            <Text style={{ ...s.bold, fontSize: 18 }}>
               {past ? "Delivery history" : "Active deliveries"}
             </Text>
             <Pressable hitSlop={12} onPress={() => tab(!past)}>
@@ -355,7 +358,7 @@ export function DeliveryHub({
               <Pressable style={s.card} onPress={() => open(x)}>
                 <View style={[s.row, { gap: 12 }]}>
                   <View style={{ flex: 1, gap: 5 }}>
-                    <Text style={s.bold}>{x.code}</Text>
+                    <CopyId value={x.code} />
                     <Text style={s.small} numberOfLines={1}>
                       {x.shop} · {x.items?.[0]?.name}
                     </Text>
@@ -372,13 +375,12 @@ export function DeliveryHub({
           {other.map((x) => (
             <Pressable style={s.card} key={x.id} onPress={() => history(x.id)}>
               <View style={s.row}>
-                <Text style={s.bold}>
-                  {x.service} · {x.id.slice(0, 8)}
-                </Text>
+                <Text style={s.bold}>{x.service}</Text>
                 <Text style={{ ...s.small, textTransform: "capitalize" }}>
                   {x.status.replace(/_/g, " ")}
                 </Text>
               </View>
+              <CopyId value={x.id} />
               <Text style={s.small}>
                 {x.pickup} → {x.destination}
               </Text>
@@ -525,8 +527,8 @@ const s = StyleSheet.create({
   },
   small: { fontSize: 12, color: "#65748b", fontFamily: "Jakarta" },
   card: {
-    padding: 17,
-    borderRadius: 23,
+    padding: 15,
+    borderRadius: 21,
     gap: 10,
     backgroundColor: "white",
     boxShadow: "0 4px 15px #1831540a",

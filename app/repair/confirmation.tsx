@@ -1,3 +1,4 @@
+import {CopyId} from "../../components/OrderKit"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable } from "../../components/TouchFeedback";
 import { SafeAreaView, View, Text, StyleSheet } from "react-native";
@@ -21,14 +22,14 @@ export default function RepairConfirmation() {
   const status = request?.status ? String(request.status) : request ? "submitted" : "Verifying saved request…";
   return <SafeAreaView style={styles.safe}><View style={styles.content}>
     <View style={styles.icon}><Ionicons name={request ? "checkmark" : "time-outline"} size={38} color="#fff" /></View>
-    <Text style={styles.heading}>{request ? "Repair request saved" : "Verifying request"}</Text>
-    <Text style={styles.sub}>{request ? "Your request is stored in Fixora. Its status below comes from the saved repair request." : error || "Checking the saved repair request."}</Text>
+    <Text style={styles.heading}>{request ? "Repair request sent" : "Verifying request"}</Text>
+    <Text style={styles.sub}>{request ? "The repairer reviews your request first. You’ll approve the quote before handing over your device." : error || "Checking the saved repair request."}</Text>
     <View style={styles.card}>
       <Text style={styles.label}>Repairer</Text><Text style={styles.value}>{String(repairer || "Selected repairer")}</Text>
       <Text style={styles.label}>Device</Text><Text style={styles.value}>{String(device || "Selected device")}</Text>
       <Text style={styles.label}>Issue</Text><Text style={styles.value}>{String(issue || "Selected repair issue")}</Text>
-      <Text style={styles.label}>Saved request status</Text><Text style={styles.value}>{status}</Text>
-      {requestId ? <><Text style={styles.label}>Request ID</Text><Text style={styles.value}>{String(requestId)}</Text></> : null}
+      <Text style={styles.label}>Saved request status</Text><Text style={styles.value}>{status==='requested'?'Pending review':status}</Text>
+      {requestId ? <><Text style={styles.label}>Request ID</Text><CopyId value={requestId}/></> : null}
     </View>
     {request ? <Pressable style={({ pressed }) => [styles.cta, pressed && styles.pressed]} onPress={() => router.push({ pathname: "/tracking", params: { requestId: String(requestId) } } as never)}><Text style={styles.ctaText}>Track repair request</Text></Pressable> : null}
     <Pressable style={({ pressed }) => [styles.cta, !request && { backgroundColor: colors.muted }, pressed && styles.pressed]} onPress={() => router.replace("/")}><Text style={styles.ctaText}>Back to Fixora</Text></Pressable>

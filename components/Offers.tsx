@@ -1,0 +1,275 @@
+import { useState, useCallback } from "react";
+import { Text, View, Pressable, ScrollView } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { supabase } from "../supabase";
+import { useCachedRows } from "../data/screenCache";
+import { Reaction } from "./ReactionPack";
+import { Image } from "./DeviceImage";
+import { Btn, ui } from "./OrderKit";
+import { Dialog } from "./Dialogs";
+import { MediaPreview, isVideoMedia } from "./MediaPreview";
+import { ProductThumb } from "./DeliveryHub";
+export const templates = [
+  "All phone repairs",
+  "Samsung repairs",
+  "Apple repairs",
+  "Laptop repairs",
+  "Tablet repairs",
+  "Accessories & setup",
+  "Screen replacement",
+  "Battery replacement",
+  "Charging port repair",
+  "Camera replacement",
+  "Water damage assessment",
+  "Speaker repair",
+  "iPhone account recovery",
+  "Data transfer",
+  "Laptop keyboard replacement",
+  "SSD upgrade",
+  "Screen protector installation",
+  "Device diagnostics",
+];
+export function Art({ title, image }: { title: string; image?: string }) {
+  const i = templates.indexOf(title);
+  return image ? (
+    <Image
+      source={{ uri: image }}
+      style={{ width: 68, height: 68, borderRadius: 15 }}
+    />
+  ) : (
+    <View
+      style={{
+        backgroundColor: ["#fff4dc", "#e5edff", "#e0f8ec", "#ffeaf6"][
+          Math.max(i, 0) % 4
+        ],
+        borderRadius: 17,
+        padding: 6,
+      }}
+    >
+      <Reaction
+        index={
+          [17, 3, 1, 2, 8, 9, 13, 0, 15, 10, 11, 12, 16, 5, 14, 4, 6, 7][i] ??
+          17
+        }
+        size={54}
+      />
+    </View>
+  );
+}
+export function cost(o: any) {
+  return o.low
+    ? "GH₵ " + o.low + (o.high ? " – " + o.high : "")
+    : "Contact for price";
+}
+export function Offers({
+  owner,
+  market = false,
+  refresh = 0,
+}: {
+  owner?: string;
+  market?: boolean;
+  refresh?: number;
+}) {
+  const [rows, set, cached, uid] = useCachedRows<any>(
+      "offers:" + (market ? "new" : owner || "mine"),
+    ),
+    router = useRouter();
+  useFocusEffect(
+    useCallback(() => {
+      if (!uid) return;
+      let active = true;
+      let q = supabase
+        .from("service_offers")
+        .select("*")
+        .order("created_at", { ascending: false });
+      (market ? q.limit(8) : q.eq("owner_id", owner || uid)).then(
+        ({ data }) => {
+          if (active && data) set(data);
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, [uid, owner, market, refresh, set]),
+  );
+  if (!rows.length)
+    return !market && cached ? (
+      <Text style={ui.meta}>No published offers yet.</Text>
+    ) : null;
+  const cards = rows.map((o) => (
+    <View key={o.id} style={[ui.card, market && { width: 235 }]}>
+      <Pressable
+        style={ui.row}
+        onPress={() => router.push(("/services-manage?id=" + o.id) as never)}
+      >
+        <Art title={o.title} image={o.image} />
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={ui.title} numberOfLines={2}>
+            {o.title}
+          </Text>
+          <Text style={ui.accent}>{cost(o)}</Text>
+        </View>
+      </Pressable>
+      {!market && !!o.details && <Text style={ui.meta}>{o.details}</Text>}
+      {!market && uid === o.owner_id && (
+        <Btn
+          light
+          label="Remove listing"
+          onPress={() =>
+            Dialog.alert(
+              "Remove this listing?",
+              "Existing orders will stay available.",
+              [
+                { text: "Cancel" },
+                {
+                  text: "Remove",
+                  onPress: async () => {
+                    const { error } = await supabase
+                      .from("service_offers")
+                      .delete()
+                      .eq("id", o.id);
+                    if (!error) set(rows.filter((r) => r.id !== o.id));
+                    else
+                      Dialog.alert("Could not remove listing", error.message);
+                  },
+                },
+              ],
+            )
+          }
+        />
+      )}
+    </View>
+  ));
+  return market ? (
+    <>
+      <Text style={ui.title}>New services</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 10 }}
+      >
+        {cards}
+      </ScrollView>
+    </>
+  ) : (
+    <View style={{ gap: 10 }}>{cards}</View>
+  );
+}
+export function MarketHighlights() {
+  const [playing, play] = useState("");
+  useFocusEffect(useCallback(() => () => play(""), []));
+  const [rows, set, , uid] = useCachedRows<any>("weekly-picks"),
+    router = useRouter();
+  useFocusEffect(
+    useCallback(() => {
+      if (!uid) return;
+      let active = true;
+      Promise.all([
+        supabase.from("member_blocks").select("blocked_id"),
+        supabase.rpc("trending_sellers"),
+        supabase
+          .from("posts_feed")
+          .select(
+            "id,author_id,avatar_url,username,media_urls,like_count,comment_count,view_count",
+          )
+          .eq("visibility", "public")
+          .gte("created_at", new Date(Date.now() - 604800000).toISOString())
+          .order("view_count", { ascending: false })
+          .limit(100),
+      ]).then(([blocks, pros, posts]) => {
+        if (active && blocks.data && pros.data && posts.data) {
+          const blocked = new Set(blocks.data.map((r) => r.blocked_id));
+          const clips = posts.data
+            .filter((p) => !blocked.has(p.author_id))
+            .map((p) => ({
+              ...p,
+              clip: p.media_urls?.find((x: string) => isVideoMedia(x)),
+              rank: +p.view_count + 3 * p.like_count + 5 * p.comment_count,
+            }))
+            .filter((p) => p.clip)
+            .sort((a, b) => b.rank - a.rank)
+            .slice(0, 8);
+          set([{ pros: pros.data, clips }]);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }, [uid, set]),
+  );
+  return (
+    <View style={{ paddingHorizontal: 16, gap: 12, marginVertical: 10 }}>
+      <Offers market />
+      {["pros", "clips"].map((k, i) =>
+        rows[0]?.[k]?.length ? (
+          <View key={k} style={{ gap: 10 }}>
+            <Text style={ui.title}>
+              {i ? "Trending videos this week" : "Trending sellers"}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 10 }}
+            >
+              {rows[0][k].map((p: any, j: number) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() =>
+                    router.push(
+                      ((i ? "/community?post=" : "/profile/") + p.id) as never,
+                    )
+                  }
+                  style={[
+                    ui.card,
+                    { alignItems: "center", width: i ? 148 : 120, padding: 10 },
+                  ]}
+                >
+                  {i ? (
+                    <Pressable
+                      accessibilityLabel="Play video"
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        play(playing === p.id ? "" : p.id);
+                      }}
+                    >
+                      {playing === p.id ? (
+                        <MediaPreview
+                          uri={p.clip}
+                          style={{ width: 124, height: 150, borderRadius: 12 }}
+                          muted={false}
+                        />
+                      ) : (
+                        <View>
+                          <ProductThumb size={118} uri={p.avatar_url} />
+                          <Text
+                            style={{
+                              position: "absolute",
+                              bottom: 10,
+                              left: 10,
+                              color: "white",
+                              backgroundColor: "#101a2bcc",
+                              borderRadius: 10,
+                              padding: 7,
+                            }}
+                          >
+                            ▶ Play
+                          </Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  ) : (
+                    <ProductThumb size={52} uri={p.avatar_url} />
+                  )}
+                  <Text numberOfLines={1} style={ui.accent}>
+                    {i ? "▶" : "#" + (j + 1)} @{p.username}
+                  </Text>
+                  {!!i && <Text style={ui.meta}>{p.view_count} views</Text>}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null,
+      )}
+    </View>
+  );
+}

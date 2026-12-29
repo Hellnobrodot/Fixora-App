@@ -1,11 +1,11 @@
+import { BusinessLinks, Btn } from "../../components/OrderKit";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { Image } from "../../components/DeviceImage";
 import { Scene } from "../../components/Scene";
 import { RefreshControl } from "react-native";
 import { read, save, currentAccount } from "../../data/device";
 import { useEffect as useStoreResult } from "react";
-import { Dialog as Alert } from "../../components/Dialogs";
-import { supabase } from "../../supabase";
+
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useRef, useCallback, useState } from "react";
@@ -67,59 +67,6 @@ export default function RepairerDashboard() {
     }, [revision, uid]),
   );
 
-  const [pending, setPending] = useState(false);
-  const advance = (job: any, status: string) =>
-    Alert.alert(
-      "Update repair",
-      status.replace(/_/g, " ") + " · " + job.issue,
-      [
-        { text: "Back" },
-        {
-          text: "Confirm",
-          onPress: async () => {
-            if (pending) return;
-            setPending(true);
-            try {
-              const { data: auth } = await supabase.auth.getUser();
-              if (!auth.user) throw Error();
-              const { data, error } = await supabase
-                .from("repair_requests")
-                .update({ status })
-                .eq("id", job.id)
-                .eq("repairer_id", auth.user.id)
-                .eq("status", job.status)
-                .select()
-                .single();
-              if (error) throw error;
-              setData((old) =>
-                old
-                  ? {
-                      ...old,
-                      jobs: old.jobs.map((j) => (j.id === job.id ? data : j)),
-                    }
-                  : old,
-              );
-            } catch {
-              Alert.alert(
-                "Could not update this job",
-                "Reload the dashboard and try again.",
-              );
-            } finally {
-              setPending(false);
-            }
-          },
-        },
-      ],
-    );
-  const transitions: Record<string, string[]> = {
-    requested: ["accepted", "rejected"],
-    matching: ["accepted", "rejected"],
-    accepted: ["diagnosing"],
-    diagnosing: ["in_progress"],
-    quoted: ["in_progress"],
-    in_progress: ["ready"],
-    ready: ["completed"],
-  };
   const all = data?.jobs || [];
   const [filter, applyFilter] = useState("All");
   const scroll = useRef<ScrollView>(null),
@@ -137,9 +84,17 @@ export default function RepairerDashboard() {
     ["requested", "matching"].includes(j.status),
   );
   const working = all.filter((j) =>
-    ["accepted", "diagnosing", "quoted", "in_progress", "ready"].includes(
-      j.status,
-    ),
+    [
+      "accepted",
+      "diagnosing",
+      "quoted",
+      "approved",
+      "delivery",
+      "handover",
+      "received",
+      "in_progress",
+      "ready",
+    ].includes(j.status),
   );
   const done = all.filter((j) => j.status === "completed");
   const jobs =
@@ -173,6 +128,7 @@ export default function RepairerDashboard() {
           <Text style={styles.title}>Repairer dashboard</Text>
           <View style={styles.spacer} />
         </View>
+        <BusinessLinks repair />
         <A.View
           entering={FadeInDown.duration(260)}
           style={{
@@ -391,33 +347,12 @@ export default function RepairerDashboard() {
                 <View
                   style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
                 >
-                  {transitions[job.status]?.map((next) => (
-                    <Pressable
-                      disabled={pending}
-                      onPress={() => advance(job, next)}
-                      key={next}
-                      style={{
-                        padding: 12,
-                        borderRadius: 12,
-                        backgroundColor:
-                          next === "rejected" ? colors.ink : colors.blue,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: "white",
-                          fontFamily: "JakartaBold",
-                          textTransform: "capitalize",
-                        }}
-                      >
-                        {next === "accepted"
-                          ? "Accept"
-                          : next === "rejected"
-                            ? "Decline"
-                            : "Mark " + next.replace(/_/g, " ")}
-                      </Text>
-                    </Pressable>
-                  ))}
+                  <Btn
+                    label="Review order"
+                    onPress={() =>
+                      router.push(("/repair-orders?id=" + job.id) as never)
+                    }
+                  />
                 </View>
               </A.View>
             ))}

@@ -1,3 +1,4 @@
+import {CopyId} from "./OrderKit"
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
@@ -162,9 +163,7 @@ export function ParcelMap({
         <View style={s.row}>
           <ProductThumb uri={x.items?.[0]?.image} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text selectable style={s.bold}>
-              {x.code}
-            </Text>
+            <CopyId value={x.code}/>
             <Text style={s.small} numberOfLines={1}>
               {x.items?.[0]?.name || x.shop}
             </Text>

@@ -1,3 +1,4 @@
+import {BusinessLinks} from "../components/OrderKit"
 import {read,save as snapshot,currentAccount} from "../data/device"
 import {useCachedRows} from "../data/screenCache"
 import {Image} from "../components/DeviceImage"
@@ -132,7 +133,7 @@ export default function VendorShop() {
   return <SafeAreaView style={styles.safe}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>{screenTitle}</Text><View style={styles.spacer} /></View>
-      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      <BusinessLinks/>{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {activeSection === "balance" ? <SellerBalance shop={name || application?.business_name || "Seller"}/> : activeSection === "orders" ? <View style={styles.activitySection}>
         <View style={styles.activityHeading}><Text style={styles.heading}>Order activity</Text><Text style={styles.copy}>{orderCount} orders</Text></View>
         <View style={styles.periodGrid}>{[["This week", countOrdersSince(weekStart)], ["This month", countOrdersSince(monthStart)], ["This year", countOrdersSince(yearStart)]].map(([label, value]) => <View key={String(label)} style={styles.periodCard}><Text style={styles.periodValue}>{value}</Text><Text style={styles.periodLabel}>{label}</Text></View>)}</View>
