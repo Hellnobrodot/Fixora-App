@@ -1,5 +1,5 @@
 import { Pressable } from "./TouchFeedback";
-import { LookRail } from "./LookRail";
+import { LookRail, extraLooks } from "./LookRail";
 import { useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -20,6 +20,7 @@ export const looks = {
   store: "Shop",
   cover1: "Studio",
   cover2: "City",
+  ...extraLooks,
   vintage: "Vintage",
   cross_process: "Cross process",
   strong_contrast: "Contrast",

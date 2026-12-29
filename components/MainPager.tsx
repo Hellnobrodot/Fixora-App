@@ -1,3 +1,5 @@
+import {CallCard,useCallHistory} from "./CallHistory"
+import {timeline,dayLabel,badgeLabel} from "../data/callTimeline"
 import {MarketHighlights} from "./Offers"
 import {onPostDeleted} from "../data/postDeletion"
 import {Image} from "./DeviceImage"
@@ -152,18 +154,18 @@ function HomePage({ onScroll }: PageProps) {
 
   const [products, setProducts] = useState<any[]>([]);
   const [avatarUrl, setAvatarUrl] = useState(() => getStoredProfile().avatarUrl);
-  const [unread, setUnread] = useState(false)
+  const [unread, setUnread] = useState(()=>read<number>("unread-bell")||0)
   useFocusEffect(useCallback(()=>{
     const uid=session?.user.id;
-    if(!uid){setUnread(false);return}
+    if(!uid){setUnread(0);return}
     let active=true;
     const refresh=async()=>{
-      const {data}=await supabase.from("notifications").select("id").eq("recipient_id",uid).eq("is_read",false).limit(1)
-      if(active&&data)setUnread(data.length>0)
+      const {count}=await supabase.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",uid).eq("is_read",false)
+      if(active&&count!=null){setUnread(count);saveSnapshot("unread-bell",count,uid)}
     };
     void refresh()
     const channel=supabase.channel("home-bell-"+uid).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},()=>void refresh()).subscribe()
-    return ()=>{active=false;void supabase.removeChannel(channel)}
+    const poll=setInterval(refresh,30000);return ()=>{active=false;clearInterval(poll);void supabase.removeChannel(channel)}
   },[session?.user.id]))
   const smallTileWidth = Math.floor((width - 36 - 16) / 3);
   useEffect(() => {
@@ -208,7 +210,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={homeTileStyles.profileImage} /> : <View style={homeTileStyles.profileFallback}><Ionicons name="person-outline" size={18} color={colors.muted} /></View>}
       </Pressable>
-      <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread&&<View pointerEvents="none" style={{position:"absolute",right:7,top:6,width:11,height:11,backgroundColor:colors.blue,borderColor:"white",borderWidth:2,borderRadius:6}}/>}</View>
+      <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View>
     </View>
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
@@ -341,13 +343,14 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
       showEarlier(rows.length>=40);
     }catch{setError("Unable to load older messages.")}finally{older(false)}
   }
-  const messagesScroll = useRef<ScrollView | null>(null);
+  const messagesScroll = useRef<ScrollView | null>(null),nearBottom=useRef(true);
   const [recipients, setRecipients] = useState<MessageRecipient[]>([]);
   const [recipientSearch, setRecipientSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const active = conversations.find(item => item.id === selected);
+  const callRows=useCallHistory(selected?active?.other_user?.id:undefined,focused&&foreground);
   const activeName = active?.other_user?.full_name || active?.other_user?.username || "Conversation";
   const loadConversations = async () => {
     try {
@@ -460,24 +463,28 @@ export function MessagesPage({ backRef,direct=false,onClose, onOpenProfile, onUn
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
         {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
         <Pressable hitSlop={10} onPress={()=>{Keyboard.dismiss();filterChat("")}}><Ionicons name="close" size={21}/></Pressable></View>}
-        <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
+        <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} scrollEventThrottle={64} onScroll={({nativeEvent:e})=>{nearBottom.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<72}} onContentSizeChange={()=>{if(nearBottom.current)messagesScroll.current?.scrollToEnd({animated:false})}} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
-            <Text style={{backgroundColor:"white",padding:6,borderRadius:7,fontSize:12}}>{new Date(messages[0]?.created_at||Date.now()).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</Text>
+
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
           </View>
           {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
-          {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).map(message => {
+          {timeline(messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:callRows).map((message:any,i,rows) => {
+            const separator=(!i||new Date(rows[i-1].created_at).toDateString()!==new Date(message.created_at).toDateString())&&<Text style={{backgroundColor:"white",paddingVertical:6,paddingHorizontal:12,alignSelf:"center",borderRadius:9,fontSize:12,color:"#4d535a",marginVertical:4}}>{dayLabel(message.created_at)}</Text>
+            if(message.call)return <Fragment key={'call-'+message.call.id}>{separator}<CallCard user={user} peer={active?.other_user} call={message.call}/></Fragment>
+            const photo=!message.deleted_at&&message.body?.startsWith("fxmedia:photo:")
+
             const storyReply = storyReplyParts(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
-            return <Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},sticker&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
+            return <Fragment key={message.id}>{separator}<Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
             {message.deleted_at?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:2}}>
               <Ionicons name="ban-outline" size={16} color={message.is_mine?"#ffffffbb":"#788493"}/>
               <Text style={{flexShrink:1,fontSize:14,fontStyle:"italic",color:message.is_mine?"#ffffffcc":"#6d7886"}}>{message.body}</Text>
-            </View>:<ContentBoundary label="this message"><ChatContent mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
-            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
-          </Pressable>;
+            </View>:<ContentBoundary label="this message"><ChatContent menu={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(photo?{position:"absolute" as const,bottom:7,right:8,backgroundColor:"#0008",borderRadius:10,paddingVertical:2,paddingHorizontal:6}:sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||photo||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
+          </Pressable></Fragment>;
           })}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}

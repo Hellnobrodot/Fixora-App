@@ -1,7 +1,7 @@
 import { Pressable } from "./TouchFeedback";
 import { FixoraSticker, stickerNames } from "./FixoraStickers";
 import { LiveTray, GiftEvent } from "./LiveGifts";
-import { LookRail } from "./LookRail";
+import { LookRail, extraLooks } from "./LookRail";
 import { Alert, Keyboard } from "react-native";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
@@ -51,6 +51,7 @@ const modes = {
   store: "Green screen · Store",
   cover1: "Green screen · Cover 1",
   cover2: "Green screen · Cover 2",
+  ...extraLooks,
 };
 type Mode = keyof typeof modes;
 function Face({

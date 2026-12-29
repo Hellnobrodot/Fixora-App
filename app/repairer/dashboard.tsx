@@ -2,6 +2,7 @@ import {
   BusinessLinks,
   Btn,
   FilterRail,
+  OrderPager,
   useSwipe,
 } from "../../components/OrderKit";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
@@ -107,7 +108,7 @@ export default function RepairerDashboard() {
     filter,
     applyFilter,
   );
-  const jobs =
+  const pageJobs = (filter: string) =>
     filter === "New"
       ? waiting
       : filter === "Active"
@@ -115,6 +116,7 @@ export default function RepairerDashboard() {
         : filter === "Completed"
           ? done
           : all;
+  const jobs = pageJobs(filter);
   const rate = all.length ? done.length / all.length : 0;
   const services = data?.services || [];
 
@@ -315,80 +317,90 @@ export default function RepairerDashboard() {
               <Text style={styles.sectionCount}>{jobs.length}</Text>
             </View>
             <FilterRail swipe={sw} />
-            <View
-              {...sw.handlers}
-              style={{ minHeight: 245, paddingTop: 10, gap: 10 }}
-            >
-              {jobs.map((job, index) => (
-                <A.View
-                  key={job.id}
-                  entering={FadeInDown.duration(190).delay(
-                    Math.min(index, 4) * 40,
-                  )}
-                  layout={LinearTransition.duration(200)}
-                  style={{
-                    backgroundColor: "white",
-                    borderRadius: 20,
-                    paddingHorizontal: 14,
-                    paddingBottom: 13,
-                    marginBottom: 12,
-                    boxShadow: "0 3px 16px #0b2a4c09",
-                  }}
-                >
-                  <View style={styles.jobRow}>
-                    <View style={styles.jobIcon}>
-                      <Ionicons
-                        name="phone-portrait-outline"
-                        size={17}
-                        color={colors.blue}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardTitle}>
-                        {[job.device_brand, job.device_model]
-                          .filter(Boolean)
-                          .join(" ") ||
-                          job.device_category ||
-                          "Repair request"}
-                      </Text>
-                      <Text style={styles.cardCopy} numberOfLines={1}>
-                        {job.issue || "Repair request"}
-                      </Text>
-                    </View>
-                    <Text style={styles.jobStatus}>
-                      {String(job.status || "New").replace(/_/g, " ")}
-                    </Text>
+            <OrderPager inline swipe={sw}>
+              {(filter) => {
+                const jobs = pageJobs(filter);
+                return (
+                  <View style={{ minHeight: 245, paddingTop: 10, gap: 10 }}>
+                    {jobs.map((job, index) => (
+                      <A.View
+                        key={job.id}
+                        entering={FadeInDown.duration(190).delay(
+                          Math.min(index, 4) * 40,
+                        )}
+                        layout={LinearTransition.duration(200)}
+                        style={{
+                          backgroundColor: "white",
+                          borderRadius: 20,
+                          paddingHorizontal: 14,
+                          paddingBottom: 13,
+                          marginBottom: 12,
+                          boxShadow: "0 3px 16px #0b2a4c09",
+                        }}
+                      >
+                        <View style={styles.jobRow}>
+                          <View style={styles.jobIcon}>
+                            <Ionicons
+                              name="phone-portrait-outline"
+                              size={17}
+                              color={colors.blue}
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.cardTitle}>
+                              {[job.device_brand, job.device_model]
+                                .filter(Boolean)
+                                .join(" ") ||
+                                job.device_category ||
+                                "Repair request"}
+                            </Text>
+                            <Text style={styles.cardCopy} numberOfLines={1}>
+                              {job.issue || "Repair request"}
+                            </Text>
+                          </View>
+                          <Text style={styles.jobStatus}>
+                            {String(job.status || "New").replace(/_/g, " ")}
+                          </Text>
+                        </View>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            gap: 8,
+                          }}
+                        >
+                          <Btn
+                            label="Review order"
+                            onPress={() =>
+                              router.push(
+                                ("/repair-orders?id=" + job.id) as never,
+                              )
+                            }
+                          />
+                        </View>
+                      </A.View>
+                    ))}
+                    {!jobs.length && (
+                      <View
+                        style={{
+                          backgroundColor: "white",
+                          borderRadius: 24,
+                          alignItems: "center",
+                          padding: 16,
+                        }}
+                      >
+                        <Scene name="services" width={154} />
+                        <Text style={styles.empty}>
+                          {filter === "All"
+                            ? "New repair requests will appear here."
+                            : "No " + filter.toLowerCase() + " jobs right now."}
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                  <View
-                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                  >
-                    <Btn
-                      label="Review order"
-                      onPress={() =>
-                        router.push(("/repair-orders?id=" + job.id) as never)
-                      }
-                    />
-                  </View>
-                </A.View>
-              ))}
-              {!jobs.length && (
-                <View
-                  style={{
-                    backgroundColor: "white",
-                    borderRadius: 24,
-                    alignItems: "center",
-                    padding: 16,
-                  }}
-                >
-                  <Scene name="services" width={154} />
-                  <Text style={styles.empty}>
-                    {filter === "All"
-                      ? "New repair requests will appear here."
-                      : "No " + filter.toLowerCase() + " jobs right now."}
-                  </Text>
-                </View>
-              )}
-            </View>
+                );
+              }}
+            </OrderPager>
           </>
         )}
       </ScrollView>

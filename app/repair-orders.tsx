@@ -73,9 +73,8 @@ export default function Repairs() {
       };
     }, [id, uid, work, set]),
   );
-  const visible = rows.filter(
-    (r) => id || filter === "All" || bucket(r.status) === filter,
-  );
+  const pageRows = (filter: string) =>
+    rows.filter((r) => id || filter === "All" || bucket(r.status) === filter);
   async function update(next: string) {
     if (busy) return;
     wait(true);
@@ -127,171 +126,186 @@ export default function Repairs() {
       value={filter}
       set={select}
     >
-      {!!error && <Text style={ui.meta}>{error}</Text>}
-      {!visible.length && (
-        <View style={[ui.card, { alignItems: "center" }]}>
-          <Scene name="repair" width={140} />
-          <Text style={ui.meta}>
-            {!cached
-              ? "Checking requests…"
-              : id
-                ? "Request unavailable"
-                : "No repairs in this view"}
-          </Text>
-        </View>
-      )}
-      {visible.map((r) => {
-        const s = r.status,
-          pro = r.repairer_id === uid,
-          other = pro ? r.customer : r.provider,
-          o = r.service_offers;
+      {(filter: string) => {
+        const visible = pageRows(filter);
         return (
-          <View key={r.id} style={ui.card}>
-            <Pressable
-              style={{ gap: 8 }}
-              onPress={() =>
-                !id && router.push(("/repair-orders?id=" + r.id) as never)
-              }
-            >
-              <Text style={ui.accent}>
-                {steps[s]} · {new Date(r.created_at).toLocaleDateString()}
-              </Text>
-              <Text style={ui.title}>
-                {r.device_brand} {r.device_model}
-              </Text>
-              <Text style={ui.meta}>
-                {r.issue} {r.issue_details}
-              </Text>
-              {!!r.quoted_amount && (
-                <Text style={ui.title}>
-                  Quote · {r.currency} {r.quoted_amount}
+          <>
+            {!!error && <Text style={ui.meta}>{error}</Text>}
+            {!visible.length && (
+              <View style={[ui.card, { alignItems: "center" }]}>
+                <Scene name="repair" width={140} />
+                <Text style={ui.meta}>
+                  {!cached
+                    ? "Checking requests…"
+                    : id
+                      ? "Request unavailable"
+                      : "No repairs in this view"}
                 </Text>
-              )}
-              {!!r.reason && <Text style={ui.meta}>Reason · {r.reason}</Text>}
-              {!id && <Text style={ui.accent}>Review request →</Text>}
-            </Pressable>
-            <CopyId value={r.id} />
-            {id && (
-              <>
-                {!!other && (
-                  <Btn
-                    light
-                    label={
-                      (pro ? "Customer" : "Provider") + " · @" + other.username
-                    }
-                    onPress={() =>
-                      router.push(
-                        ("/profile/" +
-                          (pro ? r.customer_id : r.repairer_id)) as never,
-                      )
-                    }
-                  />
-                )}
-                {pro && bucket(s) === "Pending" && (
-                  <>
-                    {action("accepted", "Accept request")}
-                    {action("rejected", "Decline request", true)}
-                  </>
-                )}
-                {pro && ["accepted", "diagnosing"].includes(s) && (
-                  <>
-                    {!!o?.low && (
-                      <Btn
-                        light
-                        label={
-                          "Use listed price · GH₵ " +
-                          o.low +
-                          (o.high ? " – " + o.high : "")
-                        }
-                        onPress={() => amount(String(o.low))}
-                      />
-                    )}
-                    <TextInput
-                      style={ui.field}
-                      placeholder="Repair price in GH₵"
-                      keyboardType="decimal-pad"
-                      value={price}
-                      onChangeText={amount}
-                    />
-                    {action("quoted", "Send quote")}
-                    {action("rejected", "Decline request", true)}
-                  </>
-                )}
-                {!pro && s === "quoted" && action("approved", "Approve quote")}
-                {!pro && s === "approved" && (
-                  <>
-                    <Text style={ui.title}>How will you send your device?</Text>
-                    <Btn
-                      label="Book Fixora Delivery"
-                      onPress={() =>
-                        router.push(("/delivery?repair=" + id) as never)
-                      }
-                    />
-                    {action("handover", "Hand over in person", true)}
-                  </>
-                )}
-                {!pro &&
-                  [
-                    "requested",
-                    "matching",
-                    "accepted",
-                    "quoted",
-                    "approved",
-                    "diagnosing",
-                  ].includes(s) &&
-                  action(
-                    "cancelled",
-                    s === "quoted" ? "Decline quote" : "Cancel request",
-                    true,
-                  )}
-                {pro &&
-                  ["delivery", "handover"].includes(s) &&
-                  action("received", "Confirm device received")}
-                {pro &&
-                  s === "received" &&
-                  action("in_progress", "Start fixing")}
-                {pro && s === "in_progress" && (
-                  <>
-                    {action("ready", "Mark as fixed")}
-                    <TextInput
-                      multiline
-                      maxLength={1000}
-                      style={ui.field}
-                      placeholder="If not fixed, explain why"
-                      value={note}
-                      onChangeText={reason}
-                    />
-                    {action("not_fixed", "Mark as not fixed", true)}
-                  </>
-                )}
-                {!pro &&
-                  s === "ready" &&
-                  action("completed", "Confirm device returned")}
-                {!pro && s === "delivery" && (
-                  <Btn
-                    light
-                    label="View deliveries"
-                    onPress={() => router.push("/delivery")}
-                  />
-                )}
-                {(pro ? r.customer_id : r.repairer_id) && (
-                  <Btn
-                    light
-                    label={pro ? "Message customer" : "Message provider"}
-                    onPress={() =>
-                      router.push(
-                        ("/community?messageTo=" +
-                          (pro ? r.customer_id : r.repairer_id)) as never,
-                      )
-                    }
-                  />
-                )}
-                <Help id={r.id} kind="repair" />
-              </>
+              </View>
             )}
-          </View>
+            {visible.map((r) => {
+              const s = r.status,
+                pro = r.repairer_id === uid,
+                other = pro ? r.customer : r.provider,
+                o = r.service_offers;
+              return (
+                <View key={r.id} style={ui.card}>
+                  <Pressable
+                    style={{ gap: 8 }}
+                    onPress={() =>
+                      !id && router.push(("/repair-orders?id=" + r.id) as never)
+                    }
+                  >
+                    <Text style={ui.accent}>
+                      {steps[s]} · {new Date(r.created_at).toLocaleDateString()}
+                    </Text>
+                    <Text style={ui.title}>
+                      {r.device_brand} {r.device_model}
+                    </Text>
+                    <Text style={ui.meta}>
+                      {r.issue} {r.issue_details}
+                    </Text>
+                    {!!r.quoted_amount && (
+                      <Text style={ui.title}>
+                        Quote · {r.currency} {r.quoted_amount}
+                      </Text>
+                    )}
+                    {!!r.reason && (
+                      <Text style={ui.meta}>Reason · {r.reason}</Text>
+                    )}
+                    {!id && <Text style={ui.accent}>Review request →</Text>}
+                  </Pressable>
+                  <CopyId value={r.id} />
+                  {id && (
+                    <>
+                      {!!other && (
+                        <Btn
+                          light
+                          label={
+                            (pro ? "Customer" : "Provider") +
+                            " · @" +
+                            other.username
+                          }
+                          onPress={() =>
+                            router.push(
+                              ("/profile/" +
+                                (pro ? r.customer_id : r.repairer_id)) as never,
+                            )
+                          }
+                        />
+                      )}
+                      {pro && bucket(s) === "Pending" && (
+                        <>
+                          {action("accepted", "Accept request")}
+                          {action("rejected", "Decline request", true)}
+                        </>
+                      )}
+                      {pro && ["accepted", "diagnosing"].includes(s) && (
+                        <>
+                          {!!o?.low && (
+                            <Btn
+                              light
+                              label={
+                                "Use listed price · GH₵ " +
+                                o.low +
+                                (o.high ? " – " + o.high : "")
+                              }
+                              onPress={() => amount(String(o.low))}
+                            />
+                          )}
+                          <TextInput
+                            style={ui.field}
+                            placeholder="Repair price in GH₵"
+                            keyboardType="decimal-pad"
+                            value={price}
+                            onChangeText={amount}
+                          />
+                          {action("quoted", "Send quote")}
+                          {action("rejected", "Decline request", true)}
+                        </>
+                      )}
+                      {!pro &&
+                        s === "quoted" &&
+                        action("approved", "Approve quote")}
+                      {!pro && s === "approved" && (
+                        <>
+                          <Text style={ui.title}>
+                            How will you send your device?
+                          </Text>
+                          <Btn
+                            label="Book Fixora Delivery"
+                            onPress={() =>
+                              router.push(("/delivery?repair=" + id) as never)
+                            }
+                          />
+                          {action("handover", "Hand over in person", true)}
+                        </>
+                      )}
+                      {!pro &&
+                        [
+                          "requested",
+                          "matching",
+                          "accepted",
+                          "quoted",
+                          "approved",
+                          "diagnosing",
+                        ].includes(s) &&
+                        action(
+                          "cancelled",
+                          s === "quoted" ? "Decline quote" : "Cancel request",
+                          true,
+                        )}
+                      {pro &&
+                        ["delivery", "handover"].includes(s) &&
+                        action("received", "Confirm device received")}
+                      {pro &&
+                        s === "received" &&
+                        action("in_progress", "Start fixing")}
+                      {pro && s === "in_progress" && (
+                        <>
+                          {action("ready", "Mark as fixed")}
+                          <TextInput
+                            multiline
+                            maxLength={1000}
+                            style={ui.field}
+                            placeholder="If not fixed, explain why"
+                            value={note}
+                            onChangeText={reason}
+                          />
+                          {action("not_fixed", "Mark as not fixed", true)}
+                        </>
+                      )}
+                      {!pro &&
+                        s === "ready" &&
+                        action("completed", "Confirm device returned")}
+                      {!pro && s === "delivery" && (
+                        <Btn
+                          light
+                          label="View deliveries"
+                          onPress={() => router.push("/delivery")}
+                        />
+                      )}
+                      {(pro ? r.customer_id : r.repairer_id) && (
+                        <Btn
+                          light
+                          label={pro ? "Message customer" : "Message provider"}
+                          onPress={() =>
+                            router.push(
+                              ("/community?messageTo=" +
+                                (pro ? r.customer_id : r.repairer_id)) as never,
+                            )
+                          }
+                        />
+                      )}
+                      <Help id={r.id} kind="repair" />
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          </>
         );
-      })}
+      }}
     </Page>
   );
 }

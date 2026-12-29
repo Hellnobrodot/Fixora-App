@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { Text, View, ScrollView, Image, Vibration } from "react-native";
+import {
+  NativeModules,
+  Text,
+  View,
+  ScrollView,
+  Image,
+  Vibration,
+} from "react-native";
 import { Pressable } from "./TouchFeedback";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Defs, LinearGradient, Stop, Circle } from "react-native-svg";
@@ -9,7 +16,32 @@ const backdrops: Record<string, number> = {
   cover1: require("../assets/identities/cover1.jpg"),
   cover2: require("../assets/identities/cover2.jpg"),
 };
+export const extraLooks =
+  NativeModules.FixoraLiveEffects?.version >= 3
+    ? {
+        glasses: "Round glasses",
+        neon: "Neon frames",
+        shades: "Midnight shades",
+        sparkle: "Stardust · soft skin",
+        color_negative: "Film negative",
+        darker: "Twilight",
+        increase_contrast: "Punch",
+        linear_contrast: "Matte",
+        medium_contrast: "Studio contrast",
+      }
+    : {};
+const icons: Record<string, "glasses" | "glasses-outline" | "sparkles"> = {
+  glasses: "glasses-outline",
+  neon: "glasses-outline",
+  shades: "glasses",
+  sparkle: "sparkles",
+};
 const tones: Record<string, string[]> = {
+  darker: ["#624068", "#0e101b"],
+  linear_contrast: ["#eee8de", "#4b4b48"],
+  medium_contrast: ["#fff", "#887875", "#162430"],
+  increase_contrast: ["#ffc163", "#fe5359", "#1f1927"],
+  color_negative: ["#21122c", "#3dcab9", "#f4e694"],
   bright: ["#ffffff", "#fddf85"],
   smooth: ["#ffe5da", "#d588a4"],
   cross_process: ["#fffbb4", "#438a90", "#16183c"],
@@ -20,7 +52,11 @@ const tones: Record<string, string[]> = {
 };
 const tabs = ["Filters", "Effects", "Backgrounds"];
 function tab(k: string) {
-  return backdrops[k] ? 2 : ["bright", "smooth"].includes(k) ? 1 : 0;
+  return backdrops[k]
+    ? 2
+    : icons[k] || ["bright", "smooth"].includes(k)
+      ? 1
+      : 0;
 }
 export function LookRail({
   options,
@@ -45,7 +81,7 @@ export function LookRail({
   useEffect(() => {
     latest.current = value;
     if (!drag.current && i >= 0)
-      ref.current?.scrollTo({ x: i * 74, animated: true });
+      ref.current?.scrollTo({ x: i * 84, animated: true });
   }, [value, width, section]);
   function select(index: number) {
     const k = keys[index];
@@ -81,15 +117,15 @@ export function LookRail({
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0 }}
         contentContainerStyle={{
-          paddingHorizontal: Math.max(0, (width - 74) / 2),
+          paddingHorizontal: Math.max(0, (width - 84) / 2),
         }}
-        snapToInterval={74}
+        snapToInterval={84}
         decelerationRate="fast"
         scrollEventThrottle={32}
         onScrollBeginDrag={() => (drag.current = true)}
         onScroll={(e) => {
           if (drag.current)
-            select(Math.round(e.nativeEvent.contentOffset.x / 74));
+            select(Math.round(e.nativeEvent.contentOffset.x / 84));
         }}
         onScrollEndDrag={(e) => {
           if (Math.abs(e.nativeEvent.velocity?.x || 0) < 0.02)
@@ -97,7 +133,7 @@ export function LookRail({
         }}
         onMomentumScrollEnd={(e) => {
           if (drag.current)
-            select(Math.round(e.nativeEvent.contentOffset.x / 74));
+            select(Math.round(e.nativeEvent.contentOffset.x / 84));
           drag.current = false;
         }}
       >
@@ -110,14 +146,14 @@ export function LookRail({
             onPress={() => {
               drag.current = false;
               select(j);
-              ref.current?.scrollTo({ x: j * 74, animated: true });
+              ref.current?.scrollTo({ x: j * 84, animated: true });
             }}
             style={{
-              width: 74,
-              height: 74,
+              width: 84,
+              height: 84,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 37,
+              borderRadius: 42,
               borderWidth: 3,
               borderColor: value === k ? "white" : "transparent",
             }}
@@ -125,10 +161,38 @@ export function LookRail({
             {backdrops[k] ? (
               <Image
                 source={backdrops[k]}
-                style={{ width: 60, height: 60, borderRadius: 30 }}
+                style={{ width: 70, height: 70, borderRadius: 35 }}
               />
+            ) : icons[k] ? (
+              <View
+                style={{
+                  width: 70,
+                  height: 70,
+                  borderRadius: 35,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor:
+                    k === "neon"
+                      ? "#153257"
+                      : k === "sparkle"
+                        ? "#7535a5"
+                        : "#eee",
+                }}
+              >
+                <Ionicons
+                  name={icons[k]}
+                  color={
+                    k === "neon"
+                      ? "#40ecff"
+                      : k === "sparkle"
+                        ? "#ffeb72"
+                        : "#171719"
+                  }
+                  size={36}
+                />
+              </View>
             ) : tones[k] ? (
-              <Svg width={60} height={60}>
+              <Svg width={70} height={70}>
                 <Defs>
                   <LinearGradient
                     id={"look" + k}
@@ -146,7 +210,7 @@ export function LookRail({
                     ))}
                   </LinearGradient>
                 </Defs>
-                <Circle cx={30} cy={30} r={30} fill={"url(#look" + k + ")"} />
+                <Circle cx={35} cy={35} r={35} fill={"url(#look" + k + ")"} />
               </Svg>
             ) : (
               <View

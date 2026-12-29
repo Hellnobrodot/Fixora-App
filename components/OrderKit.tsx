@@ -116,6 +116,7 @@ export function useSwipe(
 ) {
   const index = Math.max(0, items.indexOf(value)),
     x = useRef(new Animated.Value(index)).current;
+  const pager = useRef<((i: number) => void) | null>(null);
   const animate = (i: number) =>
     Animated.spring(x, {
       toValue: i,
@@ -124,8 +125,14 @@ export function useSwipe(
       mass: 0.85,
       useNativeDriver: false,
     }).start();
-  useEffect(() => animate(index), [index]);
+  useEffect(() => {
+    if (!pager.current) animate(index);
+  }, [index]);
   const move = (i: number) => {
+    if (pager.current) {
+      pager.current(i);
+      return;
+    }
     animate(i);
     if (i !== index) {
       Vibration.vibrate(10);
@@ -154,7 +161,95 @@ export function useSwipe(
       );
     },
   }).panHandlers;
-  return { handlers, x, index, move, items };
+  return { handlers, x, index, move, items, pager, set };
+}
+// The native scroll offset is the sole source of position for both the pages and indicator.
+export function OrderPager({
+  swipe,
+  children,
+  inline = false,
+}: {
+  swipe: ReturnType<typeof useSwipe>;
+  children: (filter: string) => React.ReactNode;
+  inline?: boolean;
+}) {
+  const scroll = useRef<ScrollView>(null),
+    [width, measure] = useState(0);
+  const { index, items, x, pager, set } = swipe;
+  const settled = useRef(index);
+  const startIndex = useRef(index);
+  const seek = (i: number, animated: boolean) =>
+    scroll.current?.scrollTo({ x: width * i, animated });
+  useEffect(() => {
+    if (!width) return;
+    pager.current = (i) => seek(i, true);
+    return () => {
+      pager.current = null;
+    };
+  }, [width]);
+  useEffect(() => {
+    if (width && index !== settled.current) seek(index, true);
+  }, [index]);
+  return (
+    <View
+      style={inline ? { marginTop: 10 } : { flex: 1 }}
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+    >
+      {!!width && (
+        <ScrollView
+          key={width}
+          ref={scroll}
+          horizontal
+          pagingEnabled
+          directionalLockEnabled
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+          contentOffset={{ x: startIndex.current * width, y: 0 }}
+
+          onScroll={(e) =>
+            x.setValue(
+              Math.min(
+                items.length - 1,
+                Math.max(0, e.nativeEvent.contentOffset.x / width),
+              ),
+            )
+          }
+          scrollEventThrottle={16}
+          onMomentumScrollEnd={(e) => {
+            const i = Math.max(
+              0,
+              Math.min(
+                items.length - 1,
+                Math.round(e.nativeEvent.contentOffset.x / width),
+              ),
+            );
+            x.setValue(i);
+            settled.current = i;
+            startIndex.current = i;
+            if (i !== index) {
+              Vibration.vibrate(9);
+              set(items[i]);
+            }
+          }}
+        >
+          {items.map((item, i) => (
+            <View
+              key={item}
+              style={{ width }}
+              accessibilityElementsHidden={i !== index}
+              importantForAccessibility={
+                i === index ? "auto" : "no-hide-descendants"
+              }
+            >
+              {children(item)}
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
 }
 export function FilterRail({ swipe }: { swipe: ReturnType<typeof useSwipe> }) {
   const { items, index, move, x } = swipe,
@@ -251,13 +346,23 @@ export function Page({
 }: {
   alternateSwipe?: ReturnType<typeof useSwipe>;
   title: string;
-  children: React.ReactNode;
+  children: React.ReactNode | ((key: string) => React.ReactNode);
   items?: string[];
   value?: string;
   set?: (v: string) => void;
 }) {
   const router = useRouter(),
     swipe = useSwipe(items, value, set);
+  const renderPage = (key: string) => (
+    <ScrollView
+      nestedScrollEnabled
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentContainerStyle={{ padding: 14, paddingBottom: 80, gap: 12 }}
+    >
+      {typeof children === "function" ? children(key) : children}
+    </ScrollView>
+  );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f6fb" }}>
       <BlurView
@@ -277,21 +382,17 @@ export function Page({
         </View>
         <FilterRail swipe={swipe} />
       </BlurView>
-      <View
-        style={{ flex: 1 }}
-        {...(alternateSwipe?.handlers ?? (items.length ? swipe.handlers : {}))}
-      >
-        <ScrollView
-          key={value}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{ padding: 14, paddingBottom: 80 }}
+      {typeof children === "function" && items.length > 1 ? (
+        <OrderPager swipe={swipe}>{renderPage}</OrderPager>
+      ) : (
+        <View
+          style={{ flex: 1 }}
+          {...(alternateSwipe?.handlers ??
+            (items.length ? swipe.handlers : {}))}
         >
-          <A.View entering={FadeInDown.duration(190)} style={{ gap: 12 }}>
-            {children}
-          </A.View>
-        </ScrollView>
-      </View>
+          {renderPage(value)}
+        </View>
+      )}
     </SafeAreaView>
   );
 }

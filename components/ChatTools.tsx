@@ -1,3 +1,4 @@
+import {ChatPhoto} from "./ChatPhoto"
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
 import {
@@ -455,12 +456,13 @@ function Voice({
   );
 }
 function Attachment({
-  thread,
+  menu,thread,
   peaks,
   mine,
   type,
   path,
 }: {
+  menu?:()=>void;
   thread: string;
   type: string;
   path: string;
@@ -490,6 +492,7 @@ function Attachment({
   const size = type === "sticker" ? 96 : 190;
   if (!uri && (type !== "voice" || error))
     return <Text>{error ? "Media unavailable" : "•••"}</Text>;
+  if(type==="photo")return <ChatPhoto key={uri} uri={uri} menu={menu}/>;
   return type === "voice" ? (
     <Voice
       key={path}
@@ -512,11 +515,12 @@ function Attachment({
 function Content({
   body,
   mine,
-  thread,
+  menu,thread,
   children,
 }: {
   body: string;
   mine?: boolean;
+  menu?:()=>void;
   thread: string;
   children: React.ReactNode;
 }) {
@@ -535,7 +539,7 @@ function Content({
     return (
       <Attachment
         thread={thread}
-        type={value}
+        menu={menu} type={value}
         path={path}
         peaks={peaks}
         mine={mine}

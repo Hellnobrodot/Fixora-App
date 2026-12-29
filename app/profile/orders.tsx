@@ -4,6 +4,7 @@ import {
   CopyId,
   Help,
   FilterRail,
+  OrderPager,
   useSwipe,
 } from "../../components/OrderKit";
 import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -76,17 +77,199 @@ export default function Orders() {
     group,
     select,
   );
-  const list = orders
-    .map((o) => {
-      const parcels = packages.filter(
-        (x) => x.order_id === o.id && x.role === "buyer",
+  const pageRows = (group: string) =>
+    orders
+      .map((o) => {
+        const parcels = packages.filter(
+          (x) => x.order_id === o.id && x.role === "buyer",
+        );
+        const stage = orderStage(o.status, parcels);
+        return { o, stage, parcels, bucket: orderGroup(stage) };
+      })
+      .filter((x) =>
+        purchase ? x.o.id === purchase : group === "All" || x.bucket === group,
       );
-      const stage = orderStage(o.status, parcels);
-      return { o, stage, parcels, bucket: orderGroup(stage) };
-    })
-    .filter((x) =>
-      purchase ? x.o.id === purchase : group === "All" || x.bucket === group,
+  const renderOrders = (group: string) => {
+    const list = pageRows(group);
+    return (
+      <ScrollView
+        nestedScrollEnabled
+        contentContainerStyle={{
+          paddingHorizontal: 17,
+          paddingBottom: 50,
+          gap: 14,
+        }}
+      >
+        {loading && <ActivityIndicator />}
+        {(error || failed) && (
+          <Text style={s.meta}>
+            Couldn’t refresh all details. Showing saved information.
+          </Text>
+        )}
+        {!loading && !list.length && (
+          <View style={{ alignItems: "center", paddingTop: 36, gap: 16 }}>
+            <Scene name="orders" width={208} />
+            <Text style={s.title}>
+              {purchase
+                ? "Order unavailable"
+                : group === "All"
+                  ? "No orders yet"
+                  : "No orders in this view"}
+            </Text>
+            <Pressable onPress={() => router.push("/shop")}>
+              <Text style={{ color: colors.ink, fontFamily: "JakartaBold" }}>
+                Explore the shop
+              </Text>
+            </Pressable>
+          </View>
+        )}
+        {list.map(({ o, stage, parcels, bucket }, i) => {
+          const money = (n: number) =>
+            new Intl.NumberFormat("en-GH", {
+              style: "currency",
+              currency: o.currency || "GHS",
+            }).format(n);
+          const items = o.order_items || [],
+            images = parcels.flatMap((p) => p.items || []),
+            tint =
+              bucket === "Delivered"
+                ? "#087954"
+                : bucket === "Closed"
+                  ? "#76535c"
+                  : colors.blue;
+          return (
+            <A.View
+              key={o.id}
+              layout={LinearTransition.duration(180)}
+              entering={FadeInDown.duration(220).delay(Math.min(4, i) * 40)}
+              style={s.card}
+            >
+              <Pressable
+                disabled={!!purchase}
+                onPress={() =>
+                  router.push(("/profile/orders?purchase=" + o.id) as never)
+                }
+                style={{ gap: 15 }}
+              >
+                <View style={[s.row, { justifyContent: "space-between" }]}>
+                  <View style={{ gap: 3, flex: 1 }}>
+                    <Text style={[s.title, { color: tint }]}>
+                      {labels[stage] || stage.replace(/_/g, " ")}
+                    </Text>
+                    <CopyId value={o.order_number || o.id} />
+                  </View>
+                  {!purchase && (
+                    <Ionicons
+                      name="chevron-forward"
+                      size={21}
+                      color="#798399"
+                    />
+                  )}
+                </View>
+                {items.slice(0, purchase ? items.length : 2).map((item, j) => (
+                  <View key={j} style={s.row}>
+                    <ProductThumb
+                      size={74}
+                      uri={
+                        images.find((x) => x.name === item.product_name)?.image
+                      }
+                    />
+                    <View style={{ flex: 1, gap: 5 }}>
+                      <Text style={s.title} numberOfLines={2}>
+                        {item.product_name}
+                      </Text>
+                      <Text style={s.meta}>
+                        {item.quantity} × {money(item.unit_price)}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+                {!purchase && items.length > 2 && (
+                  <Text style={s.meta}>+ {items.length - 2} more items</Text>
+                )}
+                <View
+                  style={[
+                    s.row,
+                    {
+                      borderTopWidth: 1,
+                      borderColor: "#edf1f6",
+                      paddingTop: 14,
+                      justifyContent: "space-between",
+                    },
+                  ]}
+                >
+                  <View>
+                    <Text style={s.meta}>Order placed</Text>
+                    <Text style={s.title}>
+                      {new Date(o.created_at).toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </Text>
+                  </View>
+                  <Text style={[s.title, { fontSize: 18 }]}>
+                    {money(o.total)}
+                  </Text>
+                </View>
+              </Pressable>
+              {!!purchase && (
+                <>
+                  <Text style={s.title}>Delivery address</Text>
+                  <Text selectable style={s.meta}>
+                    {o.delivery_address || "No address provided"}
+                  </Text>
+                  {parcels.map((p) => (
+                    <View
+                      key={p.id}
+                      style={{
+                        gap: 9,
+                        padding: 14,
+                        borderRadius: 19,
+                        backgroundColor: "#f4f7fc",
+                      }}
+                    >
+                      <Text style={s.title}>
+                        {p.shop} · {labels[p.status]}
+                      </Text>
+                      <CopyId value={p.code} />
+                      <Progress stage={p.status} />
+                      <Pressable
+                        style={s.link}
+                        onPress={() =>
+                          router.push(
+                            ("/parcel?id=" +
+                              p.order_id +
+                              "&parcel=" +
+                              p.id) as never,
+                          )
+                        }
+                      >
+                        <Ionicons name="map-outline" size={18} color="white" />
+                        <Text style={{ ...s.title, color: "white" }}>
+                          {p.status === "arrived"
+                            ? "Review and confirm delivery"
+                            : p.status === "delivered"
+                              ? "View delivery history"
+                              : "Track package"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  {!parcels.length && (
+                    <Text style={s.meta}>
+                      Tracking will appear here when a parcel is available.
+                    </Text>
+                  )}
+                  <Help id={o.id} />
+                </>
+              )}
+            </A.View>
+          );
+        })}
+      </ScrollView>
     );
+  };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f6fa" }}>
       <View style={[s.row, { padding: 14, justifyContent: "space-between" }]}>
@@ -112,192 +295,12 @@ export default function Orders() {
         <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
           <FilterRail swipe={swipe} />
         </View>
-      )}{" "}
-      <View style={{ flex: 1 }} {...(purchase ? {} : swipe.handlers)}>
-        <ScrollView
-          key={group}
-          contentContainerStyle={{
-            paddingHorizontal: 17,
-            paddingBottom: 50,
-            gap: 14,
-          }}
-        >
-          {loading && <ActivityIndicator />}
-          {(error || failed) && (
-            <Text style={s.meta}>
-              Couldn’t refresh all details. Showing saved information.
-            </Text>
-          )}
-          {!loading && !list.length && (
-            <View style={{ alignItems: "center", paddingTop: 36, gap: 16 }}>
-              <Scene name="orders" width={208} />
-              <Text style={s.title}>
-                {purchase
-                  ? "Order unavailable"
-                  : group === "All"
-                    ? "No orders yet"
-                    : "No orders in this view"}
-              </Text>
-              <Pressable onPress={() => router.push("/shop")}>
-                <Text style={{ color: colors.ink, fontFamily: "JakartaBold" }}>
-                  Explore the shop
-                </Text>
-              </Pressable>
-            </View>
-          )}
-          {list.map(({ o, stage, parcels, bucket }, i) => {
-            const money = (n: number) =>
-              new Intl.NumberFormat("en-GH", {
-                style: "currency",
-                currency: o.currency || "GHS",
-              }).format(n);
-            const items = o.order_items || [],
-              images = parcels.flatMap((p) => p.items || []),
-              tint =
-                bucket === "Delivered"
-                  ? "#087954"
-                  : bucket === "Closed"
-                    ? "#76535c"
-                    : colors.blue;
-            return (
-              <A.View
-                key={o.id}
-                layout={LinearTransition.duration(180)}
-                entering={FadeInDown.duration(220).delay(Math.min(4, i) * 40)}
-                style={s.card}
-              >
-                <Pressable
-                  disabled={!!purchase}
-                  onPress={() =>
-                    router.push(("/profile/orders?purchase=" + o.id) as never)
-                  }
-                  style={{ gap: 15 }}
-                >
-                  <View style={[s.row, { justifyContent: "space-between" }]}>
-                    <View style={{ gap: 3, flex: 1 }}>
-                      <Text style={[s.title, { color: tint }]}>
-                        {labels[stage] || stage.replace(/_/g, " ")}
-                      </Text>
-                      <CopyId value={o.order_number || o.id} />
-                    </View>
-                    {!purchase && (
-                      <Ionicons
-                        name="chevron-forward"
-                        size={21}
-                        color="#798399"
-                      />
-                    )}
-                  </View>
-                  {items
-                    .slice(0, purchase ? items.length : 2)
-                    .map((item, j) => (
-                      <View key={j} style={s.row}>
-                        <ProductThumb
-                          size={74}
-                          uri={
-                            images.find((x) => x.name === item.product_name)
-                              ?.image
-                          }
-                        />
-                        <View style={{ flex: 1, gap: 5 }}>
-                          <Text style={s.title} numberOfLines={2}>
-                            {item.product_name}
-                          </Text>
-                          <Text style={s.meta}>
-                            {item.quantity} × {money(item.unit_price)}
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-                  {!purchase && items.length > 2 && (
-                    <Text style={s.meta}>+ {items.length - 2} more items</Text>
-                  )}
-                  <View
-                    style={[
-                      s.row,
-                      {
-                        borderTopWidth: 1,
-                        borderColor: "#edf1f6",
-                        paddingTop: 14,
-                        justifyContent: "space-between",
-                      },
-                    ]}
-                  >
-                    <View>
-                      <Text style={s.meta}>Order placed</Text>
-                      <Text style={s.title}>
-                        {new Date(o.created_at).toLocaleDateString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </Text>
-                    </View>
-                    <Text style={[s.title, { fontSize: 18 }]}>
-                      {money(o.total)}
-                    </Text>
-                  </View>
-                </Pressable>
-                {!!purchase && (
-                  <>
-                    <Text style={s.title}>Delivery address</Text>
-                    <Text selectable style={s.meta}>
-                      {o.delivery_address || "No address provided"}
-                    </Text>
-                    {parcels.map((p) => (
-                      <View
-                        key={p.id}
-                        style={{
-                          gap: 9,
-                          padding: 14,
-                          borderRadius: 19,
-                          backgroundColor: "#f4f7fc",
-                        }}
-                      >
-                        <Text style={s.title}>
-                          {p.shop} · {labels[p.status]}
-                        </Text>
-                        <CopyId value={p.code} />
-                        <Progress stage={p.status} />
-                        <Pressable
-                          style={s.link}
-                          onPress={() =>
-                            router.push(
-                              ("/parcel?id=" +
-                                p.order_id +
-                                "&parcel=" +
-                                p.id) as never,
-                            )
-                          }
-                        >
-                          <Ionicons
-                            name="map-outline"
-                            size={18}
-                            color="white"
-                          />
-                          <Text style={{ ...s.title, color: "white" }}>
-                            {p.status === "arrived"
-                              ? "Review and confirm delivery"
-                              : p.status === "delivered"
-                                ? "View delivery history"
-                                : "Track package"}
-                          </Text>
-                        </Pressable>
-                      </View>
-                    ))}
-                    {!parcels.length && (
-                      <Text style={s.meta}>
-                        Tracking will appear here when a parcel is available.
-                      </Text>
-                    )}
-                    <Help id={o.id} />
-                  </>
-                )}
-              </A.View>
-            );
-          })}
-        </ScrollView>
-      </View>
+      )}
+      {purchase ? (
+        renderOrders(group)
+      ) : (
+        <OrderPager swipe={swipe}>{renderOrders}</OrderPager>
+      )}
     </SafeAreaView>
   );
 }
