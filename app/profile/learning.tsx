@@ -89,7 +89,7 @@ export default function Learning() {
       {items.map(item => <View key={item.id} style={s.course}>
         {item.image ? <Image source={{ uri: item.image }} style={s.thumb} /> : <View style={[s.thumb, s.placeholder]}><Ionicons name="school-outline" size={23} color={colors.blue} /></View>}
         <View style={s.courseCopy}>
-          <Text style={s.courseTitle}>{item.title}</Text>
+          <Text onPress={()=>router.push(("/lesson?id="+item.id) as never)} style={s.courseTitle}>{item.title}</Text>
           <Text style={s.meta}>{item.meta || "Tutorial"}</Text>
           <View style={s.progressTrack}><View style={[s.progress, { width: `${item.progress}%` }]} /></View>
           <Text style={s.progressText}>{item.progress}% complete{item.completedAt ? " · Completed" : ""}</Text>

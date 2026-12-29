@@ -7,79 +7,13 @@ import { Text, View, ScrollView } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { supabase } from "../supabase";
 import { useCachedRows } from "../data/screenCache";
-import { Reaction } from "./ReactionPack";
 import { Image } from "./DeviceImage";
 import { Btn, ui } from "./OrderKit";
 import { Dialog } from "./Dialogs";
 import { MediaPreview, isVideoMedia } from "./MediaPreview";
 import { ProductThumb } from "./DeliveryHub";
-export const templates = [
-  "All phone repairs",
-  "Samsung repairs",
-  "Apple repairs",
-  "Laptop repairs",
-  "Tablet repairs",
-  "Accessories & setup",
-  "Screen replacement",
-  "Battery replacement",
-  "Charging port repair",
-  "Camera replacement",
-  "Water damage assessment",
-  "Speaker repair",
-  "iPhone account recovery",
-  "Data transfer",
-  "Laptop keyboard replacement",
-  "SSD upgrade",
-  "Screen protector installation",
-  "Device diagnostics",
-];
-export function Art({
-  title,
-  image,
-  cover = false,
-}: {
-  title: string;
-  image?: string;
-  cover?: boolean;
-}) {
-  const i = templates.indexOf(title);
-  const [failed, setFailed] = useState<string>();
-  const dimensions = cover
-    ? { width: "100%" as const, aspectRatio: 1.65, borderRadius: 14 }
-    : { width: 68, height: 68, borderRadius: 15 };
-  return image && failed !== image ? (
-    <Image
-      source={{ uri: image }}
-      style={dimensions}
-      resizeMode="cover"
-      onError={() => setFailed(image)}
-    />
-  ) : (
-    <View
-      style={{
-        backgroundColor: ["#fff4dc", "#e5edff", "#e0f8ec", "#ffeaf6"][
-          Math.max(i, 0) % 4
-        ],
-        ...dimensions,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Reaction
-        index={
-          [17, 3, 1, 2, 8, 9, 13, 0, 15, 10, 11, 12, 16, 5, 14, 4, 6, 7][i] ??
-          17
-        }
-        size={54}
-      />
-    </View>
-  );
-}
-export function cost(o: any) {
-  return o.low
-    ? "GH₵ " + o.low + (o.high ? " – " + o.high : "")
-    : "Contact for price";
-}
+import { Art, cost } from "./ServiceArt";
+export { Art, cost, templates } from "./ServiceArt";
 export function Offers({
   owner,
   market = false,

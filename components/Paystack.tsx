@@ -20,11 +20,11 @@ async function payment(body: Record<string, unknown>) {
 export function Paystack({
   order,
   total,
-  live = false,
+  demo=false,live = false,
 }: {
   order?: string;
   total?: number;
-  live?: boolean;
+  demo?:boolean; live?: boolean;
 }) {
   const uid = useAuth().session?.user.id;
   const key = "paystack-ref:" + uid + ":" + (order || "coins");
@@ -140,7 +140,7 @@ export function Paystack({
           size={22}
         />
         <Text style={[s.title, { flex: 1 }]}>
-          {order ? "Order payment" : "Live coins · " + (state?.coins || 0)}
+          {demo?"Lesson access":order ? "Order payment" : "Live coins · " + (state?.coins || 0)}
         </Text>
       </View>
       {!order && (
@@ -169,7 +169,7 @@ export function Paystack({
           </View>
         </>
       )}
-      {config?.enabled ? (
+      {config?.enabled && (!demo||config.testing) ? (
         <>
           <Text style={s.body}>
             {config.testing

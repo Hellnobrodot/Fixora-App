@@ -1,4 +1,4 @@
-import {BusinessLinks} from "../components/OrderKit"
+import {ShopMenu} from "../components/ShopMenu"
 import {read,save as snapshot,currentAccount} from "../data/device"
 import {useCachedRows} from "../data/screenCache"
 import {Image} from "../components/DeviceImage"
@@ -119,7 +119,7 @@ export default function VendorShop() {
   };
 
   if (loading) return <SafeAreaView style={styles.safe}><ActivityIndicator color={colors.blue} style={{ marginTop: 50 }} /></SafeAreaView>;
-  if (!approved) return <SafeAreaView style={styles.safe}><View style={styles.content}><View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>Shop</Text><View style={styles.spacer} /></View><View style={styles.notice}><Ionicons name="time-outline" size={30} color={colors.blue} /><Text style={styles.heading}>{error ? "Shop details unavailable" : "Vendor approval required"}</Text><Text style={styles.copy}>{error || (application?.status || application?.application_status ? "Your application is still being reviewed." : "You can set up your shop after Fixora approves your vendor application.")}</Text><Pressable onPress={() => router.push("/profile/join" as never)} style={styles.primary}><Text style={styles.primaryText}>View application</Text></Pressable></View></View></SafeAreaView>;
+  if (!approved) return <SafeAreaView style={styles.safe}><View style={styles.content}><View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>Shop</Text><ShopMenu/></View><View style={styles.notice}><Ionicons name="time-outline" size={30} color={colors.blue} /><Text style={styles.heading}>{error ? "Shop details unavailable" : "Vendor approval required"}</Text><Text style={styles.copy}>{error || (application?.status || application?.application_status ? "Your application is still being reviewed." : "You can set up your shop after Fixora approves your vendor application.")}</Text><Pressable onPress={() => router.push("/profile/join" as never)} style={styles.primary}><Text style={styles.primaryText}>View application</Text></Pressable></View></View></SafeAreaView>;
 
   const orderRows = orders.map(order => <Pressable onPress={()=>router.push(("/parcel?id="+order.id) as never)} key={order.id} style={styles.orderRow}>
     <View style={styles.orderIcon}><Ionicons name="bag-check-outline" size={17} color={colors.ink} /></View>
@@ -132,8 +132,8 @@ export default function VendorShop() {
 
   return <SafeAreaView style={styles.safe}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>{screenTitle}</Text><View style={styles.spacer} /></View>
-      <BusinessLinks/>{!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>{screenTitle}</Text><ShopMenu/></View>
+      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {activeSection === "balance" ? <SellerBalance shop={name || application?.business_name || "Seller"}/> : activeSection === "orders" ? <View style={styles.activitySection}>
         <View style={styles.activityHeading}><Text style={styles.heading}>Order activity</Text><Text style={styles.copy}>{orderCount} orders</Text></View>
         <View style={styles.periodGrid}>{[["This week", countOrdersSince(weekStart)], ["This month", countOrdersSince(monthStart)], ["This year", countOrdersSince(yearStart)]].map(([label, value]) => <View key={String(label)} style={styles.periodCard}><Text style={styles.periodValue}>{value}</Text><Text style={styles.periodLabel}>{label}</Text></View>)}</View>

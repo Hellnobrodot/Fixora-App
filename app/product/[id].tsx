@@ -1,3 +1,4 @@
+import {PrivatePrice} from "../../components/PrivatePrice"
 import {read,save} from "../../data/device"
 import {BestOffer} from "../../components/BestOffer"
 import {ProductGallery} from "../../components/ProductGallery"
@@ -356,7 +357,7 @@ export default function ProductDetails() {
             </GalleryModal>
           )}
           <View>
-{imageUrls.length ? <ProductGallery key={imageUrls.join('|')} corner={<WatchButton mode="heart" product={product.id} owner={product.seller_id}/>} photos={imageUrls} open={i=>{turn(i);openZoom(i)}}/> : <View style={[styles.imageWrap,styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44}/></View>}
+{imageUrls.length ? <ProductGallery key={imageUrls.join('|')} corner={<WatchButton mode="heart" product={product.id} owner={product.seller_id}/>} photos={imageUrls} open={i=>{turn(i);openZoom(i)}}/> : <View style={[styles.imageWrap,styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44}/><WatchButton mode="heart" product={product.id} owner={product.seller_id}/></View>}
 <View style={styles.imageHeader}>
               <IconButton name="chevron-back" onPress={() => router.back()} />
               <Pressable
@@ -373,7 +374,7 @@ export default function ProductDetails() {
             <View style={styles.titleRow}>
               <View style={styles.titleCopy}>
                 <Text style={styles.name}>{product.name}</Text>
-                <Text style={styles.price}>{formattedPrice}</Text><WatchButton mode={imageUrls.length?"tags":"all"} product={product.id} owner={product.seller_id}/>
+                <PrivatePrice key={product.id+session?.user.id} product={product} uid={session?.user.id} ready={!!preference}><Text style={styles.price}>{formattedPrice}</Text></PrivatePrice><WatchButton mode="tags" product={product.id} owner={product.seller_id}/>
               </View>
             </View>
             {(isAuction||product.stock_quantity===0)&&<View style={styles.verified}>

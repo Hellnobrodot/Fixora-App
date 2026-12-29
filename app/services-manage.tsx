@@ -1,4 +1,6 @@
-import {WatchButton} from "../components/Watching"
+import { Pressable, FlatList } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { WatchButton } from "../components/Watching";
 import { useEffect, useState } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { View, TextInput, Text } from "react-native";
@@ -21,7 +23,7 @@ export default function Services() {
     [expanded, expand] = useState(false),
     [info, type] = useState(""),
     [min, low] = useState(""),
-    [max, high] = useState(""),
+    [starting, start] = useState(false),
     [image, attach] = useState<Picker.ImagePickerAsset>(),
     [busy, wait] = useState(false),
     [allowed, approve] = useState<boolean>(),
@@ -97,13 +99,9 @@ export default function Services() {
       if (!info.trim()) throw Error("Describe what your service includes.");
       const validPrice = (value: string) =>
         /^\d+(?:\.\d{1,2})?$/.test(value) && +value > 0;
-      if ((!general || min || max) && (!validPrice(min) || +min >= 1e9))
+      if ((!general || min) && (!validPrice(min) || +min >= 1e9))
         throw Error(
           "Enter a positive price below GH₵ 1 billion with up to two decimal places.",
-        );
-      if (max && (!validPrice(max) || +max < +min || +max > 1e9))
-        throw Error(
-          "Enter a maximum at least as high as your price and up to GH₵ 1 billion.",
         );
       let url = null;
       if (image) {
@@ -123,7 +121,7 @@ export default function Services() {
         details: info.trim(),
         image: url,
         low: min ? +min : null,
-        high: max && +max > +min ? +max : null,
+        starting: !!min && starting,
       });
       if (error) throw error;
       update((x) => x + 1);
@@ -131,7 +129,7 @@ export default function Services() {
       attach(undefined);
       type("");
       low("");
-      high("");
+      start(false);
       Dialog.alert(
         "Service published",
         "Your offer is available on your profile.",
@@ -159,7 +157,8 @@ export default function Services() {
         <View style={ui.card}>
           <Art cover title={offer.title} image={offer.image} />
           <Text style={ui.title}>{offer.title}</Text>
-          <Text style={ui.accent}>{cost(offer)}</Text><WatchButton service={offer.id} owner={offer.owner_id}/>
+          <Text style={ui.accent}>{cost(offer)}</Text>
+          <WatchButton service={offer.id} owner={offer.owner_id} />
           {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
           {uid && uid === offer.owner_id && (
             <Text style={ui.meta}>
@@ -210,34 +209,65 @@ export default function Services() {
               <View style={ui.card}>
                 <Text style={ui.title}>New service</Text>
                 <Text style={ui.accent}>Service name</Text>
-                <TextInput
-                  style={ui.field}
-                  value={title}
-                  maxLength={90}
-                  placeholder="e.g. Laptop cleaning"
-                  onChangeText={pick}
-                />
-                <Btn
-                  light
-                  label={
-                    expanded ? "Hide suggestions" : "Choose a suggested name"
-                  }
-                  onPress={() => expand(!expanded)}
-                />
+                <View style={ui.row}>
+                  <TextInput
+                    style={[ui.field, { flex: 1 }]}
+                    value={title}
+                    maxLength={90}
+                    placeholder="Search or type a service"
+                    onChangeText={(v) => {
+                      pick(v);
+                      expand(true);
+                    }}
+                  />
+                  <Pressable
+                    accessibilityLabel="Browse services"
+                    onPress={() => expand(!expanded)}
+                    hitSlop={10}
+                  >
+                    <Ionicons
+                      name={expanded ? "chevron-up" : "chevron-down"}
+                      size={24}
+                    />
+                  </Pressable>
+                </View>
                 {expanded && (
-                  <View style={ui.wrap}>
-                    {templates.map((t) => (
-                      <Btn
-                        label={t}
-                        key={t}
-                        light={name !== t}
+                  <FlatList
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    style={{
+                      height: 265,
+                      borderRadius: 16,
+                      backgroundColor: "#f6f7fa",
+                    }}
+                    data={[
+                      ...templates.filter(
+                        (t) =>
+                          templates.includes(name) ||
+                          t.toLowerCase().includes(name.toLowerCase()),
+                      ),
+                      "Other",
+                    ]}
+                    keyExtractor={(t) => t}
+                    renderItem={({ item: t }) => (
+                      <Pressable
+                        style={({ pressed }) => [
+                          ui.row,
+                          {
+                            padding: 7,
+                            backgroundColor: pressed ? "#ddd" : "transparent",
+                          },
+                        ]}
                         onPress={() => {
-                          pick(t);
+                          pick(t === "Other" ? "" : t);
                           expand(false);
                         }}
-                      />
-                    ))}
-                  </View>
+                      >
+                        <Art title={t} />
+                        <Text style={[ui.accent, { flex: 1 }]}>{t}</Text>
+                      </Pressable>
+                    )}
+                  />
                 )}
                 <Art cover title={name} image={image?.uri} />
                 <View style={ui.wrap}>
@@ -261,9 +291,21 @@ export default function Services() {
                 <Text style={ui.accent}>Price in Ghana cedis</Text>
                 <Text style={ui.meta}>
                   {general
-                    ? "Leave both fields blank for “Contact for price”."
-                    : "A price is required. Add a maximum for a price range."}
+                    ? "Leave blank for contact pricing."
+                    : "Enter a price."}
                 </Text>
+                <View style={ui.wrap}>
+                  <Btn
+                    label="Fixed price"
+                    light={starting}
+                    onPress={() => start(false)}
+                  />
+                  <Btn
+                    label="Starting price"
+                    light={!starting}
+                    onPress={() => start(true)}
+                  />
+                </View>
                 <View style={ui.row}>
                   <TextInput
                     style={[ui.field, { flex: 1 }]}
@@ -271,13 +313,6 @@ export default function Services() {
                     placeholder="GH₵ Price"
                     value={min}
                     onChangeText={low}
-                  />
-                  <TextInput
-                    style={[ui.field, { flex: 1 }]}
-                    keyboardType="decimal-pad"
-                    placeholder="GH₵ Maximum"
-                    value={max}
-                    onChangeText={high}
                   />
                 </View>
                 <Btn

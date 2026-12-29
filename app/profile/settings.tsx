@@ -1,3 +1,4 @@
+import * as Updates from "expo-updates";import {Alert as UpdateAlert} from "react-native";
 import { Dialog as Alert } from "../../components/Dialogs";
 import Storage from "@react-native-async-storage/async-storage";
 import { soundKey } from "../../data/chatSound";
@@ -300,6 +301,13 @@ export default function Settings() {
           onPress={() => open("Report a problem")}
         />
       </SettingsGroup>
+      <SettingRow icon="refresh-outline" label={"Check for updates · "+(Updates.updateId?.slice(0,8)||"Built-in")} onPress={async()=>{
+try{if(!Updates.isEnabled)return UpdateAlert.alert("Updates unavailable in this build")
+const check=await Updates.checkForUpdateAsync()
+if(!check.isAvailable)return UpdateAlert.alert("Your build is up to date")
+await Updates.fetchUpdateAsync()
+UpdateAlert.alert("Update ready","Restart Fixora to apply changes.",[{text:"Later"},{text:"Restart",onPress:()=>void Updates.reloadAsync()}])
+}catch{UpdateAlert.alert("Could not check for updates","Check your connection and try again.")}}}/>
       {settingsLoading && (
         <Text style={s.meta}>Loading saved preferences…</Text>
       )}

@@ -34,7 +34,7 @@ export function target(n: Notice) {
       return "/profile/orders";
     case "sale":
       return id ? "/parcel?id=" + id : "/vendor-shop?section=orders";
-    case "watched": return "/watched";case "monetization": return "/studio?page=Monetization";case "product":
+    case "watched": return "/watched";case "monetization": return "/studio?page=Monetization";case "repeat_view":case "product":
       return "/product/" + id;
     case "profile":
       return "/profile/" + id;

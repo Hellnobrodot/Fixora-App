@@ -1,3 +1,4 @@
+import { Page } from "./OrderKit";
 import { Monetization } from "./Monetization";
 import { MediaPager } from "./MediaPager";
 import { StudioHome, PostRow, PhotoGrid, Banner, Thumb } from "./StudioMedia";
@@ -548,7 +549,6 @@ export function Studio({
         )}
         {row(Users, "Blocked accounts", control("Blocked users"))}
         <Pressable style={s.row} onPress={() => Linking.openSettings()}>
-          <Settings color={blue} />
           <Text style={s.label}>Device permissions</Text>
         </Pressable>
         {row(
@@ -559,6 +559,30 @@ export function Studio({
       </>,
     ),
   };
+  const sections = [
+    "Analytics",
+    "Top posts",
+    "Audience",
+    "Traffic sources",
+    "Live center",
+    "Inspiration",
+  ];
+  const [current, change] = useState(page);
+  if (sections.includes(page))
+    return (
+      <Page title={current} items={sections} value={current} set={change}>
+        {(key) => (
+          <>
+            {!!error && (
+              <Pressable onPress={() => update((x) => x + 1)}>
+                <Text>{error}</Text>
+              </Pressable>
+            )}
+            {content[key]}
+          </>
+        )}
+      </Page>
+    );
   const body = (
     <ScrollView
       onScroll={onScroll}
@@ -603,64 +627,17 @@ export function Studio({
         >
           {home ? "Fixora Studio" : page}
         </Text>
-        <Pressable
-          accessibilityLabel="Settings"
-          onPress={() => go("/profile/settings")}
-        >
-          <Settings color={colors.ink} />
-        </Pressable>
+        {home ? (
+          <Pressable
+            accessibilityLabel="Settings"
+            onPress={() => go("/profile/settings")}
+          >
+            <Settings color={colors.ink} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 24 }} />
+        )}
       </View>
-      {[
-        "Analytics",
-        "Top posts",
-        "Audience",
-        "Traffic sources",
-        "Live center",
-        "Inspiration",
-      ].includes(page) && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{
-            marginHorizontal: -12,
-            marginTop: -10,
-            backgroundColor: "white",
-          }}
-          contentContainerStyle={{ gap: 18, paddingHorizontal: 16 }}
-        >
-          {[
-            ["Overview", "Analytics"],
-            ["Content", "Top posts"],
-            ["Viewers", "Audience"],
-            ["Traffic", "Traffic sources"],
-            ["LIVE", "Live center"],
-            ["Inspiration", "Inspiration"],
-          ].map(([label, to]) => (
-            <Pressable
-              key={label}
-              style={{
-                paddingVertical: 11,
-                borderBottomWidth: page === to ? 2 : 0,
-                borderColor: blue,
-              }}
-              onPress={() =>
-                router.replace(
-                  ("/studio?page=" +
-                    encodeURIComponent(to) +
-                    "&days=" +
-                    days) as never,
-                )
-              }
-            >
-              <Text
-                style={[s.label, { color: page === to ? blue : "#656976" }]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
       {!!error && (
         <Pressable onPress={() => update((x) => x + 1)}>
           <Text style={{ fontFamily: "JakartaSemi" }}>{error}</Text>

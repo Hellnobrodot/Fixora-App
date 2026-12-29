@@ -1,15 +1,8 @@
-
-import {Image} from "./DeviceImage"
-import {Dialog as Alert} from "./Dialogs"
+import { Image } from "./DeviceImage";
+import { Dialog as Alert } from "./Dialogs";
 import { useState, useCallback } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
-import {
-  Text,
-  View,
-
-  StyleSheet,
-  useWindowDimensions,
-} from "react-native";
+import { Text, View, StyleSheet, useWindowDimensions } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import Motion, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { MediaPreview, isVideoMedia } from "./MediaPreview";
@@ -54,7 +47,7 @@ export function Suggestions() {
     [hidden, hide] = useState(false),
     [busy, lock] = useState(""),
     [following, store] = useState(new Set<string>());
-  const w = Math.min(249, useWindowDimensions().width * 0.60);
+  const w = Math.min(156, useWindowDimensions().width * 0.42);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -64,7 +57,14 @@ export function Suggestions() {
       ])
         .then(([rows, f]) => {
           if (live) {
-            set(rows.filter((r) => r.id !== session?.user.id && !f.has(r.id)));
+            set(
+              rows.filter(
+                (r) =>
+                  r.role === "Repairer" &&
+                  r.id !== session?.user.id &&
+                  !f.has(r.id),
+              ),
+            );
             store(f);
           }
         })
@@ -92,7 +92,7 @@ export function Suggestions() {
   if (hidden || !list.length) return null;
   return (
     <Motion.View entering={FadeInDown.duration(300)} style={s.section}>
-      <Heading name="Suggested repairers & vendors" close={() => hide(true)} />
+      <Heading name="Suggested repairers" close={() => hide(true)} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -116,12 +116,22 @@ export function Suggestions() {
               {person.photo ? (
                 <Image
                   source={{ uri: person.photo }}
-                  style={{ width: w, height: w * 0.83 }}
+                  style={{
+                    width: 82,
+                    height: 82,
+                    borderRadius: 41,
+                    alignSelf: "center",
+                    marginTop: 12,
+                  }}
                 />
               ) : (
                 <View
                   style={{
-                    height: w * 0.83,
+                    height: 82,
+                    width: 82,
+                    borderRadius: 41,
+                    alignSelf: "center",
+                    marginTop: 12,
                     backgroundColor: colors.soft,
                     justifyContent: "center",
                     alignItems: "center",
@@ -135,12 +145,11 @@ export function Suggestions() {
                 </View>
               )}
               <View style={{ padding: 12 }}>
-                <Text numberOfLines={1} style={s.heading}>
+                <Text
+                  numberOfLines={1}
+                  style={[s.heading, { textAlign: "center", fontSize: 14 }]}
+                >
                   {person.name}
-                </Text>
-                <Text style={s.sub} numberOfLines={1}>
-                  {person.role}
-                  {person.area ? " · " + person.area : ""}
                 </Text>
               </View>
             </Pressable>
@@ -164,14 +173,6 @@ export function Suggestions() {
                       ? "…"
                       : "Follow"}
                 </Text>
-              </Pressable>
-              <Pressable
-                style={s.button}
-                onPress={() =>
-                  set((old) => old.filter((r) => r.id !== person.id))
-                }
-              >
-                <Text style={s.label}>Remove</Text>
               </Pressable>
             </View>
           </Motion.View>

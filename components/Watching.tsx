@@ -1,3 +1,4 @@
+import { Art, cost } from "./ServiceArt";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useSyncExternalStore, useState } from "react";
 import { ActivityIndicator, Alert, Text, View } from "react-native";
@@ -26,7 +27,7 @@ let account = "",
   loading = false,
   failed = false,
   revision = 0;
-const pending = new Set<string>();
+const pending = new Map<string, boolean>();
 function emit() {
   revision++;
   listeners.forEach((f) => f());
@@ -48,7 +49,7 @@ async function sync(uid: string, force = false) {
   const { data, error } = await supabase
     .from("fixora_watches")
     .select(
-      "product,service,p:products(id,name,image_urls,price,currency,auction_enabled,auction_ends_at,current_bid,stock_quantity,is_active),o:service_offers(id,title,image,low,high)",
+      "product,service,p:products(id,name,image_urls,price,currency,auction_enabled,auction_ends_at,current_bid,stock_quantity,is_active),o:service_offers(id,title,image,low,high,starting)",
     )
     .order("created_at", { ascending: false });
   if (check !== version) return;
@@ -72,6 +73,7 @@ function useWatches(force = false) {
 }
 type Stat = {
   id: string;
+  likes: number;
   hot: boolean;
   ending: boolean;
   competitive: boolean;
@@ -91,11 +93,21 @@ function requestStats(id: string) {
     const ids = Array.from(queue);
     queue.clear();
     while (ids.length) {
-      const { data } = await supabase.rpc("listing_signals", {
-        ids: ids.splice(0, 100),
-      });
+      const batch = ids.splice(0, 100);
+      const [{ data }, counts] = await Promise.all([
+        supabase.rpc("listing_signals", { ids: batch }),
+        supabase.rpc("listing_stats", { ids: batch }),
+      ]);
       if (data) {
-        for (const row of data) stats.set(row.id, row);
+        for (const row of data)
+          stats.set(row.id, {
+            ...row,
+            likes: Number(
+              counts.data?.find((x: any) => x.id === row.id)?.likes ??
+                stats.get(row.id)?.likes ??
+                0,
+            ),
+          });
         emit();
       }
     }
@@ -123,13 +135,16 @@ export function WatchButton({
   );
   const stat = product ? stats.get(product) : undefined;
   const own = !!uid && owner === uid;
-  if (!id || (own && (!product || mode === "heart"))) return null;
-  const on = items.some((x) => x[field] === id),
-    key = uid + field + id;
+  if (!id || (own && !product)) return null;
+  const key = uid + field + id,
+    stored = items.some((x) => x[field] === id),
+    on = pending.get(key) ?? stored;
   async function toggle() {
     if (!uid) return router.push("/sign-in");
     if (pending.has(key)) return;
-    pending.add(key);
+    pending.set(key, !on);
+    const delta = on ? -1 : 1;
+    if (stat) stat.likes = Math.max(0, stat.likes + delta);
     emit();
     try {
       const table = supabase.from("fixora_watches");
@@ -139,10 +154,23 @@ export function WatchButton({
       if (error && error.code !== "23505") throw error;
       if (account === uid) {
         loading = false;
-        await sync(uid, true);
+        rows = on
+          ? rows.filter((x) => x[field] !== id)
+          : [
+              ...rows,
+              {
+                product: product || null,
+                service: service || null,
+                p: null,
+                o: null,
+              },
+            ];
+        void sync(uid, true);
         if (product) requestStats(product);
       }
     } catch {
+      if (stat) stat.likes = Math.max(0, stat.likes - delta);
+      if (product) requestStats(product);
       Alert.alert(
         "Couldn’t update watched items",
         "Check your connection and make sure the listing is still available.",
@@ -162,7 +190,7 @@ export function WatchButton({
         marginTop: 4,
       }}
     >
-      {mode !== "tags" && !own && (
+      {mode !== "tags" && (!own || mode === "heart") && (
         <Pressable
           disabled={own || pending.has(key)}
           accessibilityLabel={
@@ -193,6 +221,11 @@ export function WatchButton({
             color={on ? "#d31844" : "#18191b"}
             size={mode === "heart" ? 22 : 19}
           />
+          {mode === "heart" && (
+            <Text style={{ fontFamily: "JakartaSemi" }}>
+              {stat?.likes ?? Number(on)}
+            </Text>
+          )}
         </Pressable>
       )}
       {mode !== "heart" &&
@@ -299,7 +332,9 @@ export function Watched() {
                   }
                   style={{ flexDirection: "row", gap: 12, flex: 1 }}
                 >
-                  {image ? (
+                  {o ? (
+                    <Art title={o.title} image={o.image} />
+                  ) : image ? (
                     <Image
                       source={{ uri: image }}
                       style={{ width: 84, height: 99, borderRadius: 12 }}
@@ -323,9 +358,7 @@ export function Watched() {
                       {!available
                         ? "Unavailable"
                         : o
-                          ? o.low
-                            ? "From GH₵" + o.low
-                            : "Request a quote"
+                          ? cost(o)
                           : p.stock_quantity === 0
                             ? "Sold out"
                             : p.currency + " " + (p.current_bid || p.price)}
