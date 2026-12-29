@@ -1,5 +1,5 @@
 import { usePins } from "./Pins";
-import { Pin } from "lucide-react-native";
+import { UsersRound, Pin } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -371,7 +371,19 @@ function Panel({
             ) : null
           }
           renderItem={({ item: g }) => (
-            <View style={s.row}>
+            <View style={[s.row, { paddingVertical: 12 }]}>
+              <View
+                style={{
+                  width: 46,
+                  height: 46,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 18,
+                  backgroundColor: "#eaf1ff",
+                }}
+              >
+                <UsersRound size={23} color="#286af9" />
+              </View>
               <Pressable
                 style={{ flex: 1 }}
                 disabled={g.pending || busy}

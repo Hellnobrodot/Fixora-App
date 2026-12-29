@@ -1,3 +1,4 @@
+import { Promote } from "./Promote";
 import { useCallback, useState } from "react";
 import {
   Text,
@@ -283,6 +284,12 @@ export function Studio({
                 </Pressable>
               ))}
             </View>
+            {row(
+              TrendingUp,
+              "Promote",
+              "Promote",
+              "Share a post and track its performance",
+            )}
             {row(FileText, "Manage posts", "/profile/manage-posts")}
             {row(Video, "Live center", "Live center")}
             {row(Plus, "Create a post", "/profile/me?compose=1")}
@@ -303,6 +310,7 @@ export function Studio({
         )}
       </>
     ),
+    Promote: <Promote />,
     Analytics: analytics,
     "Top posts": (
       <>

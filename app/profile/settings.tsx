@@ -100,10 +100,14 @@ export default function Settings() {
   const deleteAccount = () => open("Request deletion");
   return (
     <ProfileDetailShell
-      title="Settings"
+      title="Settings and privacy"
       eyebrow="YOUR PREFERENCES"
       subtitle="Manage alerts, privacy and account access."
     >
+      <DetailSection title="Activity">
+        <SettingRow icon="time-outline" label="Activity center" meta="Watch history, comments and likes" onPress={()=>router.push("/studio?page=Activity%20center" as never)}/>
+        <SettingRow icon="shield-checkmark-outline" label="Security and permissions" meta="Devices, verification and phone permissions" onPress={()=>router.push("/studio?page=Security%20and%20permissions" as never)}/>
+      </DetailSection>
       <DetailSection title="Notifications">
         <ToggleRow icon="volume-medium" label="Message sent sound" meta="Play a soft pop after sending a message on this device." value={sound} disabled={!session} onPress={()=>{setSound(!sound);Storage.setItem(key,sound?"off":"on").catch(()=>{setSound(sound);Alert.alert("Could not save sound setting")})}}/>
         <ToggleRow

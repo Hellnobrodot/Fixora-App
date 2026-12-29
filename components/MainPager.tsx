@@ -1,3 +1,4 @@
+import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "lucide-react-native"
 import {Studio} from "./Studio"
 import {usePins} from "./Pins";import {Pin} from "lucide-react-native";import {TextInput as InboxSearch} from "react-native";
 import { messagePreview, plainNotice } from "../data/alerts";
@@ -294,7 +295,7 @@ function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; 
 }
 export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {groupCount?:number;backRef?:{current:(()=>boolean)|null};direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
   const slide = useRef(new Animated.Value(direct?0:1)).current;
-  const [tab,changeTab]=useState<"Chats"|"Groups"|"Calls">("Chats")
+  const [tab,changeTab]=useState<"Chats"|"Groups"|"Calls"|"Menu">("Chats")
   const [selected, setSelected] = useState<string | null>(initialSelected);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const user=useAuth().session?.user.id||"";
@@ -482,7 +483,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
           </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
-        {!assistantOpen && !selected && !newMessageMode && tab!=="Groups" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
+        {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="create-outline" size={21} color={colors.ink} /></Pressable>}
       </View>}
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
@@ -520,7 +521,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
           if(currentThread.current===selected)setMessages(apply)
           void loadConversations()
         }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
-      </View> : !newMessageMode&&tab==="Calls"?<RecentCalls open={onOpenProfile}/>:!newMessageMode&&tab==="Groups"?<MessageGroups onClose={()=>changeTab("Chats")}/>:<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
+      </View> : !newMessageMode&&tab==="Menu"?<InboxMenu groups={()=>changeTab("Groups")} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:!newMessageMode&&tab==="Calls"?<RecentCalls open={onOpenProfile}/>:!newMessageMode&&tab==="Groups"?<MessageGroups onClose={()=>changeTab("Chats")}/>:<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
@@ -549,9 +550,9 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
         </>}
       </ScrollView>}
       {!selected&&!assistantOpen&&!newMessageMode&&<View style={{flexDirection:"row",backgroundColor:"white",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
-        {(["Chats","Groups","Calls"] as const).map((t,i)=>{
-          const Icon=[MessageCircle,UsersRound,Phone][i],activeTab=t===tab
-          const count=i===1?groupCount:i===0?conversations.reduce((sum,x)=>sum+Number(x.unread_count||0),0):0
+        {(["Chats","Calls","Groups","Menu"] as const).map((t,i)=>{
+          const Icon=[MessageCircle,Phone,UsersRound,InboxMenuIcon][i],activeTab=t===tab
+          const count=i===2?groupCount:i===0?conversations.reduce((sum,x)=>sum+Number(x.unread_count||0),0):0
           return <Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:activeTab}} onPress={()=>changeTab(t)} style={{flex:1,alignItems:"center",gap:3}}>
             <View style={{paddingHorizontal:21,paddingVertical:5,borderRadius:20,backgroundColor:activeTab?"#deedff":"transparent"}}>
               <Icon size={22} color={activeTab?colors.blue:colors.ink}/>
@@ -649,6 +650,21 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const chatBack=useRef<(()=>boolean)|null>(null)
   const [messagesOpen, setMessagesOpen] = useState(false);
   const entry=useLocalSearchParams<{compose?:string;conversation?:string;post?:string}>()
+  const [linkedPost,setLinkedPost]=useState<any>()
+  const [excluded,exclude]=useState(new Set<string>())
+  useFocusEffect(useCallback(()=>{
+   let current=true;setLinkedPost(undefined)
+   async function resolve(){
+    const blocks=session?await supabase.rpc("fixora_boundaries"):{data:[],error:null}
+    if(!current||blocks.error)return
+    const ids=new Set<string>(blocks.data.map((x:any)=>x.blocked_id));exclude(ids)
+    if(!entry.post)return
+    const {data}=await supabase.from("posts_feed").select("*").eq("id",entry.post).maybeSingle()
+    if(current&&data&&!ids.has(data.author_id)){setLinkedPost(data);feedList.current?.scrollTo({y:0,animated:false})}
+   }
+   void resolve()
+   return()=>{current=false}
+  },[entry.post,session?.user.id]))
   const [composeOpen,setComposeOpen]=useState(entry.compose==="1");
   useEffect(()=>{if(entry.conversation){setInitialMessageRecipient(entry.conversation);setMessagesOpen(true)}},[entry.conversation]);
   const [composeFabVisible, setComposeFabVisible] = useState(true);
@@ -793,8 +809,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, [communityIsActive, offline, followingOnly, searchText, recommended, loadPage])
   const timeline = followingOnly || searchText.trim() ? feedRows : recommended;
   const linked = entry.post && !timeline.some(row => row.id === entry.post)
-    ? feedRows.find(row => row.id === entry.post) : null;
-  const posts = (linked ? [linked, ...timeline] : timeline).map(post => ({
+    ? (linkedPost?.id===entry.post?linkedPost:feedRows.find(row => row.id === entry.post)) : null;
+  const posts = (linked ? [linked, ...timeline] : timeline).filter(p=>!excluded.has(p.author_id)).map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
     name: post.full_name || post.username || "Fixora member",
@@ -945,6 +961,10 @@ function ProfilePage({ onScroll }: PageProps) {
   </ScrollView>;
 }
 
+function InboxMenu({groups,newChat}:{groups:()=>void;newChat:()=>void}){
+ const router=useRouter()
+ return <ScrollView contentContainerStyle={{padding:20,gap:8}}>{[[InboxProfile,"View profile",()=>router.push("/profile/me")],[MessageCircle,"New conversation",newChat],[UsersRound,"Groups and invitations",groups],[InboxShield,"Blocked accounts",()=>router.push("/profile/controls?page=Blocked%20users" as never)],[InboxSettings,"Settings and privacy",()=>router.push("/profile/settings")]].map(([Icon,title,press]:any)=><Pressable key={title} onPress={press} style={{flexDirection:"row",gap:14,alignItems:"center",paddingVertical:17}}><Icon size={23} color={colors.ink}/><Text style={{fontFamily:"JakartaSemi",fontSize:16,flex:1}}>{title}</Text><Ionicons name="chevron-forward" color={colors.muted} size={16}/></Pressable>)}</ScrollView>
+}
 function MorePage({onScroll}:PageProps){return <Studio onScroll={onScroll}/>}
 
 const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.card }, root: { flex: 1 }, viewport: { flex: 1, overflow: "hidden" }, track: { flexDirection: "row", height: "100%" }, page: { flexShrink: 0, height: "100%" } });

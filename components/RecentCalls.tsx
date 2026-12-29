@@ -1,3 +1,11 @@
+import Storage from "@react-native-async-storage/async-storage";
+import { ArrowLeft, Star } from "lucide-react-native";
+import { Modal, Alert } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  getOrCreateConversation,
+  listMessageRecipients,
+} from "../data/fixoraRepository";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Text, TextInput, View, StyleSheet } from "react-native";
 import {
@@ -32,6 +40,54 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
     [limit, show] = useState(80),
     [more, allow] = useState(false);
   const dial = useDial();
+  const [favorites, star] = useState<string[]>([]),
+    [picker, selectMode] = useState<"Audio" | "Video" | null>(null),
+    [people, showPeople] = useState<Person[]>([]),
+    [term, type] = useState("");
+  const key = "call-favorites:" + uid;
+  useEffect(() => {
+    let ok = true;
+    star([]);
+    if (uid)
+      Storage.getItem(key)
+        .then((x) => {
+          if (ok && x) star(JSON.parse(x));
+        })
+        .catch(() => {});
+    return () => {
+      ok = false;
+    };
+  }, [key]);
+  useEffect(() => {
+    let ok = true;
+    if (!picker) return;
+    const timer = setTimeout(
+      () =>
+        listMessageRecipients(term)
+          .then((x) => {
+            if (ok) showPeople(x);
+          })
+          .catch(() => {
+            if (ok) Alert.alert("Could not load contacts");
+          }),
+      150,
+    );
+    return () => {
+      clearTimeout(timer);
+      ok = false;
+    };
+  }, [term, picker]);
+  function toggle(id: string) {
+    const next = favorites.includes(id)
+      ? favorites.filter((x) => x !== id)
+      : [...favorites, id];
+    star(next);
+    Storage.setItem(key, JSON.stringify(next)).catch(() => {
+      star(favorites);
+      Alert.alert("Could not save favourites");
+    });
+  }
+
   useEffect(() => {
     if (!uid) return;
     let live = true,
@@ -93,6 +149,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
         const status = describeCall(c, uid || "", now);
         return (
           (filter === "All" ||
+            (filter === "Favourites" && favorites.includes(c.person.id)) ||
             (filter === "Missed" && status.missed && !status.mine) ||
             (filter === "Video" && c.video) ||
             (filter === "Voice" && !c.video)) &&
@@ -102,142 +159,246 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             .includes(query.toLowerCase().trim())
         );
       }),
-    [query, rows, now, filter, uid],
+    [query, rows, now, filter, uid, favorites],
   );
   return (
-    <FlatList
-      style={{ flex: 1 }}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
-      ListHeaderComponent={
-        <View style={{ gap: 14, paddingTop: 8 }}>
-          <View
-            style={[
-              s.row,
-              {
-                backgroundColor: "#f4f5f7",
-                borderRadius: 24,
-                paddingHorizontal: 16,
-              },
-            ]}
-          >
-            <Search size={17} color="#697180" />
-            <TextInput
-              style={{ flex: 1, height: 44 }}
-              value={query}
-              onChangeText={search}
-              placeholder="Search calls"
-            />
-          </View>
+    <>
+      <Modal
+        visible={!!picker}
+        animationType="slide"
+        onRequestClose={() => selectMode(null)}
+      >
+        <SafeAreaView style={{ flex: 1, padding: 18, gap: 16 }}>
           <View style={s.row}>
-            {["All", "Missed", "Video", "Voice"].map((k) => (
+            <Pressable hitSlop={12} onPress={() => selectMode(null)}>
+              <ArrowLeft />
+            </Pressable>
+            <Text style={s.title}>{picker} call</Text>
+          </View>
+          <TextInput
+            autoFocus
+            value={term}
+            onChangeText={type}
+            placeholder="Search Fixora members"
+            style={{
+              backgroundColor: "#f0f3fa",
+              borderRadius: 22,
+              padding: 14,
+            }}
+          />
+          <FlatList
+            data={people}
+            keyExtractor={(x) => x.id}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) => (
               <Pressable
-                key={k}
-                accessibilityState={{ selected: filter === k }}
-                onPress={() => pick(k)}
-                style={{
-                  paddingVertical: 9,
-                  paddingHorizontal: 13,
-                  borderRadius: 22,
-                  backgroundColor: filter === k ? "#deedff" : "#f4f5f7",
+                style={[s.row, { paddingVertical: 12 }]}
+                onPress={async () => {
+                  const video = picker === "Video";
+                  selectMode(null);
+                  try {
+                    await getOrCreateConversation(item.id);
+                    await dial(item, video);
+                  } catch {
+                    Alert.alert("Could not connect this call");
+                  }
                 }}
               >
-                <Text
+                {item.avatar_url ? (
+                  <Image source={{ uri: item.avatar_url }} style={s.avatar} />
+                ) : (
+                  <UserRound size={24} />
+                )}
+                <Text style={[s.title, { flex: 1 }]}>
+                  {item.full_name || item.username}
+                </Text>
+                {picker === "Video" ? <Video /> : <Phone />}
+              </Pressable>
+            )}
+          />
+        </SafeAreaView>
+      </Modal>
+      <FlatList
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
+        ListHeaderComponent={
+          <View style={{ gap: 14, paddingTop: 8 }}>
+            <View
+              style={[
+                s.row,
+                {
+                  backgroundColor: "#f4f5f7",
+                  borderRadius: 24,
+                  paddingHorizontal: 16,
+                },
+              ]}
+            >
+              <Search size={17} color="#697180" />
+              <TextInput
+                style={{ flex: 1, height: 44 }}
+                value={query}
+                onChangeText={search}
+                placeholder="Search calls"
+              />
+            </View>
+            <View style={s.row}>
+              {(["Audio", "Video", "Favourites"] as const).map((label, i) => {
+                const Icon = [Phone, Video, Star][i];
+                return (
+                  <Pressable
+                    key={label}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      gap: 8,
+                      paddingVertical: 16,
+                      backgroundColor: label === filter ? "#deedff" : "#f4f6fa",
+                      borderRadius: 17,
+                    }}
+                    onPress={() => {
+                      if (label === "Favourites")
+                        pick(filter === label ? "All" : label);
+                      else {
+                        showPeople([]);
+                        type("");
+                        selectMode(label);
+                      }
+                    }}
+                  >
+                    <Icon color={colors.ink} size={21} />
+                    <Text style={{ fontSize: 12, fontFamily: "JakartaSemi" }}>
+                      {i === 2 ? label : label + " call"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={s.row}>
+              {["All", "Missed", "Video", "Voice"].map((k) => (
+                <Pressable
+                  key={k}
+                  accessibilityState={{ selected: filter === k }}
+                  onPress={() => pick(k)}
                   style={{
-                    fontFamily: "JakartaSemi",
-                    fontSize: 13,
-                    color: filter === k ? colors.blue : colors.ink,
+                    paddingVertical: 9,
+                    paddingHorizontal: 13,
+                    borderRadius: 22,
+                    backgroundColor: filter === k ? "#deedff" : "#f4f5f7",
                   }}
                 >
-                  {k}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={[s.title, { fontSize: 19, marginBottom: 6 }]}>
-            Recent
-          </Text>
-          {error && <Text>Couldn’t refresh calls.</Text>}
-        </View>
-      }
-      data={filtered}
-      keyExtractor={(c) => c.id}
-      ListEmptyComponent={
-        <Text style={{ paddingVertical: 24, color: colors.muted }}>
-          No matching calls yet.
-        </Text>
-      }
-      ListFooterComponent={
-        more ? (
-          <Pressable onPress={() => show(Math.min(limit + 100, 1000))}>
-            <Text style={{ color: colors.blue, padding: 16 }}>
-              Earlier calls
-            </Text>
-          </Pressable>
-        ) : null
-      }
-      renderItem={({ item: c }) => {
-        const { mine, missed, detail } = describeCall(c, uid || "", now),
-          person = c.person,
-          name = person.full_name || person.username || "Fixora member",
-          date = new Date(c.created_at);
-        const Direction = mine
-            ? PhoneOutgoing
-            : missed
-              ? PhoneMissed
-              : PhoneIncoming,
-          Icon = c.video ? Video : Phone;
-        return (
-          <View style={[s.row, { paddingVertical: 12 }]}>
-            <Pressable
-              onPress={() => open(person.id)}
-              style={[s.row, { flex: 1 }]}
-            >
-              {person.avatar_url ? (
-                <Image source={{ uri: person.avatar_url }} style={s.avatar} />
-              ) : (
-                <View style={s.avatar}>
-                  <UserRound size={24} color={colors.blue} />
-                </View>
-              )}
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text
-                  numberOfLines={1}
-                  style={[s.title, missed && !mine && { color: "#cc294b" }]}
-                >
-                  {name}
-                </Text>
-                <View style={s.row}>
-                  <Direction
-                    color={missed && !mine ? "#cc294b" : "#66707e"}
-                    size={15}
-                  />
-                  <Text style={{ flex: 1, fontSize: 13, color: "#626c7b" }}>
-                    {detail} ·{" "}
-                    {date.toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                    ,{" "}
-                    {date.toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                  <Text
+                    style={{
+                      fontFamily: "JakartaSemi",
+                      fontSize: 13,
+                      color: filter === k ? colors.blue : colors.ink,
+                    }}
+                  >
+                    {k}
                   </Text>
-                </View>
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityLabel={(c.video ? "Video call " : "Call ") + name}
-              onPress={() => dial(person, c.video)}
-              style={{ padding: 10 }}
-            >
-              <Icon color={colors.ink} size={22} />
-            </Pressable>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[s.title, { fontSize: 19, marginBottom: 6 }]}>
+              {filter === "Favourites" ? "Favourites" : "Recent"}
+            </Text>
+            {error && <Text>Couldn’t refresh calls.</Text>}
           </View>
-        );
-      }}
-    />
+        }
+        data={filtered}
+        keyExtractor={(c) => c.id}
+        ListEmptyComponent={
+          <Text style={{ paddingVertical: 24, color: colors.muted }}>
+            No matching calls yet.
+          </Text>
+        }
+        ListFooterComponent={
+          more ? (
+            <Pressable onPress={() => show(Math.min(limit + 100, 1000))}>
+              <Text style={{ color: colors.blue, padding: 16 }}>
+                Earlier calls
+              </Text>
+            </Pressable>
+          ) : null
+        }
+        renderItem={({ item: c }) => {
+          const { mine, missed, detail } = describeCall(c, uid || "", now),
+            person = c.person,
+            name = person.full_name || person.username || "Fixora member",
+            date = new Date(c.created_at);
+          const Direction = mine
+              ? PhoneOutgoing
+              : missed
+                ? PhoneMissed
+                : PhoneIncoming,
+            Icon = c.video ? Video : Phone;
+          return (
+            <View style={[s.row, { paddingVertical: 12 }]}>
+              <Pressable
+                onPress={() => open(person.id)}
+                style={[s.row, { flex: 1 }]}
+              >
+                {person.avatar_url ? (
+                  <Image source={{ uri: person.avatar_url }} style={s.avatar} />
+                ) : (
+                  <View style={s.avatar}>
+                    <UserRound size={24} color={colors.blue} />
+                  </View>
+                )}
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[s.title, missed && !mine && { color: "#cc294b" }]}
+                  >
+                    {name}
+                  </Text>
+                  <View style={s.row}>
+                    <Direction
+                      color={missed && !mine ? "#cc294b" : "#66707e"}
+                      size={15}
+                    />
+                    <Text style={{ flex: 1, fontSize: 13, color: "#626c7b" }}>
+                      {detail} ·{" "}
+                      {date.toLocaleDateString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                      })}
+                      ,{" "}
+                      {date.toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+              <Pressable
+                hitSlop={5}
+                accessibilityLabel="Toggle favourite"
+                onPress={() => toggle(person.id)}
+              >
+                <Star
+                  size={19}
+                  fill={
+                    favorites.includes(person.id) ? colors.blue : "transparent"
+                  }
+                  color={
+                    favorites.includes(person.id) ? colors.blue : "#97a2b5"
+                  }
+                />
+              </Pressable>
+              <Pressable
+                accessibilityLabel={(c.video ? "Video call " : "Call ") + name}
+                onPress={() => dial(person, c.video)}
+                style={{ padding: 10 }}
+              >
+                <Icon color={colors.ink} size={22} />
+              </Pressable>
+            </View>
+          );
+        }}
+      />
+    </>
   );
 }
 const s = StyleSheet.create({
