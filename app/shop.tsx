@@ -315,7 +315,7 @@ export default function Shop() {
           <IconButton name="chevron-back" onPress={() => router.back()} />
           <Text style={s.title}>Shop</Text>
           <View style={{ flexDirection: "row", gap: 2 }}>
-            <IconButton name="eye" onPress={()=>router.push("/watched" as never)}/>{seller && (
+            <IconButton name="heart" onPress={()=>router.push("/watched" as never)}/>{seller && (
               <IconButton
                 name="storefront-outline"
                 onPress={() => router.push("/vendor-shop" as never)}

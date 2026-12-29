@@ -1,3 +1,4 @@
+import {ProductGallery} from "../../components/ProductGallery"
 import {Image} from "../../components/DeviceImage"
 import {Dialog as Alert} from "../../components/Dialogs"
 import { DeviceField } from "../../components/DeviceField";
@@ -406,19 +407,8 @@ export default function CreateProduct() {
           </View>
           <Text style={styles.count}>{assets.length}/4</Text>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.previews}
-        >
-          {assets.map((asset, index) => (
-            <Image
-              key={`${asset.uri}-${index}`}
-              source={{ uri: asset.uri }}
-              style={styles.preview}
-            />
-          ))}
-          <Pressable
+        <View>{assets.length>0&&<ProductGallery key={assets.map(x=>x.uri).join('|')} photos={assets.map(x=>x.uri)} cover={i=>setAssets(old=>[old[i],...old.filter((_,n)=>n!==i)])}/>}
+<Pressable
             onPress={() => void choosePhotos()}
             style={styles.addPhoto}
           >
@@ -427,7 +417,7 @@ export default function CreateProduct() {
               {assets.length ? "Change photos" : "Choose photos"}
             </Text>
           </Pressable>
-        </ScrollView>
+        </View>
         {!!error && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}

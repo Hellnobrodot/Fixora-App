@@ -64,3 +64,4 @@ test('new repair and delivery alerts preserve the exact request ID',()=>{
 test('order support notices open the matching case history',()=>{
  for(const kind of ['repair','order','delivery'])assert.equal(target({entity_type:'support_'+kind,entity_id:'id'}),'/report-order?kind='+kind+'&id=id')
 })
+test("offer alerts open the offer inbox",()=>assert.equal(target({entity_type:"best_offer",entity_id:"b"}),"/offers"));

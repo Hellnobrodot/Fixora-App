@@ -39,7 +39,9 @@ type CartEntry = {
   } | null;
 };
 
+import {usePreference} from "../data/paymentPreference"
 export default function Cart() {
+  const {selected}=usePreference()
   const router = useRouter();
   const [basket,setCart,cached,uid]=useCachedRows<CartEntry>("cart"); const cart=basket.filter(row=>!uid||row.product?.seller_id!==uid);
   const [loading, setLoading] = useState(!cached);
@@ -278,7 +280,7 @@ export default function Cart() {
             </View>
             <Pressable
               disabled={Boolean(busyId) || blocked}
-              onPress={() => router.push("/checkout" as never)}
+              onPress={() => router.push((selected?"/checkout":"/profile/payments") as never)}
               style={({ pressed }) => [
                 s.cta,
                 (blocked || pressed) && s.pressed,

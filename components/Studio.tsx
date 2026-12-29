@@ -511,7 +511,7 @@ export function Studio({
       <>
         {row(History, "Watch history", "Watch history", "Videos only")}
         {row(
-          Eye,
+          Heart,
           "Watched items",
           "/watched",
           "Products, auctions and services",

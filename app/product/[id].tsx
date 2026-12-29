@@ -1,3 +1,6 @@
+import {read,save} from "../../data/device"
+import {BestOffer} from "../../components/BestOffer"
+import {ProductGallery} from "../../components/ProductGallery"
 import {WatchButton} from "../../components/Watching"
 import { Modal as GalleryModal, FlatList as GalleryList } from "react-native";
 import { Image } from "../../components/DeviceImage";
@@ -83,7 +86,7 @@ export default function ProductDetails() {
 
   const [zoom, openZoom] = useState<number | null>(null);
   const [slide, turn] = useState(0);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
   const { width } = useWindowDimensions();
 
   useEffect(() => {
@@ -97,7 +100,7 @@ export default function ProductDetails() {
     setLoading(true);
     setProduct(productCache.find((p) => p.id === id) || null);
     setActionError("");
-    setActiveImageIndex(0);
+
     getProduct(String(id))
       .then((row) => {
         if (active) setProduct(row as Product | null);
@@ -118,6 +121,12 @@ export default function ProductDetails() {
     };
   }, [id]);
 
+  useEffect(()=>{
+    if(!product||product.id!==id||!session?.user.id)return
+    const {name,price,currency,image_urls,seller_id}=product
+    save("recentListings",[{id,name,price,currency,image_urls,seller_id},...(read<Product[]>("recentListings")||[]).filter(x=>x.id!==id)].slice(0,40),session.user.id)
+  },[product?.id,id,session?.user.id])
+  const related=productCache.filter(x=>x.id!==id&&x.category===product?.category&&x.stock_quantity!==0).slice(0,8)
   const isAuction = Boolean(
     product?.auction_enabled || product?.listing_type === "auction",
   );
@@ -219,7 +228,7 @@ export default function ProductDetails() {
       setActionError("This product is not available to order yet.");
       return;
     }
-    setAdding(true);
+    if(buy&&!preference)return router.push("/profile/payments");setAdding(true);
     setActionError("");
     try {
       await addCartItem(product.id);
@@ -348,48 +357,9 @@ export default function ProductDetails() {
               </View>
             </GalleryModal>
           )}
-          <View style={styles.imageWrap}>
-            {imageUrls.length ? (
-              <ScrollView
-                horizontal
-                pagingEnabled
-                scrollEnabled={imageUrls.length > 1}
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(event) =>
-                  setActiveImageIndex(
-                    width > 0
-                      ? Math.round(event.nativeEvent.contentOffset.x / width)
-                      : 0,
-                  )
-                }
-              >
-                {imageUrls.map((uri, index) => (
-                  <Pressable
-                    key={index}
-                    onPress={() => {
-                      turn(index);
-                      openZoom(index);
-                    }}
-                  >
-                    <Image
-                      source={{ uri }}
-                      style={[styles.image, { width }]}
-                      resizeMode="cover"
-                    />
-                  </Pressable>
-                ))}
-              </ScrollView>
-            ) : (
-              <View style={[styles.image, styles.imagePlaceholder]}>
-                <Ionicons name="cube-outline" size={44} color={colors.muted} />
-              </View>
-            )}
-            <CarouselIndicator
-              count={imageUrls.length}
-              index={activeImageIndex}
-              style={styles.imageCarouselDots}
-            />
-            <View style={styles.imageHeader}>
+          <View>
+{imageUrls.length ? <ProductGallery key={imageUrls.join('|')} photos={imageUrls} open={i=>{turn(i);openZoom(i)}}/> : <View style={[styles.imageWrap,styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44}/></View>}
+<View style={styles.imageHeader}>
               <IconButton name="chevron-back" onPress={() => router.back()} />
               <Pressable
                 accessibilityLabel="View cart"
@@ -555,8 +525,14 @@ export default function ProductDetails() {
                 </View>
               ) : null}
             </View>
-            <Text style={styles.heading}>About this item</Text>
+            {!isAuction&&product.stock_quantity!==0&&product.seller_id!==session?.user.id&&<BestOffer key={product.id} item={product} signed={!!session} ready={!!preference}/> }<Text style={styles.heading}>About this item</Text>
             <Text style={styles.body}>{description}</Text>
+            {!!related.length&&<><Text style={styles.heading}>More like this</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12}}>
+            {related.map(p=><Pressable key={p.id} style={{width:140,gap:6}} onPress={()=>router.push(('/product/'+p.id) as never)}>
+            <Image source={{uri:p.image_urls?.[0]}} resizeMode="contain" style={{height:140,width:140,backgroundColor:'#f6f7f9',borderRadius:16}}/>
+            <Text numberOfLines={2}>{p.name}</Text><Text style={{fontFamily:'JakartaBold'}}>{p.currency} {p.current_bid||p.price}</Text><WatchButton product={p.id} owner={p.seller_id}/></Pressable>)}
+            </ScrollView></>}
             {specs.length ? (
               <>
                 <Text style={styles.heading}>Specifications</Text>
@@ -610,7 +586,7 @@ export default function ProductDetails() {
               disabled={auctionEnded || !hasAuctionEnd}
               onPress={() => {
                 setActionError("");
-                showBid(true);
+                if(!session)return router.push("/sign-in");if(!preference)return router.push("/profile/payments");showBid(true);
               }}
               style={[
                 styles.placeBidButton,

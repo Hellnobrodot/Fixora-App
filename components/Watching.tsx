@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useSyncExternalStore, useState } from "react";
 import { ActivityIndicator, Alert, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -69,6 +70,34 @@ function useWatches(force = false) {
   );
   return { uid, items: uid === account ? rows : [] };
 }
+type Stat = {
+  id: string;
+  likes: number;
+  discount: boolean;
+  scarce: boolean;
+  fresh: boolean;
+};
+const stats = new Map<string, Stat>();
+const queue = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+function requestStats(id: string) {
+  queue.add(id);
+  if (timer) return;
+  timer = setTimeout(async () => {
+    timer = undefined;
+    const ids = Array.from(queue);
+    queue.clear();
+    while (ids.length) {
+      const { data } = await supabase.rpc("listing_stats", {
+        ids: ids.splice(0, 100),
+      });
+      if (data) {
+        for (const row of data) stats.set(row.id, row);
+        emit();
+      }
+    }
+  }, 40);
+}
 export function WatchButton({
   product,
   service,
@@ -82,7 +111,14 @@ export function WatchButton({
   const router = useRouter(),
     field = product ? "product" : "service",
     id = product || service;
-  if (!id || (owner === uid && uid)) return null;
+  useFocusEffect(
+    useCallback(() => {
+      if (product) requestStats(product);
+    }, [product]),
+  );
+  const stat = product ? stats.get(product) : undefined;
+  const own = !!uid && owner === uid;
+  if (!id || (!product && own)) return null;
   const on = items.some((x) => x[field] === id),
     key = uid + field + id;
   async function toggle() {
@@ -94,11 +130,12 @@ export function WatchButton({
       const table = supabase.from("fixora_watches");
       const { error } = on
         ? await table.delete().eq(field, id!)
-        : await table.insert(product ? {product} : {service: id!});
+        : await table.insert(product ? { product } : { service: id! });
       if (error && error.code !== "23505") throw error;
       if (account === uid) {
         loading = false;
         await sync(uid, true);
+        if (product) requestStats(product);
       }
     } catch {
       Alert.alert(
@@ -111,40 +148,80 @@ export function WatchButton({
     }
   }
   return (
-    <Pressable
-      onPress={(e) => {
-        e.stopPropagation();
-        void toggle();
-      }}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
+    <View
       style={{
-        backgroundColor: on ? colors.blue : "#edf4ff",
-        borderRadius: 20,
-        alignSelf: "flex-start",
-        paddingHorizontal: 11,
-        minHeight: 36,
-        marginTop: 6,
-        gap: 6,
         flexDirection: "row",
         alignItems: "center",
+        flexWrap: "wrap",
+        gap: 5,
+        marginTop: 4,
       }}
     >
-      <FilledIcon
-        name={on ? "checkmark-circle" : "eye"}
-        color={on ? "white" : colors.blue}
-        size={17}
-      />
-      <Text
+      <Pressable
+        disabled={own || pending.has(key)}
+        accessibilityLabel={
+          own
+            ? "Likes"
+            : on
+              ? "Remove from watched items"
+              : "Add to watched items"
+        }
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        onPress={(e) => {
+          e.stopPropagation();
+          void toggle();
+        }}
         style={{
-          fontFamily: "JakartaBold",
-          fontSize: 13,
-          color: on ? "white" : "#175ac2",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          minHeight: 38,
+          paddingHorizontal: 10,
+          backgroundColor: "#f4f4f6",
+          borderRadius: 22,
         }}
       >
-        {pending.has(key) ? "Saving…" : on ? "Watching" : "Watch"}
-      </Text>
-    </Pressable>
+        <Ionicons
+          name={on ? "heart" : "heart-outline"}
+          color={on ? "#d31844" : "#18191b"}
+          size={19}
+        />
+        {product && (
+          <Text style={{ fontFamily: "JakartaBold", fontSize: 12 }}>
+            {stat?.likes ?? (on ? 1 : 0)}
+          </Text>
+        )}
+      </Pressable>
+      {stat &&
+        [
+          [stat.discount, "Price drop", "#08744e"],
+          [stat.scarce, "Almost gone", "#b63916"],
+          [
+            stat.fresh && !stat.discount && !stat.scarce,
+            "Newly listed",
+            "#222",
+          ],
+        ].map(([yes, label, color]) =>
+          yes ? (
+            <Text
+              key={String(label)}
+              style={{
+                overflow: "hidden",
+                borderRadius: 12,
+                paddingHorizontal: 9,
+                paddingVertical: 5,
+                color: "white",
+                fontFamily: "JakartaBold",
+                fontSize: 10,
+                backgroundColor: String(color),
+              }}
+            >
+              {String(label)}
+            </Text>
+          ) : null,
+        )}
+    </View>
   );
 }
 export function Watched() {
@@ -204,7 +281,7 @@ export function Watched() {
               Nothing here yet
             </Text>
             <Text style={{ fontFamily: "JakartaSemi", fontSize: 14 }}>
-              Tap Watch on a product or service.
+              Tap the heart on a product or service.
             </Text>
           </View>
         )

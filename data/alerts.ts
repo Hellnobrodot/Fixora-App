@@ -26,8 +26,10 @@ export function target(n: Notice) {
       return id ? "/delivery?request=" + id : "/delivery";
     case "live":
       return "/community?live=" + id;
+    case "best_offer": return "/offers";
     case "parcel":
     case "order":
+      if(n.message?.startsWith("Offer accepted.")) return "/profile/orders";
       if (id) return "/parcel?id=" + id;
       return "/profile/orders";
     case "sale":

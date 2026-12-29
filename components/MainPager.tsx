@@ -197,7 +197,8 @@ function HomePage({ onScroll }: PageProps) {
       .then(productRows => {
         if (!active) return;
 
-        setProducts(productRows as any[]);
+        const seen=new Set();const ranked=(productRows as any[]).filter(p=>p.stock_quantity!==0&&p.seller_id!==session?.user.id).sort((a,b)=>Number(a.name.startsWith("Test ·"))-Number(b.name.startsWith("Test ·"))||Number(b.bid_count||0)-Number(a.bid_count||0));
+ const varied=ranked.filter(p=>!seen.has(p.category)&&seen.add(p.category));setProducts([...varied,...ranked.filter(p=>!varied.includes(p))]);
       })
       .catch(error => console.warn("Home listings unavailable:", error instanceof Error ? error.message : error));
     return () => { active = false; };
@@ -229,8 +230,8 @@ function HomePage({ onScroll }: PageProps) {
     </View>
     <View style={homeTileStyles.tileRow}>{homeCategoryTiles.slice(3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
     {products.length > 0 && <View style={homeStyles.popularSection}>
-      <Pressable onPress={()=>router.push("/shop")}><SectionTitle title="Shop listings" action="Shop" /></Pressable>
-      <View style={homeStyles.productRow}>{products.slice(0, 10).map(product => {
+      <Pressable onPress={()=>router.push("/shop")}><SectionTitle title="Suggested for you" action="Shop" /></Pressable>
+      <View style={homeStyles.productRow}>{products.slice(0, 12).map(product => {
         const image = product.image_url || product.image || product.image_urls?.[0];
         return <Pressable key={String(product.id)} onPress={() => router.push(("/product/" + product.id) as never)} style={homeStyles.product}>
           {image ? <Image source={{ uri: image }} style={homeStyles.productImage} resizeMode="cover" /> : <View style={[homeStyles.productImage, homeStyles.listImageEmpty]}><Ionicons name="cube-outline" size={25} color={colors.muted} /></View>}
@@ -523,7 +524,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
           if(currentThread.current===selected)setMessages(apply)
           void loadConversations()
         }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
-      </View> : !newMessageMode&&tab==="Menu"?<InboxMenu groups={()=>changeTab("Groups")} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:!newMessageMode&&tab==="Calls"?<RecentCalls open={onOpenProfile}/>:!newMessageMode&&tab==="Groups"?<MessageGroups onClose={()=>changeTab("Chats")}/>:<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
+      </View> : !newMessageMode&&tab==="Menu"?<InboxMenu groups={()=>changeTab("Groups")} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:!newMessageMode&&tab==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:!newMessageMode&&tab==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups onClose={()=>changeTab("Chats")}/></View>:<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
@@ -899,9 +900,9 @@ function ProfilePage({ onScroll }: PageProps) {
   const [approvedRoles, setApprovedRoles] = useState<Array<"vendor" | "repairer">>(()=>read<Array<"vendor"|"repairer">>("menu-roles")||[]);
   const [roleCheckLoaded, setRoleCheckLoaded] = useState(false);
   const [error, setError] = useState("");
-  const profileRoutes = ["/profile/orders", "/watched","/profile/learning", "/profile/saved", "/profile/payments", "/profile/help"];
-  const items = ["Orders","Watched items", "My learning", "Saved posts", "Payment methods", "Help & support"];
-  const icons = ["bag-outline","eye", "play-circle-outline", "bookmark-outline", "card-outline", "help-circle-outline"];
+  const profileRoutes = ["/profile/orders", "/watched","/offers","/recent-products","/profile/learning", "/profile/saved", "/profile/payments", "/profile/help"];
+  const items = ["Orders","Watched items","Bids & offers","Recently viewed", "My learning", "Saved posts", "Payment methods", "Help & support"];
+  const icons = ["bag-outline","heart","hammer","time", "play-circle-outline", "bookmark-outline", "card-outline", "help-circle-outline"];
   useFocusEffect(useCallback(() => {
     let active = true;
     if (!session) {
