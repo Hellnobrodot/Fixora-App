@@ -24,7 +24,7 @@ export function usePins(uid: string, kind: string) {
     toggle: (id: string) => {
       const next = ids.includes(id)
         ? ids.filter((x) => x !== id)
-        : [id, ...ids];
+        : kind.startsWith("message:") ? [id] : [id, ...ids];
       if (next.length > 3)
         return Alert.alert(
           "Three pins maximum",

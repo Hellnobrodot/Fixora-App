@@ -51,7 +51,7 @@ export async function group(
   if (error) throw error;
   return data;
 }
-const green = "#156046",
+const groupBlue = "#2D7FF9",
   gray = "#60686b",
   line = "#ededed",
   red = "#bf0c3d";
@@ -260,7 +260,7 @@ function Options({ screen, set, data, save, back }: any) {
                 Admins must approve anyone who wants to join this group.{" "}
                 <Text
                   onPress={() => expand(!more)}
-                  style={{ color: green, fontWeight: "700" }}
+                  style={{ color: groupBlue, fontWeight: "700" }}
                 >
                   Learn more
                 </Text>
@@ -284,8 +284,8 @@ function Options({ screen, set, data, save, back }: any) {
                 padding: 3,
                 borderRadius: 18,
                 borderWidth: 2,
-                borderColor: on ? green : "#969e9f",
-                backgroundColor: on ? green : "#f3f3f3",
+                borderColor: on ? groupBlue : "#969e9f",
+                backgroundColor: on ? groupBlue : "#f3f3f3",
               }}
             >
               <View
@@ -297,7 +297,7 @@ function Options({ screen, set, data, save, back }: any) {
                   backgroundColor: on ? "white" : "#969e9f",
                 }}
               >
-                {ico(on ? "check" : "minus", on ? green : "white", 16)}
+                {ico(on ? "check" : "minus", on ? groupBlue : "white", 16)}
               </View>
             </Pressable>
           </View>
@@ -316,7 +316,7 @@ function Options({ screen, set, data, save, back }: any) {
               >
                 {ico(
                   on === v ? "radiobox-marked" : "radiobox-blank",
-                  on === v ? green : gray,
+                  on === v ? groupBlue : gray,
                   25,
                 )}
                 <Text style={text}>
@@ -534,7 +534,7 @@ export function NewGroup({ close, done, initial = [], existing }: any) {
                           members.some((x) => x.id === p.id)
                             ? "check-circle"
                             : "checkbox-blank-circle-outline",
-                          green,
+                          groupBlue,
                         )}
                       </Pressable>
                     ))}
@@ -596,7 +596,7 @@ export function NewGroup({ close, done, initial = [], existing }: any) {
                         color: "#171919",
                         borderRadius: 10,
                         borderWidth: 2,
-                        borderColor: green,
+                        borderColor: groupBlue,
                       }}
                     />
                     {btn(
@@ -663,7 +663,7 @@ export function NewGroup({ close, done, initial = [], existing }: any) {
                   width: 60,
                   height: 60,
                   borderRadius: 18,
-                  backgroundColor: green,
+                  backgroundColor: groupBlue,
                   elevation: 4,
                 }}
               >
@@ -700,7 +700,7 @@ export function GroupRoom({
   refresh,
 }: any) {
   const uid = useAuth().session!.user.id,
-    pins = usePins(uid, "group"),
+    pins = usePins(uid, "group-favourite"),
     dial = useDial();
   const [d, load] = useState<any>({ ...room, people: [] }),
     [screen, set] = useState("chat"),
@@ -793,7 +793,7 @@ export function GroupRoom({
             bottom: 0,
             right: 0,
             borderRadius: 16,
-            backgroundColor: green,
+            backgroundColor: groupBlue,
             padding: 4,
           }}
         >
@@ -807,7 +807,7 @@ export function GroupRoom({
       disabled={!edit}
       onPress={() => go("Description", d.description)}
     >
-      <Text style={{ color: green, fontSize: 16, textAlign: "center" }}>
+      <Text style={{ color: groupBlue, fontSize: 16, textAlign: "center" }}>
         {d.description ||
           (edit
             ? screen === "chat"
@@ -879,8 +879,8 @@ export function GroupRoom({
                 borderRadius: 24,
               }}
             >
-              {ico(icon, green, 19)}
-              <Text style={{ fontSize: 15, color: green }}>{label}</Text>
+              {ico(icon, groupBlue, 19)}
+              <Text style={{ fontSize: 15, color: groupBlue }}>{label}</Text>
             </Pressable>
           ) : null,
         )}
@@ -953,7 +953,7 @@ export function GroupRoom({
               borderRadius: 18,
               padding: 3,
               borderWidth: 2,
-              borderColor: locked ? green : "#9da4a6",
+              borderColor: locked ? groupBlue : "#9da4a6",
               justifyContent: locked ? "flex-end" : "flex-start",
             }}
           >
@@ -963,7 +963,7 @@ export function GroupRoom({
                 width: 23,
                 height: 23,
                 borderRadius: 12,
-                backgroundColor: locked ? green : "#9da4a6",
+                backgroundColor: locked ? groupBlue : "#9da4a6",
               }}
             >
               {ico(locked ? "check" : "minus", "white", 16)}
@@ -1112,7 +1112,7 @@ export function GroupRoom({
         <View style={{ flex: 1 }}>
           <Text style={text}>{own ? "You" : p.name}</Text>
           {(p.tag || own) && (
-            <Text style={{ ...sub, color: green }}>
+            <Text style={{ ...sub, color: groupBlue }}>
               {p.tag || "Add member tag"}
             </Text>
           )}
@@ -1138,7 +1138,7 @@ export function GroupRoom({
               width: 44,
               height: 44,
               borderRadius: 24,
-              backgroundColor: green,
+              backgroundColor: groupBlue,
             }}
           >
             {ico("account-plus", "white")}
@@ -1355,7 +1355,7 @@ export function GroupRoom({
                       bottom: 0,
                       width: 65,
                       height: 3,
-                      backgroundColor: green,
+                      backgroundColor: groupBlue,
                       transform: [
                         {
                           translateX: pager.x.interpolate({
@@ -1434,7 +1434,7 @@ export function GroupRoom({
                             value.trim(),
                           );
                     },
-                    green,
+                    groupBlue,
                   )}
               </Bar>
               <ScrollView keyboardShouldPersistTaps="handled">

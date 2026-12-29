@@ -1,10 +1,11 @@
+import {Pin} from "lucide-react-native";import {usePinChoice,PinnedLine} from "./PinChoice";
 import {OrderPager,useSwipe} from "./OrderKit"
 import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
 import {usePreferences} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
 import {Studio} from "./Studio"
-import {usePins} from "./Pins";import {Pin} from "./StudioIcons";import {TextInput as InboxSearch} from "react-native";
+import {TextInput as InboxSearch} from "react-native";
 import { messagePreview, plainNotice } from "../data/alerts";
 import {RecentCalls} from "./RecentCalls"
 import {MessageGroups} from "./MessageGroups"
@@ -340,7 +341,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     onMoveShouldSetPanResponderCapture:(event,g)=>event.nativeEvent.pageX-g.dx<32&&g.dx>12&&g.dx>Math.abs(g.dy)*1.5,
     onPanResponderRelease:(_,g)=>{if(g.dx>64||g.vx>.65){Keyboard.dismiss();setSelected(null);setNewMessageMode(false);setError("")}}
   })).current
-  const prefs=usePreferences();const pins=usePins(user,"chat"); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
+  const prefs=usePreferences();const pins=usePinChoice(user,"chat"),msgPins=usePinChoice(user,"message:"+selected); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
   const [messages,setMessages]=useState<any[]>(()=>(threads.get(user+initialSelected)||[]).slice(-40));
   const [earlier,showEarlier]=useState(false);
   const [loadingOlder,older]=useState(false);
@@ -515,7 +516,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
 {pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
             const user = item.other_user;
             const name = user?.full_name || user?.username || "Fixora member";
-            return <Pressable key={item.id} onLongPress={()=>pins.toggle(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+            return <Pressable key={item.id} onLongPress={()=>pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
               <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
@@ -525,9 +526,9 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         </>}
       </ScrollView>)
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
-      <ChatDock>
+      <ChatDock>{pins.sheet}{msgPins.sheet}
       {(assistantOpen||selected||newMessageMode)&&header(tab)}
-      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
+      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}><PinnedLine message={messages.find(m=>m.conversation_id===selected&&msgPins.has(m.id))} onPress={()=>{const m=messages.find(m=>msgPins.has(m.id));if(m)msgPins.choose(m.id)}}/>
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
         {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
         <Pressable hitSlop={10} onPress={()=>{Keyboard.dismiss();filterChat("")}}><Ionicons name="close" size={21}/></Pressable></View>}
@@ -557,7 +558,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
         {!!preview&&<Modal transparent animationType="fade" onRequestClose={()=>showPreview("")}><Pressable onPress={()=>showPreview("")} style={{flex:1,alignItems:"center",justifyContent:"center",backgroundColor:"#08152970"}}><View pointerEvents="none" style={{transform:[{scale:1.65}]}}><ChatContent body={preview} thread={selected}><View/></ChatContent></View></Pressable></Modal>}
-        {menu&&<MessageMenu onChange={updated=>{
+        {menu&&<MessageMenu pinned={msgPins.has(menu.id)} pin={()=>msgPins.toggle(menu.id)} onChange={updated=>{
           const apply=(rows:any[])=>updated?rows.map(r=>r.id===menu.id?updated:r):rows.filter(r=>r.id!==menu.id)
           threads.set(user+selected,apply(threads.get(user+selected)||messages))
           if(currentThread.current===selected)setMessages(apply)
@@ -964,7 +965,7 @@ function ProfilePage({ onScroll }: PageProps) {
     {approvedRoles.includes("repairer") && <Pressable accessibilityRole="button" onPress={()=>router.push("/repairer/dashboard" as never)} style={({pressed})=>({flexDirection:"row",gap:13,alignItems:"center",backgroundColor:"#102542",padding:16,borderRadius:22,marginBottom:14,opacity:pressed?.83:1})}>
     <View style={{padding:12,borderRadius:16,backgroundColor:"#286ff0"}}><Ionicons name="construct" size={23} color="white"/></View>
     <View style={{flex:1,gap:4}}><Text style={{color:"white",fontSize:16,fontFamily:"JakartaBold"}}>Repairer dashboard</Text><Text style={{color:"#bed4f4",fontSize:12}}>Jobs, services and reviews</Text></View><Ionicons name="chevron-forward" size={20} color="white"/></Pressable>}
-    {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish tutorials.</Text></View></Pressable>}
+    {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish courses.</Text></View></Pressable>}
     {approvedRoles.includes("vendor") && <View style={profileStyles.vendorQuickActions}>{[{ label: "Shop", section: "shop", icon: "storefront-outline" }, { label: "Balance", section: "balance", icon: "wallet-outline" }, { label: "Products", section: "products", icon: "cube-outline" }, { label: "Orders", section: "orders", icon: "receipt-outline" }].map(action => <Pressable key={action.label} onPress={() => router.push((action.section==="orders"?"/vendor-orders":{ pathname: "/vendor-shop", params: { section: action.section } }) as never)} style={({ pressed }) => [profileStyles.vendorQuickAction, pressed && { opacity: 0.72 }]} accessibilityRole="button"><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={action.icon as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.vendorQuickActionText}>{action.label}</Text></Pressable>)}</View>}
     {items.map((item, index) => <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item==="Orders"?"My orders":item}</Text></Pressable>)}
   </ScrollView>;

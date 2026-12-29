@@ -1,3 +1,4 @@
+import {Sponsored} from "./Sponsored";import {CourseRail} from "./Academy"
 import { WatchButton } from "./Watching";
 import { followingIds, setUserFollow } from "../data/fixoraRepository";
 import { colors } from "../constants/theme";
@@ -351,10 +352,12 @@ export function MarketHighlights({
     .filter(Boolean);
   return (
     <View style={{ gap: 14, marginVertical: 10 }}>
+      <Sponsored/>{!pairs.length&&<CourseRail/>}
       {pairs.map((pair, i) => (
         <View key={i} style={{ gap: 12 }}>
           {i === 0 && rotation % 2 === 1 && order[0]}
           {pair}
+          {i===0&&<CourseRail/>}
           {order[i + (rotation % 2)]}
         </View>
       ))}

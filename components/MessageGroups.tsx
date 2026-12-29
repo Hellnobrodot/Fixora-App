@@ -1,10 +1,12 @@
+import { Pin } from "lucide-react-native";
+import { usePinChoice, PinnedLine } from "./PinChoice";
 import { useGroupLock } from "./GroupLock";
 import { group as rpc, GroupRoom, NewGroup } from "./GroupUI";
 import { ChatBar, ChatContent } from "./ChatTools";
 import { Image } from "./DeviceImage";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
-import { usePins } from "./Pins";
-import { UsersRound, Pin } from "./StudioIcons";
+
+import { UsersRound } from "./StudioIcons";
 import React, { useEffect, useRef, useState } from "react";
 import {
   View,
@@ -148,7 +150,8 @@ function Panel({
   setRoom: (g: Group) => void;
   leave: () => void;
 }) {
-  const pins = usePins(uid, "group");
+  const pins = usePinChoice(uid, "group"),
+    msg = usePinChoice(uid, "message:group:" + room?.id);
   const lock = useGroupLock(uid);
   useEffect(() => {
     if (!room || !lock.ids.includes(room.id)) return;
@@ -322,9 +325,10 @@ function Panel({
           <Pressable onPress={close} hitSlop={10}>
             <Icon name="arrow-left" size={24} />
           </Pressable>
+          {pins.sheet}
           <Text style={{ fontSize: 23, flex: 1, marginLeft: 12 }}>Groups</Text>
           <Pressable onPress={() => create(true)} hitSlop={10}>
-            <Icon name="account-multiple-plus" color="#156046" size={26} />
+            <Icon name="account-multiple-plus" color="#2D7FF9" size={26} />
           </Pressable>
         </View>
         <Pressable
@@ -335,7 +339,7 @@ function Panel({
             style={{
               padding: 10,
               borderRadius: 25,
-              backgroundColor: "#156046",
+              backgroundColor: "#2D7FF9",
             }}
           >
             <Icon name="account-multiple-plus" size={23} color="white" />
@@ -345,7 +349,7 @@ function Panel({
         {lock.prompt}
         {!!lock.ids.length && !lock.open && (
           <Pressable style={s.row} onPress={() => lock.toggle("")}>
-            <Icon name="lock-outline" color="#156046" size={22} />
+            <Icon name="lock-outline" color="#2D7FF9" size={22} />
             <Text style={s.note}>Locked chats</Text>
           </Pressable>
         )}
@@ -389,7 +393,7 @@ function Panel({
               <Pressable
                 style={{ flex: 1 }}
                 disabled={g.pending || busy}
-                onLongPress={() => pins.toggle(g.id)}
+                onLongPress={() => pins.choose(g.id)}
                 onPress={() => setRoom(g)}
               >
                 <Text style={s.title}>
@@ -445,6 +449,14 @@ function Panel({
       {(intro: any, canSend: boolean, d: any) => (
         <>
           {status}
+          {msg.sheet}
+          <PinnedLine
+            message={posts.find((p) => msg.has(String(p.seq)))}
+            onPress={() => {
+              const p = posts.find((p) => msg.has(String(p.seq)));
+              if (p) msg.choose(String(p.seq));
+            }}
+          />
           <FlatList
             ref={list}
             inverted={!!posts.length}
@@ -465,7 +477,10 @@ function Panel({
             renderItem={({ item: p }) => {
               const mine = p.author === uid;
               return (
-                <View style={[s.bubble, mine && s.mine]}>
+                <Pressable
+                  onLongPress={() => msg.choose(String(p.seq))}
+                  style={[s.bubble, mine && s.mine]}
+                >
                   <Text style={s.meta}>
                     {mine
                       ? "You"
@@ -481,12 +496,10 @@ function Panel({
                       mine={mine}
                       thread={"g_" + room.id + "_" + p.epoch}
                     >
-                      <Text selectable style={s.body}>
-                        {p.body}
-                      </Text>
+                      <Text style={s.body}>{p.body}</Text>
                     </ChatContent>
                   )}
-                </View>
+                </Pressable>
               );
             }}
           />

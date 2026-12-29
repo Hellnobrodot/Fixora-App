@@ -1,3 +1,4 @@
+import {Cover} from "./Academy";
 import { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -459,11 +460,7 @@ export function StudioHome({
                   key={x.id}
                   style={{ width: 145, gap: 7 }}
                   onPress={() =>
-                    open(
-                      (Number(x.price || 0)
-                        ? "/tutorial/access?id="
-                        : "/tutorial/") + (x.slug || x.id),
-                    )
+                    open("/lesson?id="+x.id)
                   }
                 >
                   <View
@@ -473,7 +470,7 @@ export function StudioHome({
                       overflow: "hidden",
                     }}
                   >
-                    <Thumb wide item={x} />
+                    <Cover item={x} />
                   </View>
                   <Text style={s.label} numberOfLines={2}>
                     {x.title}
@@ -483,7 +480,7 @@ export function StudioHome({
               {!lessons.length &&
                 [
                   [
-                    "Repair tutorials",
+                    "Repair courses",
                     "/learn",
                     require("../assets/home/fixora-home-banner.png"),
                   ],

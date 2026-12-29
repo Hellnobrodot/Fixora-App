@@ -20,11 +20,17 @@ async function payment(body: Record<string, unknown>) {
 export function Paystack({
   order,
   total,
-  demo=false,live = false,
+  onPaid,
+  caption,
+  demo = false,
+  live = false,
 }: {
   order?: string;
   total?: number;
-  demo?:boolean; live?: boolean;
+  onPaid?: () => void;
+  caption?: string;
+  demo?: boolean;
+  live?: boolean;
 }) {
   const uid = useAuth().session?.user.id;
   const key = "paystack-ref:" + uid + ":" + (order || "coins");
@@ -48,6 +54,7 @@ export function Paystack({
           const result = await payment({ action: "verify", ref });
           if (!active) return;
           if (result.paid) {
+            if (!result.test || demo) onPaid?.();
             await AsyncStorage.removeItem(key);
             store("");
             note(
@@ -90,6 +97,7 @@ export function Paystack({
         order ? { action: "start", order } : { action: "start", coins },
       );
       if (p.paid) {
+        if (!p.test || demo) onPaid?.();
         note("Already verified.");
         return;
       }
@@ -116,6 +124,7 @@ export function Paystack({
     try {
       const result = await payment({ action: "verify", ref: pending });
       if (result.paid) {
+        if (!result.test || demo) onPaid?.();
         await AsyncStorage.removeItem(key);
         store("");
         const { data } = await supabase.rpc("my_paystack_activity");
@@ -140,7 +149,13 @@ export function Paystack({
           size={22}
         />
         <Text style={[s.title, { flex: 1 }]}>
-          {demo?"Lesson access":order ? "Order payment" : "Live coins · " + (state?.coins || 0)}
+          {caption
+            ? caption
+            : demo
+              ? "Lesson access"
+              : order
+                ? "Order payment"
+                : "Live coins · " + (state?.coins || 0)}
         </Text>
       </View>
       {!order && (
@@ -169,7 +184,7 @@ export function Paystack({
           </View>
         </>
       )}
-      {config?.enabled && (!demo||config.testing) ? (
+      {config?.enabled && (!demo || config.testing) ? (
         <>
           <Text style={s.body}>
             {config.testing

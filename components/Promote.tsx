@@ -1,3 +1,4 @@
+import {Btn} from "./OrderKit"
 import { Thumb } from "./StudioMedia";
 import { StudioArt } from "./StudioArt";
 import { FilledIcon } from "./FilledIcon";
@@ -115,6 +116,7 @@ export function Promote() {
           }}
         >
           <StudioArt name="manage" size={213} />
+          <Btn label="Paid boosts and results" onPress={()=>router.push("/boost" as never)}/>
         </View>
       )}
       <Text style={s.title}>

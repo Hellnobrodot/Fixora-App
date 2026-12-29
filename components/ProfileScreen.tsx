@@ -1,3 +1,4 @@
+import {CourseCard} from "./Academy";
 import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
 import {Offers} from "./Offers"
@@ -300,9 +301,13 @@ function ClassesTab({ profileId }: { profileId?: string }) {
   const [rows,setRows,cached]=useCachedRows<any>("classes:"+profileId);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
-  useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load tutorials."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
-  const items = rows.map(row => ({ title: row.title, meta: `${row.difficulty || ""} · ${row.duration_minutes || 0} min`, icon: "school-outline" as const }));
-  return <>{loading && <Text style={s.loading}>Loading tutorials…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !items.length && <View style={s.section}><Scene name="classes"/><SectionHead title="Class" copy="No tutorials published on this profile." /></View>}{!!items.length && <ListTab title="Class" copy="Tutorials published from this profile." items={items} />}</>;
+  useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load courses."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
+  const router=useRouter()
+ return <View style={s.section}><SectionHead title="Courses and classes" copy="Learn at your own pace or join a scheduled class."/>
+ {!profileId&&<Pressable style={s.listItem} onPress={()=>router.push("/learn")}><Text style={s.productTitle}>Open Fixora Academy</Text></Pressable>}
+ {loading&&<Text style={s.loading}>Loading courses…</Text>}{!!error&&<Text style={s.error}>{error}</Text>}
+ {!loading&&!rows.length&&<Text style={s.sectionCopy}>No courses published yet.</Text>}
+ <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",gap:8}}>{rows.map(x=><CourseCard key={x.id} item={x}/>)}</View></View>
 }
 function ListTab({ title, copy, items }: { title: string; copy: string; items: Array<{ title: string; meta: string; icon: keyof typeof Ionicons.glyphMap }> }) { return <View style={s.section}><SectionHead title={title} copy={copy} />{items.map(item => <Pressable key={item.title} style={s.listItem}><View style={s.listIcon}><Ionicons name={item.icon} size={21} color={colors.blue} /></View><View style={{ flex: 1 }}><Text style={s.productTitle}>{item.title}</Text><Text style={s.productMeta}>{item.meta}</Text></View></Pressable>)}</View>; }
 function SectionHead({ title, copy }: { title: string; copy: string }) { return <View style={s.sectionHead}><View><Text style={s.sectionTitle}>{title}</Text><Text style={s.sectionCopy}>{copy}</Text></View></View>; }

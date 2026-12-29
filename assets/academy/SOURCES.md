@@ -1,0 +1,21 @@
+Course cover photographs from [Pexels](https://www.pexels.com/license/).
+
+- https://www.pexels.com/photo/47261/
+- https://www.pexels.com/photo/607812/
+- https://www.pexels.com/photo/699122/
+- https://www.pexels.com/photo/788946/
+- https://www.pexels.com/photo/1092644/
+- https://www.pexels.com/photo/1181244/
+- https://www.pexels.com/photo/1181675/
+- https://www.pexels.com/photo/3394650/
+- https://www.pexels.com/photo/3586249/
+- https://www.pexels.com/photo/3825517/
+- https://www.pexels.com/photo/3825582/
+- https://www.pexels.com/photo/3829227/
+- https://www.pexels.com/photo/4145190/
+- https://www.pexels.com/photo/4219862/
+- https://www.pexels.com/photo/4219863/
+- https://www.pexels.com/photo/4526407/
+- https://www.pexels.com/photo/4792719/
+- https://www.pexels.com/photo/6755064/
+- https://www.pexels.com/photo/7639370/

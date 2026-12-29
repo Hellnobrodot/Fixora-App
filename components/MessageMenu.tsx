@@ -1,3 +1,4 @@
+import { Pin } from "lucide-react-native";
 import { useCanEdit } from "../data/useCanEdit";
 import { encodeBody } from "../data/chat";
 import { supabase } from "../supabase";
@@ -12,11 +13,15 @@ import { Composer } from "./Composer";
 import { reportMessage } from "./PurchaseSupport";
 import Store from "@react-native-async-storage/async-storage";
 export function MessageMenu({
+  pin,
+  pinned,
   onChange,
   row,
   user,
   close,
 }: {
+  pin: () => void;
+  pinned: boolean;
   onChange: (updated: any | null) => void;
   row: any;
   user: string;
@@ -165,7 +170,11 @@ export function MessageMenu({
           paddingVertical: 15,
         }}
       >
-        <Ionicons name={icon} size={21} color={color} />
+        {icon === "pin" ? (
+          <Pin size={21} color={color} />
+        ) : (
+          <Ionicons name={icon} size={21} color={color} />
+        )}
         <Text style={{ color, fontSize: 16, fontWeight: "500" }}>{label}</Text>
       </Pressable>
     );
@@ -208,6 +217,10 @@ export function MessageMenu({
                 row.conversation_id,
                 text,
               ]);
+            })}
+            {action("pin", pinned ? "Unpin" : "Pin", () => {
+              close();
+              pin();
             })}
             {sticker && action("star-outline", "Add to favourites", favorite)}
             {!row.body.startsWith("fx") &&

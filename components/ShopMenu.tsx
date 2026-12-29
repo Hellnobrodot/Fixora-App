@@ -57,6 +57,8 @@ export function ShopMenu() {
               ["Vendor orders", "/vendor-orders", "cube-outline"],
               ["Analytics", "/business?tab=Shop", "stats-chart-outline"],
               ["Services", "/services-manage", "construct-outline"],
+              ["Courses", "/learn", "school-outline"],
+              ["Boosts", "/boost", "megaphone-outline"],
             ].map(([title, path, icon]) => (
               <Pressable
                 key={path}
