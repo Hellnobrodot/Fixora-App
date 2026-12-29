@@ -23,7 +23,7 @@ public final class LiveEffectsPackage implements ReactPackage {
         Capability(ReactApplicationContext context) {
             super(context);
             android.content.res.AssetManager assets = context.getAssets();
-            for (String mode : new String[]{"original","cross_process","vintage","strong_contrast","lighter","negative","bright", "smooth", "repair", "store", "cover1", "cover2"}) {
+            for (String mode : new String[]{"original","glasses","shades","neon","sparkle","color_negative","darker","increase_contrast","linear_contrast","medium_contrast","cross_process","vintage","strong_contrast","lighter","negative","bright", "smooth", "repair", "store", "cover1", "cover2"}) {
                 ProcessorProvider.addProcessor("fixora.camera." + mode, () -> new LiveProcessor("camera." + mode, assets));
                 ProcessorProvider.addProcessor("fixora." + mode, () -> new LiveProcessor(mode, assets));
             }
@@ -36,7 +36,7 @@ public final class LiveEffectsPackage implements ReactPackage {
 
         @Override public String getName() { return "FixoraLiveEffects"; }
         @Override public Map<String, Object> getConstants() {
-            return Collections.singletonMap("version", 2);
+            return Collections.singletonMap("version", 3);
         }
     }
 }

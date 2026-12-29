@@ -21,6 +21,7 @@ final class LiveProcessor implements VideoFrameProcessor {
     private int width, height, rotation;
     private byte[] y, u, v, filtered, by, bu, bv;
     private boolean failed;
+    private FaceLens lens;
     private final boolean camera;
     private final int[][] curves;
 
@@ -41,6 +42,7 @@ final class LiveProcessor implements VideoFrameProcessor {
             int w = input.getWidth(), h = input.getHeight();
             int cw = (w+1)/2, ch = (h+1)/2;
             if (width != w || height != h || rotation != frame.getRotation()) {
+                lens=null;
                 width = w;
                 height = h;
                 rotation = frame.getRotation();
@@ -58,6 +60,11 @@ final class LiveProcessor implements VideoFrameProcessor {
             else if (mode.equals("bright")) for (int i=0; i<y.length; i++) {
                 int l = y[i]&255;
                 y[i] = (byte)(l + Math.max(0, 235-l)/6);
+            }
+            if(mode.equals("glasses")||mode.equals("shades")||mode.equals("neon")||mode.equals("sparkle")){
+                if(lens==null)lens=new FaceLens();
+                if(mode.equals("sparkle"))smooth();
+                lens.draw(mode,y,u,v,w,h,rotation);
             }
             Capture shot=camera?Capture.take(mode):null;
             if(curves!=null || shot!=null) grade(w,h,cw,shot);

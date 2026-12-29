@@ -1,11 +1,15 @@
 const {
-  withMainApplication,
+  withAppBuildGradle,withMainApplication,
   withDangerousMod,
 } = require("@expo/config-plugins");
 const fs = require("node:fs");
 const path = require("node:path");
 
 module.exports = function withLiveEffects(config) {
+  config = withAppBuildGradle(config, mod=>{
+    if(!mod.modResults.contents.includes('mlkit:face-detection'))mod.modResults.contents+='\ndependencies { implementation "com.google.mlkit:face-detection:16.1.7" }\n';
+    return mod;
+  });
   config = withMainApplication(config, (mod) => {
     const source = mod.modResults;
     const anchor = /PackageList\(this\)\.packages\.apply\s*\{/;
@@ -32,7 +36,7 @@ module.exports = function withLiveEffects(config) {
       const art = path.join(main, "assets/fixora");
       fs.mkdirSync(java, { recursive: true });
       fs.mkdirSync(art, { recursive: true });
-      for (const name of ["LiveEffectsPackage.java", "LiveProcessor.java", "FilmCurves.java", "Capture.java"]) {
+      for (const name of ["LiveEffectsPackage.java", "LiveProcessor.java", "FilmCurves.java", "Capture.java","FaceLens.java"]) {
         fs.copyFileSync(
           path.join(__dirname, "liveEffects", name),
           path.join(java, name),
