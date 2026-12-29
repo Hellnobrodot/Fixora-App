@@ -33,7 +33,7 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [allRepairers, setRepairers,cached,uid] = useCachedRows<any>("repairers");const repairers=allRepairers.filter(r=>(r.user_id||r.profile?.id||r.id)!==uid);
+  const [allRepairers, setRepairers,cached,uid] = useCachedRows<any>("repairers");const repairers=allRepairers.filter(r=>uid && (r.user_id||r.profile?.id||r.id)!==uid);
   const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -79,6 +79,10 @@ export default function MatchedRepairers() {
     );
     if (!repairerId) {
       setError("This repairer has no linked Fixora account.");
+      return;
+    }
+    if (!uid || repairerId === uid) {
+      setError("Choose a different repairer for this request.");
       return;
     }
     setBusyId(repairerId);

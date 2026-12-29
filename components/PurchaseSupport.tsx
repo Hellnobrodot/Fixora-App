@@ -25,8 +25,7 @@ export function Safety() {
       </View>
       <Text style={{ lineHeight: 21 }}>
         Never transfer money directly to a seller or repairer. Hold a suspicious
-        message to report it. Online payment is unavailable. Orders stay pending
-        and no money is collected.
+        message to report it. Placing an order does not charge you. Review the amount in order details before paying through Paystack.
       </Text>
       <Text style={{ fontWeight: "700" }}>After delivery</Text>
       <Text style={{ lineHeight: 21 }}>

@@ -251,3 +251,21 @@ export function liveMesh(
     },
   };
 }
+
+export type Viewer = Pick<Member, "name" | "avatar"> & {
+  id: string;
+  username?: string;
+  bio?: string;
+  gifts?: Record<string, number>;
+  total: number;
+  credits: number;
+};
+
+// Only the forward poll can trigger transient effects. Backfill uses history.
+export function newActivity(events: Activity[], cursor: number) {
+  return events.filter((event) => {
+    if (event.id <= cursor) return false;
+    cursor = event.id;
+    return true;
+  });
+}

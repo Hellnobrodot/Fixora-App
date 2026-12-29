@@ -71,6 +71,8 @@ export default function Services() {
     wait(true);
     try {
       if (offer) {
+        if (!uid || !offer.owner_id || uid === offer.owner_id)
+          throw Error("Choose a different provider to request a repair.");
         const { data, error } = await supabase
           .from("repair_requests")
           .insert({
@@ -158,11 +160,19 @@ export default function Services() {
           <Text style={ui.title}>{offer.title}</Text>
           <Text style={ui.accent}>{cost(offer)}</Text>
           {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
-          {uid !== offer.owner_id && (
+          {uid && uid === offer.owner_id && (
+            <Text style={ui.meta}>
+              This is your service. Choose another provider to request a repair.
+            </Text>
+          )}
+          {uid && offer.owner_id && uid !== offer.owner_id && (
             <Btn
               label="Contact provider"
               onPress={() =>
-                router.push(("/community?messageTo=" + offer.owner_id) as never)
+                router.push({
+                  pathname: "/chat",
+                  params: { messageTo: offer.owner_id },
+                })
               }
             />
           )}
@@ -171,7 +181,7 @@ export default function Services() {
             label="View provider"
             onPress={() => router.push(("/profile/" + offer.owner_id) as never)}
           />
-          {uid !== offer.owner_id && (
+          {uid && offer.owner_id && uid !== offer.owner_id && (
             <>
               <TextInput
                 style={ui.field}

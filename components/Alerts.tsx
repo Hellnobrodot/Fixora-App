@@ -11,7 +11,7 @@ import {
   getMySettings,
   updateNotificationRead,
 } from "../data/fixoraRepository";
-import { type Notice, noticeTitle, target, showAlert } from "../data/alerts";
+import { type Notice, plainNotice, noticeTitle, target, showAlert } from "../data/alerts";
 import { registerPush, nativePush } from "../data/push";
 import { FilledIcon } from "./FilledIcon";
 export function Alerts() {
@@ -153,12 +153,12 @@ export function Alerts() {
       <Pressable style={{ flex: 1 }} onPress={() => open(notice)}>
         <Text style={{ color: "white", fontFamily: "JakartaBold" }}>
           {notice.person
-            ? notice.person + " · " + noticeTitle(notice)
+            ? plainNotice(notice.person, "Fixora member") + " · " + noticeTitle(notice)
             : noticeTitle(notice)}
         </Text>
         {!!notice.message && (
           <Text numberOfLines={2} style={{ color: "white" }}>
-            {notice.message}
+            {plainNotice(notice.message)}
           </Text>
         )}
       </Pressable>

@@ -29,6 +29,7 @@ export type Delivery = {
   number: string;
   role: string;
   shop: string;
+  seller_id: string;
   pickup: string;
   address: string;
   code: string;

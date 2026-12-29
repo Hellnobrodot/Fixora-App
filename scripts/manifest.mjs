@@ -23,6 +23,8 @@ if (!binary.includes(projectUrl) || !binary.includes(publicKey))
   throw Error("Android bundle is missing mobile project settings");
 const mime = {
   wav: "audio/wav",
+  mp3: "audio/mpeg",
+  mp4: "video/mp4",
   ttf: "font/ttf",
   otf: "font/otf",
   png: "image/png",

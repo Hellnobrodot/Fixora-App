@@ -101,8 +101,8 @@ export default function Checkout() {
     setSubmitting(true);
     setCheckoutError("");
     try {
-      await checkoutCart(deliveryAddress, 0);
-      router.replace("/profile/orders" as never);
+      const order=await checkoutCart(deliveryAddress, 0);
+      router.replace(("/profile/orders?purchase="+order.id) as never);
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "Could not place your order.");
     } finally {
@@ -188,7 +188,7 @@ export default function Checkout() {
         onPress={() => void placeOrder()}
         style={({ pressed }) => [styles.placeOrderButton, pressed && styles.pressed, (cartLoading || !cart.length || submitting) && styles.disabled]}
       >
-        {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>{preference?"Place unpaid order":"Choose payment preference"}</Text>}
+        {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>{preference?"Place order and review payment":"Choose payment preference"}</Text>}
 
       </Pressable>
       <Pressable onPress={() => router.push("/cart" as never)} style={styles.editCart}>

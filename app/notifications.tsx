@@ -16,7 +16,7 @@ import { Image } from "../components/DeviceImage";
 import { IconButton } from "../components/IconButton";
 import { Scene } from "../components/Scene";
 import { useCachedRows } from "../data/screenCache";
-import { type Notice, noticeTitle, target } from "../data/alerts";
+import { type Notice, plainNotice, noticeTitle, target } from "../data/alerts";
 import { supabase } from "../supabase";
 import { nativePush, registerPush } from "../data/push";
 import { colors } from "../constants/theme";
@@ -45,7 +45,7 @@ function relative(stamp: string) {
           : new Date(stamp).toLocaleDateString();
 }
 function summary(n: Row) {
-  const name = n.person || n.handle || "Someone",
+  const name = plainNotice(n.person || n.handle, "Someone"),
     who =
       name +
       (n.size > 1
@@ -180,9 +180,9 @@ function Members({ item }: { item: Row }) {
           <Avatar item={n} small />
           <View style={{ flex: 1 }}>
             <Text style={s.title}>
-              {n.person || n.handle || noticeTitle(n)}
+              {plainNotice(n.person || n.handle, noticeTitle(n))}
             </Text>
-            {!!n.message && <Text style={s.message}>{n.message}</Text>}
+            {!!n.message && <Text style={s.message}>{plainNotice(n.message)}</Text>}
           </View>
           <Text style={s.date}>{relative(n.created_at)}</Text>
         </Pressable>
@@ -378,7 +378,7 @@ export default function Notifications() {
                     numberOfLines={open === n.k ? undefined : 3}
                     style={s.message}
                   >
-                    {n.message}
+                    {plainNotice(n.message)}
                   </Text>
                 )}
                 <Text style={s.date}>

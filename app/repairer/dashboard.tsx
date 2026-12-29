@@ -1,3 +1,6 @@
+import { Logo } from "../../components/DeviceField";
+import { Scene } from "../../components/Scene";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +22,21 @@ import { repairStatus } from "../../constants/repairStatus";
 import { read, save, currentAccount } from "../../data/device";
 import { getMyRepairerDashboardData } from "../../data/fixoraRepository";
 
+const steps: Record<string, [string, string]> = {
+  requested: ["New", "Review request"],
+  matching: ["New", "Review request"],
+  accepted: ["Accepted", "Send quote"],
+  diagnosing: ["Assessing", "Send quote"],
+  quoted: ["Quote sent", "Awaiting customer approval"],
+  approved: ["Approved", "Awaiting handover choice"],
+  delivery: ["Delivery", "Confirm receipt"],
+  handover: ["Handover", "Confirm receipt"],
+  received: ["Received", "Start fixing"],
+  in_progress: ["Fixing", "Mark as Done"],
+  ready: ["Fixed", "Awaiting customer confirmation"],
+  not_fixed: ["Not fixed", "View reason"],
+};
+const blue = "#215DD9";
 const menuItems = [
   {
     label: "Analytics",
@@ -97,6 +115,7 @@ export default function RepairerDashboard() {
       "ready",
     ].includes(j.status),
   );
+  const fixed = working.filter((j) => j.status === "ready").length;
   const done = all.filter((j) => j.status === "completed");
   const [menu, showMenu] = useState(false);
   const insets = useSafeAreaInsets();
@@ -105,7 +124,7 @@ export default function RepairerDashboard() {
     All: all,
     New: waiting,
     Active: working,
-    Completed: done,
+    Done: done,
   };
   const swipe = useSwipe(Object.keys(groups), filter, (next) => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -179,24 +198,67 @@ export default function RepairerDashboard() {
         <ActivityIndicator color="#111" style={{ marginTop: 32 }} />
       ) : (
         <>
-          <View style={styles.summary}>
+          <Animated.View
+            entering={FadeInDown.duration(250)}
+            style={styles.summary}
+          >
             <Pressable
+              style={styles.hero}
               accessibilityRole="button"
-              onPress={() => router.push("/repair-orders?work=1" as never)}
-              style={styles.pending}
+              accessibilityLabel={
+                working.length +
+                " active jobs, " +
+                fixed +
+                " fixed. Show active jobs"
+              }
+              onPress={() => swipe.move(swipe.items.indexOf("Active"))}
             >
-              <Text style={styles.bold}>{waiting.length} awaiting review</Text>
-              <Ionicons name="arrow-forward" size={16} color="#111" />
-            </Pressable>
-            {!!data?.reviewCount && (
-              <View style={styles.rating}>
-                <Ionicons name="star" color="#111" size={13} />
-                <Text style={styles.meta}>
-                  {data.averageRating.toFixed(1)} ({data.reviewCount})
-                </Text>
+              <View pointerEvents="none" style={styles.art}>
+                <Scene name="repair" width={98} />
               </View>
-            )}
-          </View>
+              <Text style={styles.heroLabel}>Active jobs</Text>
+              <Text style={styles.count}>{working.length}</Text>
+              <Text style={styles.progressText}>
+                {fixed} of {working.length} fixed
+              </Text>
+              <View style={styles.track}>
+                <View
+                  style={[
+                    styles.fill,
+                    {
+                      width: `${(100 * fixed) / Math.max(working.length, 1)}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </Pressable>
+            <View style={styles.metrics}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/repair-orders?work=1" as never)}
+                style={styles.metric}
+              >
+                <Ionicons name="time-outline" size={20} color={blue} />
+                <View style={styles.metricBody}>
+                  <Text style={styles.caption}>Pending</Text>
+                  <Text style={styles.value}>{waiting.length}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={14} color="#8795AC" />
+              </Pressable>
+              <View style={styles.metric}>
+                <Ionicons name="star-outline" size={20} color={blue} />
+                <View style={styles.metricBody}>
+                  <Text style={styles.caption}>Rating</Text>
+                  <Text numberOfLines={1} style={styles.value}>
+                    {data?.reviewCount ? data.averageRating.toFixed(1) : "—"}
+                    {!!data?.reviewCount && (
+                      <Text style={styles.caption}> ({data.reviewCount})</Text>
+                    )}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </Animated.View>
           <View style={styles.tabs}>
             {swipe.items.map((label, i) => {
               const selected = label === filter;
@@ -208,15 +270,12 @@ export default function RepairerDashboard() {
                   onPress={() => swipe.move(i)}
                   style={[styles.tab, selected && styles.selected]}
                 >
-                  <Text style={[styles.number, selected && styles.white]}>
-                    {groups[label].length}
-                  </Text>
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    style={[styles.caption, selected && styles.white]}
+                    style={[styles.chip, selected && styles.white]}
                   >
-                    {label}
+                    {label} {groups[label].length}
                   </Text>
                 </Pressable>
               );
@@ -239,42 +298,87 @@ export default function RepairerDashboard() {
                     ? "Pull down to retry."
                     : filter === "All"
                       ? "New repair requests will appear here."
-                      : "No " + filter.toLowerCase() + " jobs right now."}
+                      : filter === "Done"
+                        ? "No completed jobs yet."
+                        : "No " + filter.toLowerCase() + " jobs right now."}
                 </Text>
               }
-              renderItem={({ item: job }) => (
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.job}
-                  onPress={() =>
-                    router.push(("/repair-orders?id=" + job.id) as never)
-                  }
-                >
-                  <View style={styles.details}>
-                    <Text numberOfLines={1} style={styles.device}>
-                      {[job.device_brand, job.device_model]
-                        .filter(Boolean)
-                        .join(" ") ||
-                        job.device_category ||
-                        "Repair request"}
-                    </Text>
-                    {!!job.issue && (
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {job.issue}
-                      </Text>
-                    )}
-                    <View style={styles.line}>
-                      <Text style={styles.status}>
-                        {repairStatus[job.status] || job.status}
-                      </Text>
-                      <Text style={styles.caption}>
-                        {new Date(job.created_at).toLocaleDateString()}
-                      </Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" color="#666" size={18} />
-                </Pressable>
-              )}
+              renderItem={({ item: job, index }) => {
+                const [stage, next] = steps[job.status] ?? [
+                  repairStatus[job.status] || job.status,
+                  "View details",
+                ];
+                const model = job.device_model?.trim();
+                const brand = job.device_brand?.trim();
+                const title =
+                  [
+                    brand &&
+                    !model?.toLowerCase().startsWith(brand.toLowerCase())
+                      ? brand
+                      : "",
+                    model,
+                  ]
+                    .filter(Boolean)
+                    .join(" ") ||
+                  job.device_category ||
+                  "Repair request";
+                const category = job.device_category || "";
+                const fallback = /tablet|ipad/i.test(category)
+                  ? "Tablets"
+                  : /computer|laptop|macbook/i.test(category)
+                    ? "Computers"
+                    : /phone/i.test(category)
+                      ? "Phones"
+                      : category;
+                return (
+                  <Animated.View
+                    entering={
+                      index < 6
+                        ? FadeInDown.duration(200).delay(index * 28)
+                        : undefined
+                    }
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.job}
+                      onPress={() =>
+                        router.push(("/repair-orders?id=" + job.id) as never)
+                      }
+                    >
+                      <View style={styles.thumb}>
+                        <Logo
+                          label={brand || category || "Device"}
+                          model={model?.replace(/^Apple /i, "") || fallback}
+                        />
+                      </View>
+                      <View style={styles.details}>
+                        <View style={styles.line}>
+                          <Text numberOfLines={1} style={styles.device}>
+                            {title}
+                          </Text>
+                          <Text style={styles.status}>{stage}</Text>
+                        </View>
+                        {!!job.issue && (
+                          <Text style={styles.meta} numberOfLines={1}>
+                            {job.issue}
+                          </Text>
+                        )}
+                        <View style={styles.line}>
+                          <Text style={styles.next} numberOfLines={2}>
+                            {next} ›
+                          </Text>
+                          <Text style={styles.date}>
+                            {new Date(job.created_at).toLocaleDateString(
+                              "en-GB",
+                              { day: "numeric", month: "short" },
+                            )}
+                          </Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                  </Animated.View>
+                );
+              }}
             />
           </View>
         </>
@@ -284,7 +388,7 @@ export default function RepairerDashboard() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "white" },
+  safe: { flex: 1, backgroundColor: "#F4F6FA" },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -330,64 +434,110 @@ const styles = StyleSheet.create({
   },
   summary: {
     flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 18,
+    marginHorizontal: 16,
+    marginTop: 8,
     gap: 10,
   },
-  pending: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 44,
+  hero: {
+    flex: 1.55,
+    backgroundColor: "#0B2047",
+    borderRadius: 21,
+    padding: 15,
+    overflow: "hidden",
+    justifyContent: "space-between",
   },
-  rating: { flexDirection: "row", alignItems: "center", gap: 5 },
+  art: { position: "absolute", right: -4, top: 6, opacity: 0.65 },
+  heroLabel: { fontFamily: "JakartaBold", fontSize: 14, color: "#EFF5FF" },
+  count: { fontFamily: "JakartaBold", fontSize: 35, color: "white" },
+  progressText: {
+    fontFamily: "Jakarta",
+    fontSize: 12,
+    color: "#D0E1FF",
+    marginTop: 6,
+  },
+  track: {
+    height: 5,
+    borderRadius: 4,
+    backgroundColor: "#334C78",
+    marginTop: 8,
+    overflow: "hidden",
+  },
+  fill: { height: 5, backgroundColor: "#81B8FF", borderRadius: 4 },
+  metrics: { flex: 1, gap: 8 },
+  metric: {
+    flex: 1,
+    backgroundColor: "white",
+    borderWidth: 1,
+    borderColor: "#E6EBF3",
+    borderRadius: 16,
+    flexDirection: "row",
+    gap: 7,
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  metricBody: { flex: 1 },
+  caption: { fontFamily: "Jakarta", fontSize: 12, color: "#566780" },
+  value: { fontFamily: "JakartaBold", fontSize: 18, color: "#112446" },
   tabs: {
     flexDirection: "row",
     gap: 6,
-    paddingHorizontal: 16,
-    paddingBottom: 8,
+    marginHorizontal: 16,
+    marginVertical: 14,
   },
   tab: {
     flex: 1,
     alignItems: "center",
-    backgroundColor: "#f4f4f4",
-    borderRadius: 13,
-    paddingVertical: 10,
-    paddingHorizontal: 3,
+    justifyContent: "center",
+    minHeight: 36,
+    borderRadius: 18,
+    backgroundColor: "#E7ECF4",
+    paddingHorizontal: 5,
   },
-  selected: { backgroundColor: "#111" },
+  selected: { backgroundColor: blue },
+  chip: { fontSize: 13, fontFamily: "JakartaBold", color: "#435470" },
   white: { color: "white" },
-  number: { fontSize: 19, fontFamily: "JakartaBold", color: "#111" },
-  caption: { fontSize: 12, fontFamily: "Jakarta", color: "#555" },
-  content: { paddingHorizontal: 18, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingBottom: 32 },
   job: {
+    backgroundColor: "white",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E5EAF2",
+    padding: 12,
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 15,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderColor: "#eee",
+    gap: 11,
+    marginBottom: 9,
   },
-  details: { flex: 1, gap: 3 },
-  device: { fontFamily: "JakartaBold", fontSize: 16, color: "#111" },
-  meta: { fontFamily: "Jakarta", fontSize: 13, color: "#555" },
-  line: {
-    flexDirection: "row",
+  thumb: {
+    width: 56,
+    height: 64,
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 9,
-    marginTop: 4,
+    justifyContent: "center",
+    borderRadius: 13,
+    backgroundColor: "#F4F7FB",
+    overflow: "hidden",
   },
+  details: { flex: 1, gap: 4 },
+  line: { flexDirection: "row", alignItems: "center", gap: 6 },
+  device: {
+    flex: 1,
+    fontFamily: "JakartaBold",
+    fontSize: 15,
+    color: "#122342",
+  },
+  meta: { fontFamily: "Jakarta", fontSize: 13, color: "#57677D" },
   status: {
     fontFamily: "JakartaBold",
-    fontSize: 12,
-    color: "#222",
-    backgroundColor: "#f4f4f4",
+    fontSize: 11,
+    color: "#224E9E",
+    backgroundColor: "#EBF2FF",
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 7,
+    borderRadius: 9,
   },
+  next: { flex: 1, fontFamily: "JakartaBold", fontSize: 12, color: blue },
+  date: { fontFamily: "Jakarta", fontSize: 11, color: "#68768C" },
   empty: {
     textAlign: "center",
     marginTop: 38,

@@ -52,6 +52,11 @@ export function noticeTitle(n: Notice) {
   if (n.entity_type?.startsWith("support_")) return "Order support";
   if (n.entity_type === "live") return "Live now";
   if (n.entity_type === "parcel") return "Package update";
+  if (n.entity_type === "conversation") return "New message";
+  if (n.entity_type === "delivery") return "Delivery update";
+  if (n.entity_type === "sale") return "Shop order";
+  if (n.entity_type === "order") return "Order update";
+  if (n.entity_type === "product") return "Product update";
   return (
     (
       {
@@ -77,4 +82,55 @@ export function showAlert(n: Notice, settings: any) {
   if (["system", "order_update", "vendor_approved"].includes(n.type))
     return settings?.commerce_notifications !== false;
   return settings?.community_notifications !== false;
+}
+
+// Format only display text. Keep original payloads for routing and decryption.
+export function plainNotice(value?: string | null, fallback = "New message") {
+  const text = value?.trim() || "";
+  if (!text) return fallback;
+  const match = text.match(/fx([a-z0-9_-]+):([^:\s]*)/i);
+  if (match) {
+    const kind = match[1].toLowerCase();
+    if (kind === "sticker") return "Sticker";
+    if (kind === "call")
+      return /:voice\b/i.test(text)
+        ? "Voice call invitation"
+        : /:video\b/i.test(text)
+          ? "Video call invitation"
+          : "Call invitation";
+    if (kind === "media") {
+      switch (match[2].toLowerCase()) {
+        case "photo":
+        case "image":
+          return "Photo";
+        case "voice":
+        case "audio":
+          return "Voice message";
+        case "video":
+          return "Video";
+        case "sticker":
+          return "Sticker";
+        default:
+          return "Attachment";
+      }
+    }
+    return fallback;
+  }
+  if (
+    /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b|[A-Za-z0-9+/_=-]{48,}|\uFFFD/i.test(
+      text,
+    )
+  )
+    return fallback;
+  return text;
+}
+
+export function messagePreview(body?: string | null) {
+  if (!body?.trim()) return "No messages yet";
+  const reply = body.match(/^Replied to your story(?: “([^”]*)”)?(?::|\n)/);
+  if (reply) {
+    const caption = plainNotice(reply[1], "");
+    return caption ? "↪ Replied to story: " + caption : "↪ Replied to a story";
+  }
+  return plainNotice(body);
 }

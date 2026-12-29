@@ -1,3 +1,5 @@
+import {Paystack} from "../../components/Paystack";
+import { ShopContact } from "../../components/ShopContact";
 import { Pressable } from "../../components/TouchFeedback";
 import {
   Btn,
@@ -215,6 +217,7 @@ export default function Orders() {
               </Pressable>
               {!!purchase && (
                 <>
+                  {o.status==="pending"&&<Paystack key={o.id} order={o.id} total={Number(o.total)}/>}
                   <Text style={s.title}>Delivery address</Text>
                   <Text selectable style={s.meta}>
                     {o.delivery_address || "No address provided"}
@@ -233,6 +236,7 @@ export default function Orders() {
                         {p.shop} · {labels[p.status]}
                       </Text>
                       <CopyId value={p.code} />
+                      <ShopContact seller={p.seller_id} shop={p.shop} />
                       <Progress stage={p.status} />
                       <Pressable
                         style={s.link}

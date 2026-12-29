@@ -1,3 +1,4 @@
+import { ShopContact } from "../components/ShopContact";
 import { ParcelMap } from "../components/ParcelMap";
 import { useParcels } from "../components/DeliveryHub";
 import { useEffect, useState, useRef } from "react";
@@ -87,8 +88,10 @@ function Package({
   x,
   refresh,
   riderId,
+  sellerId,
 }: {
   riderId?: string;
+  sellerId?: string;
   x: Parcel;
   refresh: () => void;
 }) {
@@ -208,6 +211,7 @@ function Package({
   return (
     <View style={{ gap: 12 }}>
       <ParcelMap x={x} riderId={riderId} />
+      {x.role === "buyer" && <ShopContact seller={sellerId} shop={x.shop} />}
       <View style={s.card}>
         <Text style={s.title}>@{x.buyer} placed this order</Text>
         {(x.items || []).map((item, i) => (
@@ -443,6 +447,7 @@ export default function ParcelScreen() {
             ?.filter((x) => !parcel || parcel === x.id)
             .map((x) => (
               <Package
+                sellerId={inbox.find((p) => p.id === x.id)?.seller_id}
                 riderId={inbox.find((p) => p.id === x.id)?.rider_id}
                 key={x.id}
                 x={x}

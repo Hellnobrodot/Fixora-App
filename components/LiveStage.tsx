@@ -1,7 +1,8 @@
 import { Pressable } from "./TouchFeedback";
 import { FixoraSticker, stickerNames } from "./FixoraStickers";
-import { LiveTray, GiftEvent } from "./LiveGifts";
+import { LiveTray, GiftEvent, GiftCelebration } from "./LiveGifts";
 import { LookRail, extraLooks } from "./LookRail";
+import { router } from "expo-router";
 import { Alert, Keyboard } from "react-native";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
@@ -23,6 +24,8 @@ import InCallManager from "react-native-incall-manager";
 import { supabase } from "../supabase";
 import { Image } from "./DeviceImage";
 import {
+  newActivity,
+  type Viewer,
   camera,
   command,
   iceServers,
@@ -150,6 +153,79 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     audio = useRef(false);
   const [effect, setEffect] = useState<Mode>("off");
   const [tray, openTray] = useState<"effects" | "gifts" | "stickers" | "">("");
+  const [audience, showAudience] = useState(false);
+  const [viewers, setViewers] = useState<Viewer[]>();
+  const [profile, selectProfile] = useState<Viewer>();
+  const [celebrations, celebrate] = useState<Activity[]>([]);
+  const [older, setOlder] = useState<number>();
+  const [loading, setLoading] = useState(false);
+  const history = useRef<ScrollView>(null);
+  const follow = useRef(true);
+  const consent = useRef(false);
+  const expiry = useRef(new Set<ReturnType<typeof setTimeout>>());
+  function stick() {
+    if (follow.current) history.current?.scrollToEnd({ animated: false });
+  }
+  async function backfill(before: number) {
+    if (!before || loading) return;
+    setLoading(true);
+    try {
+      const result = await command(
+        pass.current,
+        "history",
+        undefined,
+        undefined,
+        undefined,
+        before,
+      );
+      if (!alive.current || result.ended) return;
+      const rows: Activity[] = result.events;
+      setFeed((old) => rows.concat(old));
+      setOlder(rows.length === 60 ? rows[0].id - 1 : undefined);
+    } catch {
+      if (alive.current) setOlder(before);
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!audience) return;
+    let cancelled = false,
+      refresh: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const result = await command(pass.current, "audience");
+        if (cancelled || !alive.current) return;
+        if (result.ended) return exit("This session has ended.");
+        setViewers(result.viewers);
+      } catch {
+        if (cancelled || !alive.current) return;
+        setViewers(undefined);
+      }
+      refresh = setTimeout(load, 3000);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+      clearTimeout(refresh);
+    };
+  }, [audience]);
+  function openProfile(id: string) {
+    Alert.alert(
+      host ? "End Live and open profile?" : "Leave Live and open profile?",
+      host ? "Everyone will be disconnected." : "You’ll leave this broadcast.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Open profile",
+          onPress: () => {
+            exit();
+            router.push({ pathname: "/profile/[id]", params: { id } } as never);
+          },
+        },
+      ],
+    );
+  }
   function applyEffect(mode: Mode) {
     if (!liveEffects || !local) return;
     const track = local.getVideoTracks()[0];
@@ -200,6 +276,8 @@ export function LiveStage({ roomId, host, title, close }: Props) {
     if (!alive.current) return;
     alive.current = false;
     clearTimeout(timer.current);
+    expiry.current.forEach((t) => clearTimeout(t));
+    expiry.current.clear();
     mesh.current?.close();
     stopCamera();
     if (audio.current) {
@@ -264,6 +342,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
       mesh.current = liveMesh(data, self.current, ice, (id, url) => {
         if (alive.current) setRemote((old) => ({ ...old, [id]: url }));
       });
+      void backfill(session.cursor);
       let cursor = session.cursor,
         failures = 0;
       async function poll() {
@@ -288,11 +367,20 @@ export function LiveStage({ roomId, host, title, close }: Props) {
           if (media.current && mine.stage === "watching" && !host) stopCamera();
           mesh.current?.sync(snapshot, media.current);
           setRoom(snapshot);
-          const events = snapshot.events;
+          const events = newActivity(snapshot.events, cursor);
+          const gifts = events.filter((e) => e.kind === "gift");
+          if (gifts.length) {
+            celebrate((old) => old.concat(gifts));
+            const timeout = setTimeout(() => {
+              expiry.current.delete(timeout);
+              celebrate((old) => old.filter((e) => !gifts.includes(e)));
+            }, 31000);
+            expiry.current.add(timeout);
+          }
           if (events.length) {
             cursor = events[events.length - 1].id;
             setFeed((old) =>
-              old.concat(events.filter((e) => e.kind !== "heart")).slice(-5),
+              old.concat(events.filter((e) => e.kind !== "heart")),
             );
             setHearts((old) =>
               old
@@ -342,33 +430,70 @@ export function LiveStage({ roomId, host, title, close }: Props) {
         await capture();
         if (!alive.current) return;
       }
-      if (action === "stepdown") stopCamera();
+      if (action === "stepdown") {
+        consent.current = false;
+        stopCamera();
+      }
       const result = await command(pass.current, action, target, payload);
       if (result.ended) return exit("This broadcast has ended.");
+      if (action === "request") consent.current = true;
       if (action === "comment" && payload === draft)
         type((old) => (old === draft ? "" : old));
       if (feedback) toggle(false);
     } catch (e) {
-      if (action === "publish") stopCamera();
+      if (action === "publish") {
+        stopCamera();
+        if (alive.current)
+          await command(pass.current, "stepdown").catch(() => {});
+      }
       if (alive.current && feedback)
         Alert.alert("Live video", (e as Error).message);
     } finally {
       if (alive.current && feedback) lock(false);
     }
   }
+  useEffect(() => {
+    if (!host && !busy && me?.stage === "approved" && consent.current) {
+      consent.current = false;
+      void act("publish");
+    }
+  }, [me?.stage, busy, host]);
   function request() {
-    if (me?.stage === "approved") void act("publish");
-    else if (me?.stage === "watching") void act("request");
-    else void act("stepdown");
+    if (busy) return;
+    if (me?.stage === "watching") {
+      Alert.alert(
+        "Request to join?",
+        "If the host approves, your camera and microphone will turn on automatically and everyone in this Live will see and hear you. You can cancel while waiting.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Agree & request", onPress: () => void act("request") },
+        ],
+      );
+    } else void act("stepdown");
   }
   const action =
-    me?.stage === "approved"
-      ? "Join with camera"
-      : me?.stage === "requested"
-        ? "Cancel request"
-        : me?.stage === "publishing"
-          ? "Leave stage"
-          : "Request to join";
+    me?.stage === "watching"
+      ? "Request"
+      : me?.stage === "publishing"
+        ? "Leave stage"
+        : "Cancel request";
+  const eye = room && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={room.count + " viewers, show audience"}
+      hitSlop={4}
+      style={[s.row, s.pill, { minHeight: 24, gap: 4, paddingHorizontal: 8 }]}
+      onPress={() => {
+        Keyboard.dismiss();
+        toggle(false);
+        setViewers(undefined);
+        showAudience(true);
+      }}
+    >
+      <Ionicons name="eye" size={13} color="white" />
+      <Text style={[s.white, { fontSize: 12 }]}>{room.count}</Text>
+    </Pressable>
+  );
   const tools = local && (
     <View style={s.row}>
       {liveEffects && (
@@ -490,37 +615,34 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                   </View>
                 ))}
               </View>
-              {room ? (
-                host || stage.length > 1 ? (
+              {!room ? (
+                <View style={{ width: 42 }} />
+              ) : host ? (
+                <View style={s.row}>
                   <Button
                     icon="ellipsis-horizontal"
-                    label={host ? "Manage guests" : "Join options"}
+                    label="Manage guests"
                     press={() => toggle(!menu)}
                   />
-                ) : (
-                  <Button
-                    label={
-                      me?.stage === "approved"
-                        ? "Join"
-                        : me?.stage === "requested"
-                          ? "Pending"
-                          : "Request"
-                    }
-                    press={() => toggle(!menu)}
-                  />
-                )
+                  {eye}
+                </View>
               ) : (
-                <View style={{ width: 42 }} />
+                <View style={{ alignItems: "flex-end", gap: 5 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    style={[
+                      s.pill,
+                      { minHeight: 28, backgroundColor: "#ef315d" },
+                    ]}
+                    onPress={request}
+                  >
+                    <Text style={[s.white, { fontSize: 12 }]}>{action}</Text>
+                  </Pressable>
+                  {eye}
+                </View>
               )}
             </View>
-            {room && (
-              <View
-                style={[s.row, s.pill, { alignSelf: "center", minHeight: 30 }]}
-              >
-                <Ionicons name="eye" size={15} color="white" />
-                <Text style={s.white}>{room.count}</Text>
-              </View>
-            )}
             {!!status && (
               <Text style={[s.white, { alignSelf: "center" }]}>{status}</Text>
             )}
@@ -532,9 +654,6 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                 }
                 press={() => toggle(true)}
               />
-            )}
-            {!host && me?.stage === "approved" && !menu && (
-              <Button label="Approved · Join with camera" press={request} />
             )}
             {menu && room && (
               <ScrollView
@@ -621,15 +740,36 @@ export function LiveStage({ roomId, host, title, close }: Props) {
               </View>
             ) : (
               <>
-                <View
-                  style={{
-                    gap: 9,
-                    flexShrink: 1,
-                    overflow: "hidden",
-                    justifyContent: "flex-end",
+                <ScrollView
+                  ref={history}
+                  style={{ maxHeight: 230, flexShrink: 1, flexGrow: 0 }}
+                  contentContainerStyle={{ gap: 9 }}
+                  maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+                  onLayout={stick}
+                  onContentSizeChange={stick}
+                  onScrollBeginDrag={() => {
+                    follow.current = false;
+                  }}
+                  scrollEventThrottle={16}
+                  onScroll={({ nativeEvent: n }) => {
+                    follow.current =
+                      n.contentSize.height -
+                        n.layoutMeasurement.height -
+                        n.contentOffset.y <
+                      20;
                   }}
                 >
-                  {feed.map((e, i) => {
+                  <View>
+                    {!!older && (
+                      <Button
+                        label={
+                          loading ? "Loading…" : "Earlier comments & gifts"
+                        }
+                        press={() => void backfill(older)}
+                      />
+                    )}
+                  </View>
+                  {feed.map((e) => {
                     if (e.kind === "gift")
                       return <GiftEvent key={e.id} event={e} />;
                     const index =
@@ -639,18 +779,9 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                           )
                         : -1;
                     return (
-                      <View
-                        key={e.id}
-                        style={[
-                          s.row,
-                          { opacity: 1 - (feed.length - 1 - i) * 0.13 },
-                        ]}
-                      >
+                      <View key={e.id} style={s.row}>
                         <Face person={e} size={27} />
-                        <Text
-                          numberOfLines={2}
-                          style={[s.white, { flexShrink: 1 }]}
-                        >
+                        <Text style={[s.white, { flexShrink: 1 }]}>
                           <Text style={{ fontWeight: "800" }}>{e.name} </Text>
                           {e.kind === "arrival"
                             ? "joined the Live!"
@@ -662,7 +793,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                       </View>
                     );
                   })}
-                </View>
+                </ScrollView>
                 {hearts.map((id) => (
                   <Heart key={id} />
                 ))}
@@ -736,6 +867,149 @@ export function LiveStage({ roomId, host, title, close }: Props) {
             )}
           </View>
         </SafeAreaView>
+        {celebrations.map((e) => (
+          <View
+            key={e.id}
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, s.center]}
+          >
+            <GiftCelebration event={e} />
+          </View>
+        ))}
+        {audience && (
+          <Modal
+            transparent
+            visible
+            animationType="fade"
+            onRequestClose={() =>
+              profile ? selectProfile(undefined) : showAudience(false)
+            }
+          >
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "flex-end",
+                backgroundColor: "#0006",
+              }}
+            >
+              <Pressable
+                style={{ flex: 1 }}
+                onPress={() => {
+                  selectProfile(undefined);
+                  showAudience(false);
+                }}
+              />
+              <SafeAreaView
+                edges={["bottom"]}
+                style={{
+                  maxHeight: "70%",
+                  backgroundColor: "#141421",
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  padding: 16,
+                  gap: 12,
+                }}
+              >
+                <View style={[s.row, { justifyContent: "space-between" }]}>
+                  <Text style={[s.white, { fontSize: 18 }]}>
+                    {profile ? "Profile" : "Viewers · " + room?.count}
+                  </Text>
+                  <Button
+                    icon={profile ? "arrow-back" : "close"}
+                    label={profile ? "Back" : "Close"}
+                    press={() =>
+                      profile ? selectProfile(undefined) : showAudience(false)
+                    }
+                  />
+                </View>
+                <ScrollView
+                  contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+                >
+                  {profile ? (
+                    <View style={{ alignItems: "center", gap: 10 }}>
+                      <Face person={profile} size={88} />
+                      <Text style={s.white}>{profile.name}</Text>
+                      {!!profile.username && (
+                        <Text style={s.white}>@{profile.username}</Text>
+                      )}
+                      {!!profile.bio && (
+                        <Text style={s.white}>{profile.bio}</Text>
+                      )}
+                      <Button
+                        label="Open full profile"
+                        press={() => openProfile(profile.id)}
+                      />
+                    </View>
+                  ) : !viewers ? (
+                    <Text style={s.white}>Loading viewers…</Text>
+                  ) : !viewers.length ? (
+                    <Text style={s.white}>No viewers to show</Text>
+                  ) : (
+                    viewers.map((v) => (
+                      <Pressable
+                        key={v.id}
+                        accessibilityRole="button"
+                        style={s.row}
+                        onPress={() => selectProfile(v)}
+                      >
+                        <Face person={v} />
+                        <Text numberOfLines={1} style={[s.white, { flex: 1 }]}>
+                          {v.name}
+                        </Text>
+                        {v.total > 0 && (
+                          <View
+                            style={{
+                              maxWidth: "55%",
+                              alignItems: "flex-end",
+                              gap: 4,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: "#ffcf69",
+                                fontWeight: "800",
+                                fontSize: 12,
+                              }}
+                            >
+                              {v.total} {v.total === 1 ? "gift" : "gifts"} ·{" "}
+                              {v.credits} credits
+                            </Text>
+                            <View
+                              style={{
+                                flexDirection: "row",
+                                flexWrap: "wrap",
+                                justifyContent: "flex-end",
+                                gap: 4,
+                              }}
+                            >
+                              {Object.entries(v.gifts ?? {}).map(
+                                ([name, n]) => (
+                                  <Text
+                                    key={name}
+                                    style={{
+                                      color: "#ffd6ec",
+                                      backgroundColor: "#562743",
+                                      paddingHorizontal: 7,
+                                      paddingVertical: 3,
+                                      borderRadius: 10,
+                                      fontSize: 11,
+                                    }}
+                                  >
+                                    {name} ×{n}
+                                  </Text>
+                                ),
+                              )}
+                            </View>
+                          </View>
+                        )}
+                      </Pressable>
+                    ))
+                  )}
+                </ScrollView>
+              </SafeAreaView>
+            </View>
+          </Modal>
+        )}
       </View>
     </Modal>
   );

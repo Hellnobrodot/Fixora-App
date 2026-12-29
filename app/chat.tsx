@@ -1,7 +1,7 @@
 import RouteErrorFallback from "../components/RouteErrorFallback";
-import {useAuth} from "../data/AuthContext";
-import {inbox} from "../data/chat";
-import {Pressable} from "../components/TouchFeedback";
+import { useAuth } from "../data/AuthContext";
+import { inbox } from "../data/chat";
+import { Pressable } from "../components/TouchFeedback";
 import { useState, useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,10 +10,18 @@ import { MessagesPage } from "../components/MainPager";
 import { getOrCreateConversation } from "../data/fixoraRepository";
 import { ChatWallpaper } from "../components/ChatWallpaper";
 export default function Chat() {
-  const router = useRouter(),
-    { messageTo } = useLocalSearchParams<{ messageTo: string }>();
-  const uid=useAuth().session?.user.id||"";
-  const cached=inbox.get(uid)?.find(m=>m.other_user?.id===messageTo)?.id||"";
+  const { messageTo } = useLocalSearchParams<{ messageTo: string }>();
+  const uid = useAuth().session?.user.id || "";
+  const peer =
+    typeof messageTo === "string" ? messageTo.trim().toLowerCase() : "";
+  return <DirectChat key={uid + ":" + peer} uid={uid} messageTo={peer} />;
+}
+
+function DirectChat({ uid, messageTo }: { uid: string; messageTo: string }) {
+  const router = useRouter();
+  const unavailable = !messageTo || uid === messageTo;
+  const cached =
+    inbox.get(uid)?.find((m) => m.other_user?.id === messageTo)?.id || "";
   const [id, set] = useState(cached),
     [error, fail] = useState(false),
     [attempt, retry] = useState(0);
@@ -21,10 +29,10 @@ export default function Chat() {
     let active = true;
     fail(false);
     set(cached);
-    if(uid&&uid===messageTo){router.replace("/community");return;}if(!uid||cached)return;
+    if (unavailable || !uid || cached) return;
     getOrCreateConversation(messageTo)
       .then((v) => {
-        if (active) set(v);
+        if (active) v ? set(v) : fail(true);
       })
       .catch(() => {
         if (active) fail(true);
@@ -32,11 +40,14 @@ export default function Chat() {
     return () => {
       active = false;
     };
-  }, [messageTo, attempt,uid]);
+  }, [messageTo, attempt, uid, unavailable, cached]);
   return (
-    <SafeAreaView edges={["top","left","right"]} style={{ flex: 1, backgroundColor: "white" }}>
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ flex: 1, backgroundColor: "white" }}
+    >
       <View style={{ flex: 1 }}>
-        {id ? (
+        {!unavailable && id ? (
           <MessagesPage
             direct
             initialSelected={id}
@@ -50,6 +61,13 @@ export default function Chat() {
             <Pressable onPress={() => router.back()}>
               <Text style={{ fontSize: 18, padding: 24 }}>Back</Text>
             </Pressable>
+            {unavailable && (
+              <Text style={{ textAlign: "center", padding: 20 }}>
+                {messageTo
+                  ? "You can’t message yourself. Choose another account."
+                  : "No recipient selected."}
+              </Text>
+            )}
             {error && (
               <Pressable onPress={() => retry((n) => n + 1)}>
                 <Text style={{ textAlign: "center" }}>
@@ -64,6 +82,6 @@ export default function Chat() {
   );
 }
 
-export function ErrorBoundary({retry}:{retry:()=>void}) {
- return <RouteErrorFallback title="Chat" retry={retry}/>;
+export function ErrorBoundary({ retry }: { retry: () => void }) {
+  return <RouteErrorFallback title="Chat" retry={retry} />;
 }

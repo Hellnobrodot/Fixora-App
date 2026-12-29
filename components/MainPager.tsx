@@ -1,3 +1,4 @@
+import { messagePreview, plainNotice } from "../data/alerts";
 import {RecentCalls} from "./RecentCalls"
 import {MessageGroups} from "./MessageGroups"
 import {MessageCircle,UsersRound,Phone} from "lucide-react-native"
@@ -361,7 +362,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
   }
   const active = conversations.find(item => item.id === selected);
   const callRows=useCallHistory(selected?active?.other_user?.id:undefined,focused&&foreground);
-  const activeName = active?.other_user?.full_name || active?.other_user?.username || "Conversation";
+  const activeName = plainNotice(active?.other_user?.full_name || active?.other_user?.username, "Conversation");
   const loadConversations = async () => {
     try {
       const rows = await listMyConversations() as MessageSummary[];
@@ -538,7 +539,7 @@ export function MessagesPage({ groupCount=0,backRef,direct=false,onClose, onOpen
             const name = user?.full_name || user?.username || "Fixora member";
             return <Pressable key={item.id} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{name}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{storyReplyParts(item.last_message?.body)?.caption ? `↪ Replied to story: ${storyReplyParts(item.last_message?.body)?.caption}` : storyReplyParts(item.last_message?.body) ? "↪ Replied to a story" : item.last_message?.body || "No messages yet"}</Text></View>
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{messagePreview(item.last_message?.body)}</Text></View>
               <View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}

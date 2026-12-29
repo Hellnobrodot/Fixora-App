@@ -1,3 +1,4 @@
+import {Paystack} from "../../components/Paystack";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { useState, useRef } from "react";
@@ -284,10 +285,11 @@ export default function Payments() {
                         : market?.currency || "") + " 0.00"}
               </Text>
               <Text style={s.sub}>
-                Payment preferences only. Online charges are unavailable.
+                Secure checkout is available on eligible orders once Paystack is connected.
               </Text>
               <Button title="Add payment method" onPress={() => go("add")} />
             </View>
+            <Paystack/>
             <View style={s.row}>
               <Text style={s.heading}>Payment options</Text>
             </View>

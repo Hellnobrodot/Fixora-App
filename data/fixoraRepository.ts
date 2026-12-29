@@ -1,3 +1,4 @@
+import { plainNotice } from "./alerts";
 import {read,save,onAccount,currentAccount} from "./device"
 import {batchActivity} from "./batchActivity";
 import {sentSound} from "./chatSound";
@@ -764,8 +765,7 @@ async function fetchInbox(user_id:string) {
     if(m?.body){
       m.body=await decodeBody(item.id,m);
       if(item.unread_count && m.sender_id!==user_id && !m.body.startsWith("🔒")) void receipt(item.id,m.created_at,false);
-      if(m.body.startsWith("fxmedia:"))m.body="Attachment";
-      if(m.body.startsWith("fxsticker:"))m.body="Sticker";
+      m.body=plainNotice(m.body);
     }
     return item;
   }));
