@@ -1,3 +1,5 @@
+import {OrderPager,useSwipe} from "./OrderKit"
+import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
 import {usePreferences} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
@@ -478,16 +480,52 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     }catch(e){setError(e instanceof Error?e.message:"Could not send message.");return false}
     finally{setSending(false)}
   };
-  return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
-      <ChatDock>
-      {(tab!=="Groups"||selected||assistantOpen||newMessageMode)&&<View style={feedStyles.messageHeader}>
+  const inboxSwipe=useSwipe(["Chats","Calls","Groups","Menu"],tab,v=>changeTab(v as typeof tab))
+  const [barWidth,measureBar]=useState(0)
+  const slot=barWidth/4
+  const header=(tab:string)=>(tab!=="Groups"||selected||assistantOpen||newMessageMode)&&<View style={feedStyles.messageHeader}>
         <Pressable onPress={()=>{if(!returnToInbox())onClose()}} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
           </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="add-circle" size={25} color={colors.ink} /></Pressable>}
-      </View>}
+      </View>
+  const chats=!assistantOpen&&!selected&&(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
+        {newMessageMode ? <>
+          <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
+          <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
+          {recipients.filter(r=>r.id!==user).map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+            {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
+            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Fixora member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
+          </Pressable>)}
+          {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
+        </> : <>
+          {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
+          <InboxSearch style={{fontFamily:"Jakarta",backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>
+ {(!filter&&addStory)&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:8}}>
+ <Pressable onPress={addStory} style={{alignItems:"center",gap:7,width:74}}><View style={{width:60,height:60,alignItems:"center",justifyContent:"center",borderRadius:30,backgroundColor:"#ecf3ff"}}><Ionicons name="add-circle" color={colors.blue} size={29}/></View><Text style={{fontFamily:"JakartaSemi",fontSize:11}}>Create story</Text></Pressable>
+ {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
+          <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+            <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
+            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
+
+          </Pressable>
+{pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
+            const user = item.other_user;
+            const name = user?.full_name || user?.username || "Fixora member";
+            return <Pressable key={item.id} onLongPress={()=>pins.toggle(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+              {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
+              {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
+            </Pressable>;
+          })}
+          {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
+        </>}
+      </ScrollView>)
+  return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
+      <ChatDock>
+      {(assistantOpen||selected||newMessageMode)&&header(tab)}
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}>
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
         {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
@@ -524,50 +562,28 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
           if(currentThread.current===selected)setMessages(apply)
           void loadConversations()
         }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
-      </View> : !newMessageMode&&tab==="Menu"?<InboxMenu groups={()=>changeTab("Groups")} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:!newMessageMode&&tab==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:!newMessageMode&&tab==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups onClose={()=>changeTab("Chats")}/></View>:<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
-        {newMessageMode ? <>
-          <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
-          <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
-          {recipients.filter(r=>r.id!==user).map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
-            {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Fixora member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
-          </Pressable>)}
-          {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
-        </> : <>
-          {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
-          <InboxSearch style={{fontFamily:"Jakarta",backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>
- {(!filter&&addStory)&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:8}}>
- <Pressable onPress={addStory} style={{alignItems:"center",gap:7,width:74}}><View style={{width:60,height:60,alignItems:"center",justifyContent:"center",borderRadius:30,backgroundColor:"#ecf3ff"}}><Ionicons name="add-circle" color={colors.blue} size={29}/></View><Text style={{fontFamily:"JakartaSemi",fontSize:11}}>Create story</Text></Pressable>
- {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
-          <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
-            <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
-            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
-
-          </Pressable>
-{pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
-            const user = item.other_user;
-            const name = user?.full_name || user?.username || "Fixora member";
-            return <Pressable key={item.id} onLongPress={()=>pins.toggle(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
-              {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
-              {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
-            </Pressable>;
-          })}
-          {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
-        </>}
-      </ScrollView>}
-      {!selected&&!assistantOpen&&!newMessageMode&&<View style={{flexDirection:"row",backgroundColor:"white",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
+      </View> : newMessageMode ? chats : <View style={{flex:1,marginHorizontal:-18}}>
+       <OrderPager swipe={inboxSwipe}>{page=><View style={{flex:1,paddingHorizontal:18}}>
+       {header(page)}
+       {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
+       </View>}</OrderPager>
+      </View>}
+      {!selected&&!assistantOpen&&!newMessageMode&&<BlurView tint="light" intensity={52} experimentalBlurMethod="dimezisBlurView" onLayout={e=>measureBar(e.nativeEvent.layout.width)} style={{flexDirection:"row",backgroundColor:"#ffffffdc",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
+        {!!slot&&<Animated.View pointerEvents="none" style={{position:"absolute",top:8,height:32,width:64,borderRadius:18,left:(slot-64)/2,backgroundColor:"#deedff",transform:[{translateX:Animated.multiply(inboxSwipe.x,slot)},{scaleX:inboxSwipe.x.interpolate({inputRange:[0,.5,1,1.5,2,2.5,3],outputRange:[1,1.42,1,1.42,1,1.42,1]})}]}}/>}
         {(["Chats","Calls","Groups","Menu"] as const).map((t,i)=>{
+          const range=[i-1,i,i+1]
+          const focus=inboxSwipe.x.interpolate({inputRange:range,outputRange:[0,1,0],extrapolate:"clamp"})
+          const tint=inboxSwipe.x.interpolate({inputRange:range,outputRange:[colors.ink,colors.blue,colors.ink],extrapolate:"clamp"})
           const Icon=[MessageCircle,Phone,UsersRound,InboxMenuIcon][i],activeTab=t===tab
           const count=i===2?groupCount:i===0?conversations.reduce((sum,x)=>sum+Number(x.unread_count||0),0):0
-          return <Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:activeTab}} onPress={()=>changeTab(t)} style={{flex:1,alignItems:"center",gap:3}}>
-            <View style={{paddingHorizontal:21,paddingVertical:5,borderRadius:20,backgroundColor:activeTab?"#deedff":"transparent"}}>
-              <Icon size={22} color={activeTab?colors.blue:colors.ink}/>
+          return <Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:activeTab}} quiet onPress={()=>inboxSwipe.move(i)} style={{flex:1,alignItems:"center",gap:3}}>
+            <View style={{paddingHorizontal:21,paddingVertical:5,borderRadius:20,backgroundColor:"transparent"}}>
+              <View><Animated.View style={{opacity:Animated.subtract(1,focus)}}><Icon size={22} color={colors.ink}/></Animated.View><Animated.View style={{position:"absolute",opacity:focus}}><Icon size={22} color={colors.blue}/></Animated.View></View>
               {count>0&&<View style={[feedStyles.unread,{position:"absolute",right:0,top:-3}]}><Text style={feedStyles.unreadText}>{count>99?"99+":count}</Text></View>}
-            </View><Text style={{fontFamily:"JakartaSemi",fontSize:12,color:activeTab?colors.blue:colors.ink}}>{t}</Text>
+            </View><Animated.Text style={{fontFamily:"JakartaSemi",fontSize:12,color:tint}}>{t}</Animated.Text>
           </Pressable>
         })}
-      </View>}
+      </BlurView>}
     </ChatDock>
   </Animated.View>;
 }
@@ -674,10 +690,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   },[entry.post,session?.user.id]))
   const [composeOpen,setComposeOpen]=useState(entry.compose==="1");
   useEffect(()=>{if(entry.conversation){setInitialMessageRecipient(entry.conversation);setMessagesOpen(true)}},[entry.conversation]);
-  const [composeFabVisible, setComposeFabVisible] = useState(true);
-  const composeFabVisibleRef = useRef(true);
-  const composeFabOpacity = useRef(new Animated.Value(1)).current;
-  const lastFeedScrollY = useRef(0);
+  const motion=useComposeMotion();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [storyPickerOpen, setStoryPickerOpen] = useState(false);
@@ -715,19 +728,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     const nextY = Math.max(0, event.nativeEvent.contentOffset.y);
     feedScrollY.current = nextY; feedViewportHeight.current=event.nativeEvent.layoutMeasurement.height;
     checkVisiblePostViews();
-    const delta = nextY - lastFeedScrollY.current;
-    if (nextY > 8 && Math.abs(delta) < 3) return;
-    lastFeedScrollY.current = nextY;
-    const nextVisible = nextY <= 8 || delta < 0;
-    if (nextVisible === composeFabVisibleRef.current) return;
-    composeFabVisibleRef.current = nextVisible;
-    setComposeFabVisible(nextVisible);
-    Animated.timing(composeFabOpacity, {
-      toValue: nextVisible ? 1 : 0,
-      duration: 340,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
+    motion.follow(event.nativeEvent);
   };
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => setAppIsActive(state === "active"));
@@ -880,7 +881,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       {offline?<Pressable onPress={()=>reload(n=>n+1)} style={{alignItems:"center",padding:22}}><Scene name="offline" width={146}/><Text style={{fontSize:18,fontWeight:"800"}}>Can’t refresh the feed</Text><Text style={{marginVertical:10}}>Check your connection for more posts.</Text><Text style={{color:colors.blue,fontWeight:"700"}}>Try again</Text></Pressable>:!visiblePosts.length&&!query&&!followingOnly&&<Suggestions/>}
       {!!query&&!followingOnly&&visiblePosts.length === 0 && <Text style={feedStyles.noSearchResults}>No posts or people match “{searchText.trim()}”.</Text>}
     </ScrollView>
-    {!story && !messagesOpen && <Animated.View pointerEvents={composeFabVisible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, opacity: composeFabOpacity, transform: [{ translateY: composeFabOpacity.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
+    {!story && !messagesOpen && <Animated.View pointerEvents={motion.visible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, ...motion.style }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
     {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
     {messagesOpen && <MessagesPage stories={storyGroups.map(g=>g[0])} seeStory={x=>setStory(x)} addStory={()=>setStoryPickerOpen(true)} groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
@@ -975,7 +976,7 @@ function InboxMenu({groups,newChat}:{groups:()=>void;newChat:()=>void}){
 function MorePage({onScroll}:PageProps){return <Studio onScroll={onScroll}/>}
 
 const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.card }, root: { flex: 1 }, viewport: { flex: 1, overflow: "hidden" }, track: { flexDirection: "row", height: "100%" }, page: { flexShrink: 0, height: "100%" } });
-const homeStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 118 }, top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, eyebrow: { fontSize: 13, color: colors.muted }, greeting: { fontSize: 24, fontWeight: "800", letterSpacing: -0.7, color: colors.ink, marginTop: 3 }, search: { height: 50, borderRadius: 17, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", paddingHorizontal: 15, gap: 10, marginTop: 18 }, searchText: { fontSize: 13, color: colors.muted }, chips: { marginTop: 18 }, hero: { height: 250, borderRadius: radius.xl, overflow: "hidden", marginTop: 20 }, heroImage: { width: "100%", height: "100%" }, overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.35)" }, heroCopy: { position: "absolute", left: 20, right: 20, bottom: 20 }, heroKicker: { fontSize: 10, fontWeight: "800", letterSpacing: 1.2, color: "#fff", opacity: 0.85 }, heroTitle: { fontSize: 27, lineHeight: 31, fontWeight: "800", letterSpacing: -0.8, color: "#fff", marginTop: 7, maxWidth: 300 }, heroButton: { alignSelf: "flex-start", marginTop: 14, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 16, backgroundColor: colors.blue, flexDirection: "row", gap: 8, alignItems: "center" }, heroButtonText: { color: "#fff", fontSize: 13, fontWeight: "700" }, actionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 26 }, quick: { width: "48%", minHeight: 76, borderRadius: 18, backgroundColor: colors.soft, padding: 12, flexDirection: "row", alignItems: "center", gap: 11 }, quickIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, quickText: { fontSize: 13, fontWeight: "700", color: colors.ink, flex: 1 }, popularSection: { marginTop: 24 }, listRow: { gap: 12, paddingBottom: 4 }, listCard: { width: 174, padding: 10, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }, listImage: { width: "100%", height: 100, borderRadius: 12 }, listImageEmpty: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, listName: { color: colors.ink, fontSize: 13, fontWeight: "800", marginTop: 8 }, listMeta: { color: colors.muted, fontSize: 11, marginTop: 4 }, productRow: { flexDirection: "row", flexWrap:"wrap", justifyContent:"space-between",rowGap:16 }, product: { width:"48%" }, productImage: { height: 145, width: "100%", borderRadius: radius.lg }, productName: { fontSize: 14, fontWeight: "700", marginTop: 9, color: colors.ink }, productPrice: { fontSize: 13, color: colors.muted, marginTop: 3 }, pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] } });
+const homeStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 118 }, top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, eyebrow: { fontSize: 13, color: colors.muted }, greeting: { fontSize: 24, fontWeight: "800", letterSpacing: -0.7, color: colors.ink, marginTop: 3 }, search: { height: 50, borderRadius: 17, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", paddingHorizontal: 15, gap: 10, marginTop: 18 }, searchText: { fontSize: 13, color: colors.muted }, chips: { marginTop: 18 }, hero: { height: 250, borderRadius: radius.xl, overflow: "hidden", marginTop: 20 }, heroImage: { width: "100%", height: "100%" }, overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.35)" }, heroCopy: { position: "absolute", left: 20, right: 20, bottom: 20 }, heroKicker: { fontSize: 10, fontWeight: "800", letterSpacing: 1.2, color: "#fff", opacity: 0.85 }, heroTitle: { fontSize: 27, lineHeight: 31, fontWeight: "800", letterSpacing: -0.8, color: "#fff", marginTop: 7, maxWidth: 300 }, heroButton: { alignSelf: "flex-start", marginTop: 14, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 16, backgroundColor: colors.blue, flexDirection: "row", gap: 8, alignItems: "center" }, heroButtonText: { color: "#fff", fontSize: 13, fontWeight: "700" }, actionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 26 }, quick: { width: "48%", minHeight: 76, borderRadius: 18, backgroundColor: colors.soft, padding: 12, flexDirection: "row", alignItems: "center", gap: 11 }, quickIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, quickText: { fontSize: 13, fontWeight: "700", color: colors.ink, flex: 1 }, popularSection: { marginTop: 24 }, listRow: { gap: 12, paddingBottom: 4 }, listCard: { width: 174, padding: 10, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }, listImage: { width: "100%", height: 100, borderRadius: 12 }, listImageEmpty: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, listName: { color: colors.ink, fontSize: 13, fontWeight: "800", marginTop: 8 }, listMeta: { color: colors.muted, fontSize: 11, marginTop: 4 }, productRow: { flexDirection: "row", flexWrap:"wrap", justifyContent:"space-between",rowGap:16 }, product: { width:"48%" }, productImage: { height: 145, width: "100%", borderRadius: radius.lg }, productName: { fontSize: 14, fontWeight: "600", marginTop: 9, color: colors.ink }, productPrice: { fontSize: 13, color: colors.muted, marginTop: 3 }, pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] } });
 const homeTileStyles = StyleSheet.create({
   hero: { marginTop: 24 },
   profileButton: { width: 36, height: 36, borderRadius: 18, overflow: "hidden", backgroundColor: colors.soft },

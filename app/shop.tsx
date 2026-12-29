@@ -649,8 +649,8 @@ const s = StyleSheet.create({
     textAlign: "center",
     width: "100%",
   },
-  name: { fontSize: 14, fontWeight: "700", marginTop: 9 },
-  price: { fontSize: 14, fontWeight: "800", marginTop: 3 },
+  name: { fontSize: 14, fontWeight: "600", marginTop: 9 },
+  price: { fontSize: 14, fontWeight: "600", marginTop: 3 },
   seller: {
     fontSize: 11,
     color: colors.green,

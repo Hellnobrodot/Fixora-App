@@ -59,14 +59,14 @@ export function BestOffer({
           marginVertical: 14,
         }}
       >
-        <Text style={{ textAlign: "center", fontFamily: "JakartaBold" }}>
+        <Text style={{ textAlign: "center", fontFamily: "JakartaSemi" }}>
           Make an offer
         </Text>
       </Pressable>
       {open && (
         <Composer fit close={() => show(false)}>
           <View style={{ padding: 20, gap: 14 }}>
-            <Text style={{ fontFamily: "JakartaBold", fontSize: 20 }}>
+            <Text style={{ fontFamily: "JakartaSemi", fontSize: 20 }}>
               Make an offer
             </Text>
             <Text>
@@ -95,7 +95,7 @@ export function BestOffer({
                 style={{
                   color: "white",
                   textAlign: "center",
-                  fontFamily: "JakartaBold",
+                  fontFamily: "JakartaSemi",
                 }}
               >
                 {busy ? "Sending…" : "Send offer"}

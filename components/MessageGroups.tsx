@@ -103,15 +103,15 @@ function Button({
     </Pressable>
   );
 }
-export function MessageGroups({ onClose }: { onClose?: () => void }) {
+export function MessageGroups({ onClose,active=true }: { onClose?: () => void;active?:boolean }) {
   const uid = useAuth().session?.user.id;
   return uid ? (
-    <Groups key={uid} uid={uid} close={onClose} />
+    <Groups key={uid} uid={uid} close={onClose} active={active} />
   ) : (
     <Text style={s.note}>Sign in to see groups.</Text>
   );
 }
-function Groups({ uid, close }: { uid: string; close?: () => void }) {
+function Groups({ uid, close,active }: { uid: string; close?: () => void;active:boolean }) {
   const [room, setRoom] = useState<Group>();
   const [members, setMembers] = useState(false);
   const back = members
@@ -120,13 +120,13 @@ function Groups({ uid, close }: { uid: string; close?: () => void }) {
       ? () => setRoom(undefined)
       : close;
   useEffect(() => {
-    if (!back) return;
+    if (!active||!back) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       back();
       return true;
     });
     return () => sub.remove();
-  }, [back]);
+  }, [active,back]);
   return (
     <View style={s.root}>
       <View style={s.row}>

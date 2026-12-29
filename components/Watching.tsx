@@ -102,10 +102,12 @@ export function WatchButton({
   product,
   service,
   owner,
+  mode = "all",
 }: {
   product?: string;
   service?: string;
   owner?: string;
+  mode?: "all" | "heart" | "tags";
 }) {
   const { uid, items } = useWatches();
   const router = useRouter(),
@@ -118,7 +120,7 @@ export function WatchButton({
   );
   const stat = product ? stats.get(product) : undefined;
   const own = !!uid && owner === uid;
-  if (!id || (!product && own)) return null;
+  if (!id || (own && (!product || mode === "heart"))) return null;
   const on = items.some((x) => x[field] === id),
     key = uid + field + id;
   async function toggle() {
@@ -157,43 +159,41 @@ export function WatchButton({
         marginTop: 4,
       }}
     >
-      <Pressable
-        disabled={own || pending.has(key)}
-        accessibilityLabel={
-          own
-            ? "Likes"
-            : on
-              ? "Remove from watched items"
-              : "Add to watched items"
-        }
-        accessibilityRole="button"
-        accessibilityState={{ selected: on }}
-        onPress={(e) => {
-          e.stopPropagation();
-          void toggle();
-        }}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 5,
-          minHeight: 38,
-          paddingHorizontal: 10,
-          backgroundColor: "#f4f4f6",
-          borderRadius: 22,
-        }}
-      >
-        <Ionicons
-          name={on ? "heart" : "heart-outline"}
-          color={on ? "#d31844" : "#18191b"}
-          size={19}
-        />
-        {product && (
-          <Text style={{ fontFamily: "JakartaBold", fontSize: 12 }}>
-            {stat?.likes ?? (on ? 1 : 0)}
-          </Text>
-        )}
-      </Pressable>
-      {stat &&
+      {mode !== "tags" && !own && (
+        <Pressable
+          disabled={own || pending.has(key)}
+          accessibilityLabel={
+            own
+              ? "Likes"
+              : on
+                ? "Remove from watched items"
+                : "Add to watched items"
+          }
+          accessibilityRole="button"
+          accessibilityState={{ selected: on }}
+          onPress={(e) => {
+            e.stopPropagation();
+            void toggle();
+          }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 5,
+            minHeight: 38,
+            paddingHorizontal: 10,
+            backgroundColor: mode === "heart" ? "#ffffffed" : "#f4f4f6",
+            borderRadius: 22,
+          }}
+        >
+          <Ionicons
+            name={on ? "heart" : "heart-outline"}
+            color={on ? "#d31844" : "#18191b"}
+            size={mode === "heart" ? 22 : 19}
+          />
+        </Pressable>
+      )}
+      {mode !== "heart" &&
+        stat &&
         [
           [stat.discount, "Price drop", "#08744e"],
           [stat.scarce, "Almost gone", "#b63916"],
@@ -212,7 +212,7 @@ export function WatchButton({
                 paddingHorizontal: 9,
                 paddingVertical: 5,
                 color: "white",
-                fontFamily: "JakartaBold",
+                fontFamily: "JakartaSemi",
                 fontSize: 10,
                 backgroundColor: String(color),
               }}
@@ -228,139 +228,123 @@ export function Watched() {
   const { uid, items } = useWatches(true),
     router = useRouter();
   const [filter, pick] = useState("All");
-  const matches = items.filter(
-    (x) =>
-      filter === "All" ||
-      (filter === "Services"
-        ? x.service
-        : filter === "Auctions"
-          ? x.p?.auction_enabled
-          : x.product),
-  );
   return (
-    <Page title="Watched items">
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {["All", "Products", "Services", "Auctions"].map((k) => (
-          <Pressable
-            key={k}
-            onPress={() => pick(k)}
-            style={{
-              paddingHorizontal: 11,
-              paddingVertical: 10,
-              borderRadius: 24,
-              backgroundColor: k === filter ? "#16181d" : "#eef1f6",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: "JakartaBold",
-                color: k === filter ? "white" : colors.ink,
-                fontSize: 13,
-              }}
-            >
-              {k}
-            </Text>
+    <Page
+      title="Watched items"
+      items={["All", "Products", "Services", "Auctions"]}
+      value={filter}
+      set={pick}
+    >
+      {(filter) => {
+        const matches = items.filter(
+          (x) =>
+            filter === "All" ||
+            (filter === "Services"
+              ? x.service
+              : filter === "Auctions"
+                ? x.p?.auction_enabled
+                : x.product),
+        );
+        return !uid ? (
+          <Pressable onPress={() => router.push("/sign-in")}>
+            <Text>Sign in to watch items</Text>
           </Pressable>
-        ))}
-      </View>
-      {!uid ? (
-        <Pressable onPress={() => router.push("/sign-in")}>
-          <Text>Sign in to watch items</Text>
-        </Pressable>
-      ) : failed ? (
-        <Pressable onPress={() => void sync(uid, true)}>
-          <Text>Couldn’t load items. Tap to retry.</Text>
-        </Pressable>
-      ) : !matches.length ? (
-        loading ? (
-          <ActivityIndicator />
-        ) : (
-          <View style={{ alignItems: "center", gap: 10 }}>
-            <Scene name="saved" />
-            <Text style={{ fontFamily: "JakartaBold", fontSize: 17 }}>
-              Nothing here yet
-            </Text>
-            <Text style={{ fontFamily: "JakartaSemi", fontSize: 14 }}>
-              Tap the heart on a product or service.
-            </Text>
-          </View>
-        )
-      ) : (
-        matches.map(({ p, o, product, service }) => {
-          const image = p?.image_urls?.[0] || o?.image,
-            available = o || p?.is_active;
-          return (
-            <View
-              key={product || service}
-              style={{
-                flexDirection: "row",
-                gap: 15,
-                backgroundColor: "white",
-                padding: 12,
-                borderRadius: 16,
-              }}
-            >
-              <Pressable
-                disabled={!available}
-                onPress={() =>
-                  router.push(
-                    (product
-                      ? "/product/" + product
-                      : "/services-manage?id=" + service) as never,
-                  )
-                }
-                style={{ flexDirection: "row", gap: 12, flex: 1 }}
-              >
-                {image ? (
-                  <Image
-                    source={{ uri: image }}
-                    style={{ width: 84, height: 99, borderRadius: 12 }}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <FilledIcon
-                    name={service ? "construct" : "cube"}
-                    size={34}
-                    color={colors.blue}
-                  />
-                )}
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text
-                    style={{ fontFamily: "JakartaBold", fontSize: 16 }}
-                    numberOfLines={2}
-                  >
-                    {p?.name || o?.title || "Listing unavailable"}
-                  </Text>
-                  <Text style={{ fontFamily: "JakartaSemi", fontSize: 14 }}>
-                    {!available
-                      ? "Unavailable"
-                      : o
-                        ? o.low
-                          ? "From GH₵" + o.low
-                          : "Request a quote"
-                        : p.stock_quantity === 0
-                          ? "Sold out"
-                          : p.currency + " " + (p.current_bid || p.price)}
-                  </Text>
-                  {p?.auction_enabled && (
-                    <Text
-                      style={{ fontFamily: "JakartaSemi", color: "#145cb9" }}
-                    >
-                      {Date.parse(p.auction_ends_at) > Date.now()
-                        ? "Ends " + new Date(p.auction_ends_at).toLocaleString()
-                        : "Ended"}
-                    </Text>
-                  )}
-                  <WatchButton
-                    product={product || undefined}
-                    service={service || undefined}
-                  />
-                </View>
-              </Pressable>
+        ) : failed ? (
+          <Pressable onPress={() => void sync(uid, true)}>
+            <Text>Couldn’t load items. Tap to retry.</Text>
+          </Pressable>
+        ) : !matches.length ? (
+          loading ? (
+            <ActivityIndicator />
+          ) : (
+            <View style={{ alignItems: "center", gap: 10 }}>
+              <Scene name="saved" />
+              <Text style={{ fontFamily: "JakartaSemi", fontSize: 17 }}>
+                Nothing here yet
+              </Text>
+              <Text style={{ fontFamily: "JakartaSemi", fontSize: 14 }}>
+                Tap the heart on a product or service.
+              </Text>
             </View>
-          );
-        })
-      )}
+          )
+        ) : (
+          matches.map(({ p, o, product, service }) => {
+            const image = p?.image_urls?.[0] || o?.image,
+              available = o || p?.is_active;
+            return (
+              <View
+                key={product || service}
+                style={{
+                  flexDirection: "row",
+                  gap: 15,
+                  backgroundColor: "white",
+                  padding: 12,
+                  borderRadius: 16,
+                }}
+              >
+                <Pressable
+                  disabled={!available}
+                  onPress={() =>
+                    router.push(
+                      (product
+                        ? "/product/" + product
+                        : "/services-manage?id=" + service) as never,
+                    )
+                  }
+                  style={{ flexDirection: "row", gap: 12, flex: 1 }}
+                >
+                  {image ? (
+                    <Image
+                      source={{ uri: image }}
+                      style={{ width: 84, height: 99, borderRadius: 12 }}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <FilledIcon
+                      name={service ? "construct" : "cube"}
+                      size={34}
+                      color={colors.blue}
+                    />
+                  )}
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text
+                      style={{ fontFamily: "JakartaSemi", fontSize: 16 }}
+                      numberOfLines={2}
+                    >
+                      {p?.name || o?.title || "Listing unavailable"}
+                    </Text>
+                    <Text style={{ fontFamily: "JakartaSemi", fontSize: 14 }}>
+                      {!available
+                        ? "Unavailable"
+                        : o
+                          ? o.low
+                            ? "From GH₵" + o.low
+                            : "Request a quote"
+                          : p.stock_quantity === 0
+                            ? "Sold out"
+                            : p.currency + " " + (p.current_bid || p.price)}
+                    </Text>
+                    {p?.auction_enabled && (
+                      <Text
+                        style={{ fontFamily: "JakartaSemi", color: "#145cb9" }}
+                      >
+                        {Date.parse(p.auction_ends_at) > Date.now()
+                          ? "Ends " +
+                            new Date(p.auction_ends_at).toLocaleString()
+                          : "Ended"}
+                      </Text>
+                    )}
+                    <WatchButton
+                      product={product || undefined}
+                      service={service || undefined}
+                    />
+                  </View>
+                </Pressable>
+              </View>
+            );
+          })
+        );
+      }}
     </Page>
   );
 }

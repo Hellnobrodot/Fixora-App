@@ -51,7 +51,7 @@ export default function Recent() {
             />
             <View style={{ flex: 1, gap: 5 }}>
               <Text numberOfLines={2}>{p.name}</Text>
-              <Text style={{ fontFamily: "JakartaBold" }}>
+              <Text style={{ fontFamily: "JakartaSemi" }}>
                 {p.currency} {p.current_bid || p.price}
               </Text>
               <WatchButton product={p.id} owner={p.seller_id} />

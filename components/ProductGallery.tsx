@@ -4,10 +4,12 @@ import { Image } from "./DeviceImage";
 import { Pressable } from "./TouchFeedback";
 
 export function ProductGallery({
+  corner,
   photos,
   open,
   cover,
 }: {
+  corner?: React.ReactNode;
   photos: string[];
   open?: (index: number) => void;
   cover?: (index: number) => void;
@@ -66,22 +68,11 @@ export function ProductGallery({
             ))}
           </ScrollView>
         )}
-        <Text
-          style={{
-            position: "absolute",
-            bottom: 12,
-            right: 14,
-            color: "white",
-            backgroundColor: "#111b",
-            borderRadius: 16,
-            overflow: "hidden",
-            paddingHorizontal: 11,
-            paddingVertical: 5,
-            fontSize: 12,
-          }}
-        >
-          {index + 1} / {photos.length}
-        </Text>
+        {corner && (
+          <View style={{ position: "absolute", bottom: 12, right: 14 }}>
+            {corner}
+          </View>
+        )}
       </View>
       <ScrollView
         ref={rail}
@@ -118,7 +109,7 @@ export function ProductGallery({
           }}
           style={{ padding: 12, backgroundColor: "#f2f3f5", borderRadius: 14 }}
         >
-          <Text style={{ textAlign: "center", fontFamily: "JakartaBold" }}>
+          <Text style={{ textAlign: "center", fontFamily: "JakartaSemi" }}>
             {index ? "Make this the main photo" : "Main photo"}
           </Text>
         </Pressable>

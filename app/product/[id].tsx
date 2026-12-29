@@ -358,7 +358,7 @@ export default function ProductDetails() {
             </GalleryModal>
           )}
           <View>
-{imageUrls.length ? <ProductGallery key={imageUrls.join('|')} photos={imageUrls} open={i=>{turn(i);openZoom(i)}}/> : <View style={[styles.imageWrap,styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44}/></View>}
+{imageUrls.length ? <ProductGallery key={imageUrls.join('|')} corner={<WatchButton mode="heart" product={product.id} owner={product.seller_id}/>} photos={imageUrls} open={i=>{turn(i);openZoom(i)}}/> : <View style={[styles.imageWrap,styles.imagePlaceholder]}><Ionicons name="cube-outline" size={44}/></View>}
 <View style={styles.imageHeader}>
               <IconButton name="chevron-back" onPress={() => router.back()} />
               <Pressable
@@ -375,10 +375,10 @@ export default function ProductDetails() {
             <View style={styles.titleRow}>
               <View style={styles.titleCopy}>
                 <Text style={styles.name}>{product.name}</Text>
-                <Text style={styles.price}>{formattedPrice}</Text><WatchButton product={product.id} owner={product.seller_id}/>
+                <Text style={styles.price}>{formattedPrice}</Text><WatchButton mode={imageUrls.length?"tags":"all"} product={product.id} owner={product.seller_id}/>
               </View>
             </View>
-            <View style={styles.verified}>
+            {(isAuction||product.stock_quantity===0)&&<View style={styles.verified}>
               <Ionicons
                 name={isAuction ? "hammer-outline" : "storefront-outline"}
                 size={16}
@@ -387,11 +387,9 @@ export default function ProductDetails() {
               <Text style={styles.verifiedText}>
                 {isAuction
                   ? "Live auction"
-                  : product.stock_quantity === 0
-                    ? "Out of stock"
-                    : "Listed by a Fixora vendor"}
+                  : "Out of stock"}
               </Text>
-            </View>
+            </View>}
             {isAuction && (
               <A.View
                 entering={FadeInDown.duration(175)}
@@ -719,11 +717,11 @@ const styles = StyleSheet.create({
   titleCopy: { flex: 1 },
   name: {
     fontSize: 26,
-    fontWeight: "800",
+    fontWeight: "600",
     color: colors.ink,
     letterSpacing: -0.7,
   },
-  price: { fontSize: 19, fontWeight: "800", color: colors.ink, marginTop: 5 },
+  price: { fontSize: 19, fontWeight: "600", color: colors.ink, marginTop: 5 },
   verified: {
     flexDirection: "row",
     alignItems: "center",

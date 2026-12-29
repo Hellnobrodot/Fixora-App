@@ -106,7 +106,7 @@ export default function Offers() {
                   <Text numberOfLines={2}>
                     {x.products?.name || "Listing unavailable"}
                   </Text>
-                  <Text style={{ fontFamily: "JakartaBold" }}>
+                  <Text style={{ fontFamily: "JakartaSemi" }}>
                     {x.products?.currency} {x.amount}
                   </Text>
                   <Text style={{ textTransform: "capitalize" }}>

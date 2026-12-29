@@ -1,3 +1,4 @@
+import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
 import {Offers} from "./Offers"
 import { ProfilePhotoPreview } from "./ProfilePhotoPreview";
@@ -71,7 +72,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const [activeStories, setActiveStories] = useState<any[]>(()=>storedStories(profileId||session?.user.id).reverse());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const profileScrollY = useRef(0);
+  const motion=useComposeMotion();const profileScrollY = useRef(0);
   const profileViewportHeight = useRef(0);
   const profileContentY = useRef(0);
   const postsSectionY = useRef(0);
@@ -200,7 +201,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     Share.share({message:[displayProfile.name,displayProfile.handle,url].filter(Boolean).join("\n")}).catch(()=>Alert.alert("Could not share profile"))
   }
   return <SafeAreaView style={s.safe} edges={["top"]}>
-    <ScrollView ref={outer} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={s.content} onLayout={event => { profileViewportHeight.current = event.nativeEvent.layout.height; updateActivePost(); }} onScroll={event => { profileScrollY.current = event.nativeEvent.contentOffset.y; updateActivePost(); }} scrollEventThrottle={16}>
+    <ScrollView ref={outer} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={s.content} onLayout={event => { profileViewportHeight.current = event.nativeEvent.layout.height; updateActivePost(); }} onScroll={event => { motion.follow(event.nativeEvent);profileScrollY.current = event.nativeEvent.contentOffset.y; updateActivePost(); }} scrollEventThrottle={16}>
       <View style={s.header}>
         <Pressable onPress={() => router.back()} hitSlop={10}><Ionicons name="chevron-back" size={27} color={colors.ink} /></Pressable>
         <Text style={s.headerTitle}>Profile</Text>
@@ -248,7 +249,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {watching&&focused&&activeStories[0]&&<StoryViewer profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
-    {isSelf&&session&&tab==="Posts"&&!composing&&<Pressable onPress={()=>setComposing(true)} accessibilityLabel="Create a profile post" accessibilityRole="button" style={({pressed})=>({position:"absolute",right:18,bottom:32,width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable>}
+    {isSelf&&session&&tab==="Posts"&&!composing&&<Animated.View pointerEvents={motion.visible?"auto":"none"} style={[{position:"absolute",right:18,bottom:32},motion.style]}><Pressable onPress={()=>setComposing(true)} accessibilityLabel="Create a profile post" accessibilityRole="button" style={({pressed})=>({width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable></Animated.View>}
   </SafeAreaView>;
 }
 
@@ -265,7 +266,6 @@ function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, o
   const focused=useIsFocused();
   useEffect(()=>{if(!focused)setViewer(null)},[focused]);
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
-    {canCompose && <Pressable onPress={onCompose} style={s.compose}>{profile.avatarUrl ? <Image source={identitySource(profile.avatarUrl)} style={s.composeAvatar} /> : <View style={[s.composeAvatar, s.avatarPlaceholder]}><Ionicons name="person" size={15} color={colors.muted} /></View>}<Text style={s.composeText}>Share something useful</Text><Ionicons name="add-circle-outline" size={23} color={colors.blue} /></Pressable>}
     {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager onSeen={seen} posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
     {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
