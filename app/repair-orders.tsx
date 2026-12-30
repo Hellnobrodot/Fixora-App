@@ -1,3 +1,4 @@
+import { Gadget, RepairDecision, Evidence } from "../components/RepairDecision";
 import { exportReport } from "../components/RepairReport";
 import { Pressable } from "../components/TouchFeedback";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -181,9 +182,12 @@ export default function Repairs() {
                             : steps[s]}{" "}
                       · {new Date(r.created_at).toLocaleDateString()}
                     </Text>
-                    <Text style={ui.title}>
-                      {r.device_brand} {r.device_model}
-                    </Text>
+                    <View style={ui.row}>
+                      <Text style={[ui.title, { flex: 1 }]}>
+                        {r.device_brand} {r.device_model}
+                      </Text>
+                      <Gadget row={r} />
+                    </View>
                     <Text style={ui.meta}>
                       {r.issue} {r.issue_details}
                     </Text>
@@ -210,6 +214,24 @@ export default function Repairs() {
                     )}
                     {!id && <Text style={ui.accent}>Review request →</Text>}
                   </Pressable>
+                  {!!r.proof_paths?.length && (
+                    <Evidence paths={r.proof_paths} />
+                  )}
+                  {!self && !!peer && (
+                    <RepairDecision
+                      key={r.id + r.status}
+                      row={r}
+                      provider={pro}
+                      detail={!!id}
+                      changed={(next) =>
+                        set((old) =>
+                          old.map((x) =>
+                            x.id === next.id ? { ...x, ...next } : x,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                   <CopyId value={r.id} />
                   {id && (
                     <>
@@ -239,19 +261,6 @@ export default function Repairs() {
                                 router.push(("/profile/" + peer) as never)
                               }
                             />
-                          )}
-                          {pro && bucket(s) === "Pending" && (
-                            <>
-                              {action("accepted", "Accept request")}
-                              <TextInput
-                                style={ui.field}
-                                placeholder="Reason if declining"
-                                maxLength={500}
-                                value={note}
-                                onChangeText={reason}
-                              />
-                              {action("rejected", "Decline request", true)}
-                            </>
                           )}
                           {pro &&
                             (["accepted", "diagnosing"].includes(s) ||
@@ -297,14 +306,6 @@ export default function Repairs() {
                                     ? "Send revised quote"
                                     : "Send quote",
                                 )}
-                                <TextInput
-                                  style={ui.field}
-                                  placeholder="Reason if declining"
-                                  maxLength={500}
-                                  value={note}
-                                  onChangeText={reason}
-                                />
-                                {action("rejected", "Decline request", true)}
                               </>
                             )}
                           {!pro && s === "quoted" && (
@@ -342,22 +343,6 @@ export default function Repairs() {
                               {action("handover", "Hand over in person", true)}
                             </>
                           )}
-                          {!pro &&
-                            [
-                              "requested",
-                              "matching",
-                              "accepted",
-                              "quoted",
-                              "approved",
-                              "diagnosing",
-                            ].includes(s) &&
-                            action(
-                              "cancelled",
-                              s === "quoted"
-                                ? "Decline quote"
-                                : "Cancel request",
-                              true,
-                            )}
                           {pro &&
                             ["delivery", "handover"].includes(s) &&
                             action("received", "Confirm device received")}

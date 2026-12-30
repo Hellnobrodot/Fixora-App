@@ -1,3 +1,4 @@
+import {RepairInbox} from "./RepairDecision"
 import { CardBackdrop } from "./CardBackdrop";
 import {Pin} from "lucide-react-native";import {usePinChoice,PinnedLine} from "./PinChoice";
 import {OrderPager,useSwipe} from "./OrderKit"
@@ -515,6 +516,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
 
           </Pressable>
+{!filter&&<RepairInbox key={user} uid={user} enabled={focused&&foreground&&tab==="Chats"}/>}
 {pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
             const user = item.other_user;
             const name = user?.full_name || user?.username || "Fixora member";

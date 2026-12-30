@@ -1,3 +1,4 @@
+import { RepairDecision } from "../../components/RepairDecision";
 import { Logo } from "../../components/DeviceField";
 import { BlurView } from "expo-blur";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -417,6 +418,26 @@ export default function RepairerDashboard() {
                         </View>
                       </View>
                     </Pressable>
+                    {["requested", "matching"].includes(job.status) && (
+                      <View style={{ marginBottom: 14 }}>
+                        <RepairDecision
+                          row={job}
+                          provider
+                          changed={(next) =>
+                            setData((old) =>
+                              old
+                                ? {
+                                    ...old,
+                                    jobs: old.jobs.map((x) =>
+                                      x.id === next.id ? { ...x, ...next } : x,
+                                    ),
+                                  }
+                                : old,
+                            )
+                          }
+                        />
+                      </View>
+                    )}
                   </Animated.View>
                 );
               }}
