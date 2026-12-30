@@ -25,6 +25,17 @@ export async function registerPush(uid: string, ask = false) {
     name: "Fixora activity",
     importance: api.AndroidImportance.HIGH,
   });
+  await Promise.all([
+    api.setNotificationCategoryAsync("fixoraChat", [
+      { identifier: "fxReply", buttonTitle: "Reply", textInput: {placeholder:"Reply",submitButtonTitle:"Send"} },
+      { identifier: "fxRead", buttonTitle: "Mark as read" },
+      { identifier: "fxMute", buttonTitle: "Mute 1h" },
+    ]),
+    api.setNotificationCategoryAsync("fixoraCall", [
+      { identifier: "fxDecline", buttonTitle: "Decline", options:{isDestructive:true} },
+      { identifier: "fxAnswer", buttonTitle: "Answer" },
+    ]),
+  ]).catch(() => console.warn("Notification actions unavailable"));
   let { granted, status } = await api.getPermissionsAsync();
   if (!granted && (ask || status === "undetermined")) granted = (await api.requestPermissionsAsync()).granted;
   if (!granted) return false;

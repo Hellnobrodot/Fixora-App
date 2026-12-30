@@ -9,6 +9,7 @@ import A, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 import {
+  sendConversationMessage,
   getMySettings,
   updateNotificationRead,
 } from "../data/fixoraRepository";
@@ -66,7 +67,7 @@ export function Alerts() {
             if (live)
               set({
                 ...n,
-                person: data?.full_name || data?.username,
+                person: data?.full_name || "Fixora member",
                 photo: data?.avatar_url,
               });
           } else set(n);
@@ -89,8 +90,30 @@ export function Alerts() {
         .eq("recipient_id", uid)
         .maybeSingle();
       if (live && data && (data.type !== "message" || data.entity_type === "conversation")) {
-        open(data);
         void api?.clearLastNotificationResponseAsync();
+        const action = r?.actionIdentifier;
+        if (data.type === "message" && data.entity_id && r && action?.startsWith("fx")) {
+          try {
+            if (action === "fxMute") {
+              const {error} = await supabase.rpc("fixora_mute_chat_alerts",{thread:data.entity_id});
+              if(error) throw error;
+            } else if (action === "fxRead" || action === "fxReply") {
+              if(action === "fxReply") {
+                const reply = r.userText?.trim();
+                if(!reply) return open(data);
+                await sendConversationMessage(data.entity_id,reply);
+              }
+              const {error} = await supabase.rpc("fixora_receipt",{thread:data.entity_id,stamp:data.created_at,seen:true});
+              if(error) throw error;
+            }
+            await updateNotificationRead(id,true);
+            await api?.dismissNotificationAsync(r.notification.request.identifier);
+          } catch {
+            if(live) open(data);
+          }
+          return;
+        }
+        open(data);
       }
     };
     const taps = api?.addNotificationResponseReceivedListener(handle);

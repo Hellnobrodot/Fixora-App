@@ -49,6 +49,7 @@ export function Calls({ children }: React.PropsWithChildren) {
   const [call, set] = useState<Call | null>(null),
     [peer, identify] = useState<Peer>(),
     [pending, wait] = useState(false);
+  const [requested, request] = useState<{id:string; accept:boolean} | null>(null);
   const audioJoin = useRef<string | null>(null);
   const active = useRef<Call | null>(null),
     answering = useRef<string | null>(null),
@@ -138,9 +139,18 @@ export function Calls({ children }: React.PropsWithChildren) {
       });
     check();
     // A notification is only a wake-up hint. Recheck the signed-in callee and expiry.
-    const tap = nativePush()?.addNotificationResponseReceivedListener((response) => {
-      if (response.notification.request.content.data.callId) check();
-    });
+    const api = nativePush();
+    const handle = (response: import("expo-notifications").NotificationResponse | null) => {
+      const id = response?.notification.request.content.data.callId;
+      if (!live || typeof id !== "string" || !response) return;
+      const action = response.actionIdentifier;
+      if (action === "fxAnswer" || action === "fxDecline")
+        request({id,accept:action === "fxAnswer"});
+      void api?.clearLastNotificationResponseAsync();
+      check();
+    };
+    const tap = api?.addNotificationResponseReceivedListener(handle);
+    if(api) void api.getLastNotificationResponseAsync().then(handle).catch(()=>{});
     const sub = AppState.addEventListener("change", check);
     return () => {
       live = false;
@@ -201,6 +211,12 @@ export function Calls({ children }: React.PropsWithChildren) {
       if (!outgoing) Vibration.cancel();
     };
   }, [call, outgoing, update, sync]);
+  useEffect(() => {
+    if (!requested || pending || !call || call.id !== requested.id ||
+        call.callee !== uid || call.state !== "ringing") return;
+    request(null);
+    if (Date.parse(call.created_at) > Date.now()-45000) void answer(requested.accept);
+  }, [call,uid,pending,requested]);
   async function answer(accept: boolean, audioOnly = false) {
     if (!call || pending || answering.current) return;
     if (accept) {
