@@ -11,7 +11,7 @@ module.exports = ({ config }) => {
     config.android.googleServicesFile = firebase;
     config.plugins = [...(config.plugins || []), "expo-notifications"];
   }
-  config.plugins = [...(config.plugins || []), "./plugins/withLiveEffects"];
+  config.plugins = [...(config.plugins || []), "./plugins/withLiveEffects", "./plugins/withPush"];
   config.extra = {
     ...config.extra,
     mapsEnabled: !!key,
