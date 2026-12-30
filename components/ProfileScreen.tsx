@@ -1,3 +1,4 @@
+import {rememberStory,useStoryRings} from "../data/storyRings";
 import LottieView from "lottie-react-native"
 import {CourseCard} from "./Academy";
 import {useComposeMotion} from "./useComposeMotion"
@@ -71,6 +72,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const [stats, setStats] = useState({ followers: 0, following: 0 });
   const [addingStory,addStory]=useState(false)
   const [watching,watch]=useState(false),[storiesVersion,bumpStories]=useState(0)
+  const watchedStory=useStoryRings();
   const [activeStories, setActiveStories] = useState<any[]>(()=>storedStories(profileId||session?.user.id).reverse());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -224,7 +226,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
           )}
         </Pressable>
         <View style={s.identityBlock}>
-           <Pressable onPress={() => { if(activeStories[0]) Alert.alert(displayProfile.name,"",[{text:"View story",onPress:()=>watch(true)},{text:"View profile photo",onPress:()=>viewPhoto(displayProfile.avatarUrl)},{text:"Cancel",style:"cancel"}]);else viewPhoto(displayProfile.avatarUrl); }} accessibilityRole="button" onLongPress={()=>viewPhoto(displayProfile.avatarUrl)} accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing,activeStories[0]?.watched&&{borderColor:"#afb2b6"}]}>{displayProfile.avatarUrl ? <Image source={identitySource(displayProfile.avatarUrl)} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
+           <Pressable onPress={() => { if(activeStories[0]) Alert.alert(displayProfile.name,"",[{text:"View story",onPress:()=>watch(true)},{text:"View profile photo",onPress:()=>viewPhoto(displayProfile.avatarUrl)},{text:"Cancel",style:"cancel"}]);else viewPhoto(displayProfile.avatarUrl); }} accessibilityRole="button" onLongPress={()=>viewPhoto(displayProfile.avatarUrl)} accessibilityLabel={activeStories.length ? "View active story" : "Profile photo"} style={[s.avatarWrap, activeStories.length > 0 && s.avatarStoryRing,activeStories.length>0&&activeStories.every(watchedStory)&&{borderColor:"#afb2b6"}]}>{displayProfile.avatarUrl ? <Image source={identitySource(displayProfile.avatarUrl)} style={s.avatar} /> : <View style={[s.avatar, s.avatarPlaceholder]}><Ionicons name="person" size={35} color={colors.muted} /></View>}{!isSelf&&displayProfile.verified && <View style={s.avatarBadge}><Ionicons name="checkmark" size={12} color="#fff" /></View>}</Pressable>
           {isSelf&&session&&<Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={6} onPress={()=>addStory(true)} style={[s.avatarBadge,{left:75,top:12,width:29,height:29,borderRadius:15}]}><Ionicons name="add" color="white" size={21}/></Pressable>}
           <View style={s.nameRow}><Text style={s.name}>{displayProfile.name}</Text>{displayProfile.verified ? <View style={s.verified}><Ionicons name="checkmark" size={12} color="#fff" /></View> : isSelf ? <Pressable onPress={() => router.push("/profile/join" as never)} style={s.getVerified}><Ionicons name="checkmark-circle" size={15} color={colors.blue} /><Text style={s.getVerifiedText}>Get verified</Text></Pressable> : null}</View>
           {!!displayProfile.handle.trim() && <Text style={s.handle}>{displayProfile.handle}</Text>}
@@ -251,7 +253,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     </ScrollView>
     {!!photo && <ProfilePhotoPreview uri={photo} close={() => viewPhoto("")} />}
     {addingStory&&<CreateStory close={()=>addStory(false)} refresh={()=>bumpStories(n=>n+1)}/>}
-    {watching&&focused&&activeStories[0]&&<StoryViewer watched={id=>setActiveStories(old=>old.map(x=>x.id===id?{...x,watched:true}:x))} profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
+    {watching&&focused&&activeStories[0]&&<StoryViewer watched={rememberStory} profile items={activeStories} start={activeStories[0].id} close={()=>watch(false)} refresh={()=>bumpStories(n=>n+1)}/>}
     {isSelf&&composing&&<Publish close={()=>setComposing(false)} refresh={()=>{bumpStories(n=>n+1);loadProfileFromSupabase().catch(()=>Alert.alert("Reopen profile to refresh"));getMyProfileStats().then(setStats).catch(()=>{});outer.current?.scrollTo({y:postsSectionY.current+profileContentY.current-46,animated:true})}}/>}
     {isSelf&&session&&tab==="Posts"&&!composing&&<Animated.View pointerEvents={motion.visible?"auto":"none"} style={[{position:"absolute",right:18,bottom:32},motion.style]}><Pressable onPress={()=>setComposing(true)} accessibilityLabel="Create a profile post" accessibilityRole="button" style={({pressed})=>({width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.blue,elevation:5,transform:[{scale:pressed?.94:1}]})}><Ionicons name="add" size={32} color="white"/></Pressable></Animated.View>}
   </SafeAreaView>;

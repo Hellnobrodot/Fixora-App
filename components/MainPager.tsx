@@ -1,3 +1,4 @@
+import {rememberStory,useStoryRings} from "../data/storyRings";
 import {parseReply,ReplyPreview} from "./ReplyPreview";
 import {MarketRails} from "./MarketRails"
 import {Unavailable,useInboxControls} from "./InboxControls"
@@ -678,6 +679,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
   const [story, setStory] = useState<CommunityStory | null>(null);
   const [stories, setStories] = useState<CommunityStory[]>(()=>storedStories());
+  const watchedStory=useStoryRings();
   const storyGroups = Array.from(stories.reduce((groups, item) => {
     const key = item.author_id || item.id;
     const group = groups.get(key) || [];
@@ -685,6 +687,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     groups.set(key, group);
     return groups;
   }, new Map<string, CommunityStory[]>()).values());
+  const storyTiles=storyGroups.map(g=>g.find(x=>!watchedStory(x))||{...g[0],watched:true});
   const feedProgress=useRef(new Animated.Value(0)).current
   const [followingOnly, setFollowingOnly] = useState(false);
   const [following, setFollowing] = useState<Set<string> | null>(null);
@@ -908,7 +911,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
         <LiveRooms/>
-        {storyGroups.map(group => <ContentBoundary label="this story" key={group[0].author_id || group[0].id}><StoryTile story={group[0]} onPress={() => setStory(group[0])} /></ContentBoundary>)}
+        {storyTiles.map(tile => <ContentBoundary label="this story" key={tile.author_id || tile.id}><StoryTile story={tile} onPress={() => setStory(tile)} /></ContentBoundary>)}
       </ScrollView>
       {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
@@ -926,8 +929,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={motion.visible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, ...motion.style }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
-    {story&&<StoryViewer watched={id=>setStories(old=>old.map(x=>x.id===id?{...x,watched:true}:x))} items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
-    {messagesOpen && <MessagesPage stories={storyGroups.map(g=>g[0])} seeStory={x=>setStory(x)} addStory={()=>setStoryPickerOpen(true)} groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
+    {story&&<StoryViewer watched={rememberStory} items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
+    {messagesOpen && <MessagesPage stories={storyTiles} seeStory={x=>setStory(x)} addStory={()=>setStoryPickerOpen(true)} groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
     {storyPickerOpen&&<ContentBoundary label="story editor" close={()=>setStoryPickerOpen(false)}><CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/></ContentBoundary>}
     {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});void loadPage(true);listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}
   </View>;
