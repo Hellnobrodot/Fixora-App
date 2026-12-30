@@ -65,17 +65,16 @@ def panel_invite(job):
     email=job['email']
     if not re.fullmatch(r"[^\s,;<>@]+@[^\s,;<>@]+[.][^\s,;<>@]+",email):raise ValueError('bad address')
     invitation=str(uuid.UUID(job['activation']))
-    url='https://brelap-operations.minimarigold1024.chatgpt.site'
     msg=EmailMessage()
     msg['From']='Brelap Operations <'+sender+'>'
     msg['To']=email
     msg['Subject']='Set up your Brelap admin access'
-    msg.set_content(f"Open {url} and choose Activate invitation. Your code is {invitation}. It expires 24 hours after issue. Use a unique password and an authenticator. Do not share the code.")
+    msg.set_content(f"Open your organization’s admin site and choose Activate invitation. Your code is {invitation}. It expires 24 hours after issue. Use a unique password and an authenticator. Do not share the code.")
     msg.add_alternative(f"""<div style="font:16px Arial;color:#17345b;max-width:500px;padding:32px">
     <strong style="color:#2067eb">Brelap Operations</strong><h2>Set up staff access</h2>
     <p>Choose Activate invitation on the admin site. Enter this code within 24 hours of issue.</p>
     <p style="background:#eef4ff;padding:14px">{invitation}</p>
-    <p><a href="{url}">Open Brelap Operations</a></p>
+    <p>Use your organization’s trusted Brelap Operations address.</p>
     <p>Use a unique password and scan your authenticator code privately. Never forward this message. Ignore it if you did not expect access.</p></div>""",subtype="html")
     return msg
 
