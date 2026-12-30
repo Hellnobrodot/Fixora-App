@@ -37,5 +37,6 @@ jobs:
           echo 'Checking public request header'
           grep -q 'apikey' manifest
           unzip -p Fixora.apk "classes*.dex" > classes.bin
-          for marker in fixoraCallId localPreview fxDecline fxAnswer; do grep -aFq "$marker" classes.bin || exit 1; done
+          for marker in fixoraCallId localPreview fxDecline fxAnswer; do echo "$marker"; LC_ALL=C grep -aFq "$marker" classes.bin || missing=1; done
+          test -z "$missing"
           sha256sum Fixora.apk
