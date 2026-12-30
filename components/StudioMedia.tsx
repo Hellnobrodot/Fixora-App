@@ -7,6 +7,7 @@ import { FilledIcon as Icon } from "./FilledIcon";
 import { MediaPreview, isVideoMedia } from "./MediaPreview";
 import { Pressable } from "./TouchFeedback";
 import { colors } from "../constants/theme";
+import { Character } from "./CharacterPack";
 import { StudioArt } from "./StudioArt";
 import { usePreferences } from "../data/localPreferences";
 import { listPublishedTutorials } from "../data/fixoraRepository";
@@ -43,7 +44,7 @@ export function Thumb({
           paused={!active || !autoplay}
         />
       ) : (
-        <Icon name="document-text" size={25} color={blue} />
+        <Image source={require("../assets/studio/note.png")} resizeMode="contain" style={{width:"90%",height:"90%"}} />
       )}
       {uri && isVideoMedia(uri) && (
         <View style={s.play}>
@@ -72,7 +73,7 @@ export function PostRow({
         <Text style={s.label} numberOfLines={2}>
           {x.title || x.body || x.username || "Media post"}
         </Text>
-        <Text style={s.small}>{sub || x.n + " views"}</Text>
+        <Text style={s.small}>{sub || x.n + (Number(x.n) === 1 ? " view" : " views")}</Text>
       </View>
       <Icon name="chevron-forward" size={15} color="#a2a5aa" />
     </Pressable>
@@ -124,7 +125,7 @@ export function Banner({
       style={[
         s.banner,
         {
-          backgroundColor: ["#e7edff", "#fff0c1", "#d4f7f0", "#e7e2ff"][image],
+          backgroundColor: image === 3 ? "#DCEFFF" : "#E3EBFF",
         },
       ]}
       onPress={press}
@@ -134,10 +135,9 @@ export function Banner({
         <Text style={s.small}>{copy}</Text>
         <Text style={[s.label, { color: blue, marginTop: 5 }]}>Explore ›</Text>
       </View>
-      <StudioArt
-        name={image === 0 ? "manage" : image === 3 ? "shop" : "services"}
-        size={125}
-      />
+      <View pointerEvents="none" style={{transform: [{scaleX: image === 3 ? -1 : 1}, {rotate: image === 3 ? "-6deg" : "4deg"}]}}>
+        <Character index={image === 3 ? 0 : 2} size={104} />
+      </View>
     </Pressable>
   );
 }
@@ -265,13 +265,13 @@ export function StudioHome({
                 [
                   "Services",
                   "List your repairs and set your prices.",
-                  "#ffedac",
+                  "#DCE9FF",
                   "/services-manage",
                 ],
                 [
                   "Shop",
                   "Sell devices and accessories.",
-                  "#a9eee8",
+                  "#D6F3FF",
                   "/vendor-shop",
                 ],
               ].map(([title, copy, bg, path], i) => (
@@ -295,7 +295,14 @@ export function StudioHome({
                     gap: 6,
                   }}
                 >
-                  <Icon name={i ? "storefront" : "construct"} size={22} />
+                  <View style={{height: 52, justifyContent: "center"}}>
+                    <Icon name={i ? "storefront" : "construct"} color="#174A99" size={21} />
+                    <Image
+                      source={i ? require("../assets/studio/shop.png") : require("../assets/studio/services.png")}
+                      resizeMode="contain"
+                      style={{position:"absolute", right:-6, top:-12, width:"75%", height:75, opacity:0.83}}
+                    />
+                  </View>
                   <Text style={s.bold}>{title}</Text>
                   <Text style={[s.small, { flex: 1, color: "#263140" }]}>
                     {copy}
@@ -408,7 +415,7 @@ export function StudioHome({
                       <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
                         {tag}
                       </Text>
-                      <Text style={s.small}>{x.n} views</Text>
+                      <Text style={s.small}>{x.n} {Number(x.n) === 1 ? "view" : "views"}</Text>
                     </Pressable>
                   );
                 })
@@ -561,7 +568,7 @@ const s = StyleSheet.create({
   pill: {
     borderRadius: 20,
     alignSelf: "flex-start",
-    paddingHorizontal: 13,
+    paddingHorizontal: 10,
     paddingVertical: 7,
     backgroundColor: "#ffffffd9",
   },
