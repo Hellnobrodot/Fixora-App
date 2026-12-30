@@ -1,6 +1,8 @@
 // Expo SDK 54. Extend its notification builder while retaining Expo's response intents.
 const {withDangerousMod}=require('@expo/config-plugins');
 const fs=require('fs'), path=require('path');
+  const gradle=path.join(mod.modRequest.projectRoot,"node_modules/expo-notifications/android/build.gradle");
+  fs.writeFileSync(gradle,fs.readFileSync(gradle,"utf8").replace("androidx.core:core:1.6.0","androidx.core:core:1.15.0"));
 module.exports=config=>withDangerousMod(config,['android',async mod=>{
   const base=path.join(mod.modRequest.projectRoot,'node_modules/expo-notifications/android/src/main/java/expo/modules/notifications');
   function patch(file,anchor,code){
