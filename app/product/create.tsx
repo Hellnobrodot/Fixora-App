@@ -228,7 +228,7 @@ export default function CreateProduct() {
         editId ? "Product updated" : "Product published",
         editId
           ? "Your listing changes have been saved."
-          : "Your listing is now available in the Fixora marketplace.",
+          : "Your listing is now available in the Brelap marketplace.",
         [
           {
             text: "Done",

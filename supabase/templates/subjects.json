@@ -1,11 +1,11 @@
 {
-  "confirmation": "Confirm your Fixora account",
-  "recovery": "Reset your Fixora password",
-  "magic_link": "Your secure Fixora sign-in link",
-  "invite": "You\u2019re invited to Fixora",
-  "email_change": "Verify your email change on Fixora",
-  "reauthentication": "Confirm your identity on Fixora",
+  "confirmation": "Confirm your Brelap account",
+  "recovery": "Reset your Brelap password",
+  "magic_link": "Your secure Brelap sign-in link",
+  "invite": "You\u2019re invited to Brelap",
+  "email_change": "Verify your email change on Brelap",
+  "reauthentication": "Confirm your identity on Brelap",
   "newsletter-workshop": "Getting ready for a repair",
   "newsletter-market": "Shopping for phone parts",
-  "newsletter-academy": "Inside Fixora Academy"
+  "newsletter-academy": "Inside Brelap Academy"
 }

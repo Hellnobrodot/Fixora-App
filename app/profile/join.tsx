@@ -43,7 +43,7 @@ const roles: Array<{
   {
     key: "vendor",
     title: "Join as a vendor",
-    copy: "List phones and accessories, then grow your shop on Fixora.",
+    copy: "List phones and accessories, then grow your shop on Brelap.",
     icon: "bag-handle",
     tint: "#111827",
   },
@@ -251,7 +251,7 @@ export default function Join() {
       : "status unavailable";
     return (
       <ProfileDetailShell
-        title="Join Fixora"
+        title="Join Brelap"
         eyebrow="APPLICATION STATUS"
         subtitle={`Your ${application.application_type || roleLabel} application is ${status}.`}
       >
@@ -315,7 +315,7 @@ export default function Join() {
   if (applicationLoading)
     return (
       <ProfileDetailShell
-        title="Join Fixora"
+        title="Join Brelap"
         eyebrow="GROW WITH THE COMMUNITY"
         subtitle="Checking your application status."
       >
@@ -325,7 +325,7 @@ export default function Join() {
 
   return (
     <ProfileDetailShell
-      title="Join Fixora"
+      title="Join Brelap"
       eyebrow="GROW WITH THE COMMUNITY"
       subtitle={
         step === 0
@@ -465,7 +465,7 @@ export default function Join() {
               {consent && <Ionicons name="checkmark" size={14} color="#fff" />}
             </View>
             <Text style={s.consentText}>
-              I confirm these details are accurate and I agree to Fixora’s
+              I confirm these details are accurate and I agree to Brelap’s
               community guidelines.
             </Text>
           </Pressable>

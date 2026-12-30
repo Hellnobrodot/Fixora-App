@@ -292,7 +292,7 @@ export function PostOptions({
               ))}
               {mode === "visibility" && (
                 <Text style={s.sub}>
-                  This controls who can see the post in Fixora. Existing direct
+                  This controls who can see the post in Brelap. Existing direct
                   media links may still work.
                 </Text>
               )}

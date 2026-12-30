@@ -125,7 +125,7 @@ export function RepairAssistant({ onOpenRepairer }: { onOpenRepairer: (id: strin
         <Text style={styles.resultsTitle}>Approved repairers near {locationLabel}</Text>
         {repairers.slice(0, 5).map((repairer, index) => {
           const id = String(repairer.user_id || repairer.profile?.id || repairer.id || "");
-          const name = repairer.profile?.full_name || repairer.profile?.username || "Fixora repairer";
+          const name = repairer.profile?.full_name || repairer.profile?.username || "Brelap repairer";
           const area = repairer.service_area || repairer.profile?.location || "Area not listed";
           return <Pressable key={id || index} disabled={!id} onPress={() => onOpenRepairer(id)} style={styles.repairerRow}>
             <View style={styles.repairerIcon}><Ionicons name="construct-outline" size={16} color={colors.blue} /></View>

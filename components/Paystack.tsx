@@ -13,7 +13,7 @@ async function payment(body: Record<string, unknown>) {
   });
   if (error || !data || data.error)
     throw Error(
-      "Payment unavailable. Check your connection or contact Fixora support.",
+      "Payment unavailable. Check your connection or contact Brelap support.",
     );
   return data;
 }
@@ -200,7 +200,7 @@ export function Paystack({
                 "GH₵" +
                   (order ? Number(total) : coins).toFixed(2) +
                   " via Paystack." +
-                  (live ? " Leaving Fixora may disconnect you from Live." : ""),
+                  (live ? " Leaving Brelap may disconnect you from Live." : ""),
                 [
                   { text: "Cancel", style: "cancel" },
                   { text: "Continue", onPress: start },

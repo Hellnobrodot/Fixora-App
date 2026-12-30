@@ -123,7 +123,7 @@ export default function ProfileConnectionsPage() {
       setBusyId("");
     }
   };
-  const title = profile?.full_name || profile?.username || "Fixora member";
+  const title = profile?.full_name || profile?.username || "Brelap member";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -198,7 +198,7 @@ export default function ProfileConnectionsPage() {
             >
               {lists[key].map((person) => {
                 const name =
-                  person.full_name || person.username || "Fixora member";
+                  person.full_name || person.username || "Brelap member";
                 const handle = person.username ? "@" + person.username : "";
                 return (
                   <View key={String(person.id)} style={styles.personRow}>

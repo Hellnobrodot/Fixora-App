@@ -180,7 +180,7 @@ export default function Controls() {
     }
   }
   return (
-    <ProfileDetailShell title={page} eyebrow="FIXORA" subtitle={copy}>
+    <ProfileDetailShell title={page} eyebrow="BRELAP" subtitle={copy}>
       {page === "Security center" && (
         <View style={{ alignItems: "center" }}>
           <StudioArt name="alerts" size={184} />

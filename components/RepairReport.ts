@@ -39,11 +39,11 @@ export function reportHtml(job: Job) {
     ],
   ];
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fixora repair completion report</title>
+<title>Brelap repair completion report</title>
 <style>body{font:16px/1.5 sans-serif;color:#14273b;max-width:700px;margin:auto;padding:5%}
 strong{color:#086646}dt{font-weight:bold;border-top:1px solid #ccd6db;padding-top:10px}dd{margin:0 0 14px;overflow-wrap:anywhere;white-space:pre-wrap}
 @media print{button{display:none}}</style>
-<body>FIXORA<h1>Repair completion report</h1>
+<body>BRELAP<h1>Repair completion report</h1>
 <strong>Fixed · ${job.status === "ready" ? "Ready for collection" : "Return confirmed"}</strong>
 <dl>${rows.map(([key, value]) => `<dt>${key}</dt><dd>${escape(value)}</dd>`).join("")}</dl>
 <button onclick="window.print()">Print or save as PDF</button></body></html>`;
@@ -52,7 +52,7 @@ strong{color:#086646}dt{font-weight:bold;border-top:1px solid #ccd6db;padding-to
 export async function exportReport(job: Job) {
   try {
     const html = reportHtml(job);
-    const name = "Fixora-repair-" + job.id;
+    const name = "Brelap-repair-" + job.id;
     if (Platform.OS === "android") {
       const storage = Files.StorageAccessFramework;
       const folder = await storage.requestDirectoryPermissionsAsync();

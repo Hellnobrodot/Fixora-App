@@ -1,4 +1,4 @@
-name: Fixora Android OTA
+name: Brelap Android OTA
 on:
   workflow_dispatch:
     inputs:
@@ -33,5 +33,5 @@ jobs:
           node scripts/manifest.mjs ../delivery
           cd ../delivery
           git add assets fixora-android-5.json
-          git -c user.name=Fixora -c user.email=actions@users.noreply.github.com commit -m "Android update for $GITHUB_SHA"
+          git -c user.name=Brelap -c user.email=actions@users.noreply.github.com commit -m "Android update for $GITHUB_SHA"
           git push origin HEAD:android-ota

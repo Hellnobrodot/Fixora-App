@@ -895,7 +895,7 @@ async function freshStories(profileId?:string) {
       media_type: story.media_type || (/\.(mp4|m4v|mov|webm)(?:[?#].*)?$/i.test(story.media_url || story.image_url || "") ? "video" : "image"),
       caption: story.caption || "",
       profile: profile || null,
-      name: profile?.full_name || profile?.username || "Fixora member",
+      name: profile?.full_name || profile?.username || "Brelap member",
       profile_avatar_url: profile?.avatar_url || "",
       image: story.media_type === "text" ? "" : story.media_url || story.image_url || story.media_path || profile?.avatar_url || "",
       watched:watched.has(story.id),likes_count: likesByStory.get(story.id) || 0,

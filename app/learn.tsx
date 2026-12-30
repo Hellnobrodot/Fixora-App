@@ -92,7 +92,7 @@ export default function Learn() {
           <Text
             style={{ color: "white", fontFamily: "JakartaBold", fontSize: 29 }}
           >
-            Fixora Academy
+            Brelap Academy
           </Text>
         </View>
         <View

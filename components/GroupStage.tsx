@@ -37,7 +37,7 @@ export type Remote = {
   reaction?: string;
 };
 export const display = (p: Person) =>
-  p.full_name || p.username || "Fixora member";
+  p.full_name || p.username || "Brelap member";
 
 function Face({ person }: { person: Person }) {
   return person.avatar_url ? (

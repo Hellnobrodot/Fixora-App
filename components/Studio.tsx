@@ -482,7 +482,7 @@ export function Studio({
         </Pressable>
         <Banner
           title="Reach more people"
-          copy="Promote your work on Fixora"
+          copy="Promote your work on Brelap"
           image={3}
           press={() => open("Promote")}
         />
@@ -625,7 +625,7 @@ export function Studio({
             textAlign: "center",
           }}
         >
-          {home ? "Fixora Studio" : page}
+          {home ? "Brelap Studio" : page}
         </Text>
         {home ? (
           <Pressable

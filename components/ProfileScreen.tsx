@@ -109,7 +109,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     } else {
       bound("");getPublicProfile(profileId).then(async value => {if(session&&value){const {data,error}=await supabase.rpc("fixora_boundaries");if(!mounted)return;if(error){bound("error");return}const found=data.filter((x:any)=>x.blocked_id===value.profile.id);bound(found.some((x:any)=>x.mine)?"mine":found.length?"other":"ok")}
         if (!mounted) return;
-        if (!value) { setError("This Fixora profile is unavailable."); return; }
+        if (!value) { setError("This Brelap profile is unavailable."); return; }
         if (value.isSelf) {
           await loadProfileFromSupabase().catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile."); });
           if (!mounted) return;
@@ -166,7 +166,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   };
 
   const displayProfile = !isSelf && publicData?.profile ? {
-    name: publicData.profile.full_name || publicData.profile.username || "Fixora member",
+    name: publicData.profile.full_name || publicData.profile.username || "Brelap member",
     handle: publicData.profile.username ? "@" + publicData.profile.username : "",
     bio: publicData.profile.bio || "", company: publicData.profile.company || "",
     location: publicData.profile.location || "", website: publicData.profile.website || "",
@@ -274,7 +274,7 @@ function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, o
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager onSeen={seen} posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
-    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Fixora member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Brelap member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter();
@@ -309,7 +309,7 @@ function ClassesTab({ profileId }: { profileId?: string }) {
   useEffect(() => { let mounted = true; (profileId ? listProfileTutorials(profileId) : listMyTutorials()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load courses."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
   const router=useRouter()
  return <View style={s.section}><SectionHead title="Courses and classes" copy="Learn at your own pace or join a scheduled class."/>
- {!profileId&&<Pressable style={s.listItem} onPress={()=>router.push("/learn")}><Text style={s.productTitle}>Open Fixora Academy</Text></Pressable>}
+ {!profileId&&<Pressable style={s.listItem} onPress={()=>router.push("/learn")}><Text style={s.productTitle}>Open Brelap Academy</Text></Pressable>}
  {loading&&<Text style={s.loading}>Loading courses…</Text>}{!!error&&<Text style={s.error}>{error}</Text>}
  {!loading&&!rows.length&&<Text style={s.sectionCopy}>No courses published yet.</Text>}
  <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:8}}>{rows.map(x=><CourseCard key={x.id} item={x}/>)}</View></View>

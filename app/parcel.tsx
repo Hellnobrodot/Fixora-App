@@ -289,7 +289,7 @@ function Package({
           {assign && (
             <TextInput
               style={s.input}
-              placeholder="Rider’s Fixora username"
+              placeholder="Rider’s Brelap username"
               value={handle}
               autoCapitalize="none"
               onChangeText={(v) => {

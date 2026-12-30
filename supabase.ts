@@ -1,5 +1,5 @@
 /**
- * Fixora Supabase project configuration.
+ * Brelap Supabase project configuration.
  * This is the shared client for the existing Supabase project. Never use a
  * service-role key in the mobile app; all requests remain subject to RLS.
  */

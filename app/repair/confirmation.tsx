@@ -32,7 +32,7 @@ export default function RepairConfirmation() {
       {requestId ? <><Text style={styles.label}>Request ID</Text><CopyId value={requestId}/></> : null}
     </View>
     {request ? <Pressable style={({ pressed }) => [styles.cta, pressed && styles.pressed]} onPress={() => router.push({ pathname: "/tracking", params: { requestId: String(requestId) } } as never)}><Text style={styles.ctaText}>Track repair request</Text></Pressable> : null}
-    <Pressable style={({ pressed }) => [styles.cta, !request && { backgroundColor: colors.muted }, pressed && styles.pressed]} onPress={() => router.replace("/")}><Text style={styles.ctaText}>Back to Fixora</Text></Pressable>
+    <Pressable style={({ pressed }) => [styles.cta, !request && { backgroundColor: colors.muted }, pressed && styles.pressed]} onPress={() => router.replace("/")}><Text style={styles.ctaText}>Back to Brelap</Text></Pressable>
   </View></SafeAreaView>;
 }
 

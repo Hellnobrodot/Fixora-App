@@ -180,7 +180,7 @@ export default function Lesson() {
             </View>
             <Text style={[ui.title, { fontSize: 22 }]}>{info.title}</Text>
             <Text style={ui.meta}>
-              {info.author?.full_name || "Fixora Academy"}
+              {info.author?.full_name || "Brelap Academy"}
             </Text>
             {!!info.starts_at && (
               <Text style={ui.accent}>

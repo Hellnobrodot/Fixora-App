@@ -817,7 +817,7 @@ export function GroupRoom({
       </Text>
     </Pressable>
   );
-  const security = "Messages are encrypted. Fixora manages the keys.";
+  const security = "Messages are encrypted. Brelap manages the keys.";
   const intro = (
     <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 22 }}>
       <Text

@@ -18,7 +18,7 @@ export function ProfileDetailShell({
   subtitle: string;
   children: ReactNode;
 }) {
-  const compact = eyebrow === "YOUR PREFERENCES" || eyebrow === "FIXORA";
+  const compact = eyebrow === "YOUR PREFERENCES" || eyebrow === "BRELAP";
   const router = useRouter();
   const entrance = useRef(new Animated.Value(0)).current;
   useEffect(() => {

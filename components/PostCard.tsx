@@ -565,7 +565,7 @@ export function PostCard({
   const commentBody = (comment: any) =>
     typeof comment === "string" ? comment : String(comment?.body || "");
   const commentAuthor = (comment: any) =>
-    comment?.author?.full_name || comment?.author?.username || "Fixora member";
+    comment?.author?.full_name || comment?.author?.username || "Brelap member";
   const latest =
     topLevelComments[topLevelComments.length - 1] || previewComment;
   const renderActionBar = (inViewer = false) => {

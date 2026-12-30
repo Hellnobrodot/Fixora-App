@@ -9,9 +9,9 @@ module.exports=config=>withDangerousMod(config,['android',async mod=>{
   function patch(file,anchor,code){
     const dest=path.join(base,file+'.kt');
     const src=fs.readFileSync(dest,'utf8');
-    if(src.includes('// Fixora notifications')) return;
+    if(src.includes('// Brelap notifications')) return;
     if(!src.includes(anchor)) throw Error('Review Expo notification changes in '+file);
-    fs.writeFileSync(dest,src.replace(anchor,'// Fixora notifications\n'+code));
+    fs.writeFileSync(dest,src.replace(anchor,'// Brelap notifications\n'+code));
   }
   patch('notifications/presentation/builders/ExpoNotificationBuilder','notificationContent.categoryId?.let { addActionsToBuilder(builder, it) }',`
     val fx = content.body
@@ -29,7 +29,7 @@ module.exports=config=>withDangerousMod(config,['android',async mod=>{
     } else null
     builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     if (callId.isNotEmpty()) {
-      val caller = androidx.core.app.Person.Builder().setName(content.title ?: "Fixora caller").setImportant(true)
+      val caller = androidx.core.app.Person.Builder().setName(content.title ?: "Brelap caller").setImportant(true)
       face?.let { caller.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) }
       fun intentFor(id:String,label:String) = createNotificationResponseIntent(context, notification, NotificationAction(id,label,true))
       builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(caller.build(),intentFor("fxDecline","Decline"),intentFor("fxAnswer","Answer")).setIsVideo(fx?.optBoolean("video") == true))

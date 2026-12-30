@@ -72,7 +72,7 @@ export default function SignIn() {
       }
     >
       <View style={s.form}>
-        <Text style={s.title}>Sign in to Fixora</Text>
+        <Text style={s.title}>Sign in to Brelap</Text>
         <Text style={s.subtitle}>
           Use your username or email and password to continue.
         </Text>
@@ -185,7 +185,7 @@ export default function SignIn() {
 
         </Pressable>
         <View style={s.signupRow}>
-          <Text style={s.signupPrompt}>New to Fixora?</Text>
+          <Text style={s.signupPrompt}>New to Brelap?</Text>
           <Pressable onPress={() => router.push("/sign-up" as never)}>
             <Text style={s.signupLink}> Create an account</Text>
           </Pressable>

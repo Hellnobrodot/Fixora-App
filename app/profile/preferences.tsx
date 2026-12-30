@@ -132,7 +132,7 @@ export default function Preferences() {
     router.push({ pathname: "/profile/preferences", params: { page } });
   return (
     <ProfileDetailShell
-      eyebrow="FIXORA"
+      eyebrow="BRELAP"
       title={page}
       subtitle={
         page === "In-app alerts"
@@ -270,7 +270,7 @@ export default function Preferences() {
                   </Pressable>
                 ))}
               </View>
-              {toggle("pattern", "Show Fixora pattern")}
+              {toggle("pattern", "Show Brelap pattern")}
             </>
           )}
           {page === "Permissions" &&
@@ -280,7 +280,7 @@ export default function Preferences() {
           {page === "Sign-in history" && (
             <>
               <Text style={s.note}>
-                The latest 30 Fixora sign-ins recorded from this update.
+                The latest 30 Brelap sign-ins recorded from this update.
                 Addresses are those seen by the sign-in service and may reflect
                 a network proxy.
               </Text>

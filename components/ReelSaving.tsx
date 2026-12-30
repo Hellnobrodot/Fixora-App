@@ -29,7 +29,7 @@ export async function saveReels(id: string, files: ImagePickerAsset[]) {
       });
       const uri = await fs.StorageAccessFramework.createFileAsync(
         folder,
-        "Fixora-" + Date.now(),
+        "Brelap-" + Date.now(),
         file.mimeType || "video/mp4",
       );
       await fs.writeAsStringAsync(uri, bytes, {

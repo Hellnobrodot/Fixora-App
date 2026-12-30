@@ -1,4 +1,4 @@
-name: Fixora preview OTA
+name: Brelap preview OTA
 jobs:
   publish:
     environment: preview
@@ -6,4 +6,4 @@ jobs:
       - uses: eas/checkout
       - uses: eas/install_node_modules
       - run: node scripts/check-supabase-connection.mjs
-      - run: npx --yes eas-cli@latest update --channel preview --platform android --environment preview --non-interactive --message "Fixora feed and profile fixes"
+      - run: npx --yes eas-cli@latest update --channel preview --platform android --environment preview --non-interactive --message "Brelap feed and profile fixes"

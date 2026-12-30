@@ -502,7 +502,7 @@ export function NativeMedia({
           InCallManager.stop();
         } catch {}
       }
-      if (message) Alert.alert("Fixora call", message);
+      if (message) Alert.alert("Brelap call", message);
       if (leave) done.current();
     }
     hang.current = () => stop(true, true);

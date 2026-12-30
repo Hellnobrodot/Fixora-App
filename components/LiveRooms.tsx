@@ -291,7 +291,7 @@ export function LiveRooms({
       <LiveStage
         roomId={stage.watchId ?? stage.room?.id}
         host={!stage.watchId && (!stage.room || stage.room.host === uid)}
-        title={stage.room?.title || title.trim() || "Live on Fixora"}
+        title={stage.room?.title || title.trim() || "Live on Brelap"}
         close={() => {
           setStage(undefined);
           void reload();
@@ -358,12 +358,12 @@ export function LiveRooms({
                   <Text
                     style={{ color: "white", fontSize: 22, fontWeight: "800" }}
                   >
-                    Go live on Fixora
+                    Go live on Brelap
                   </Text>
                   <Text
                     style={{ color: "white", fontSize: 16, lineHeight: 23 }}
                   >
-                    Preview your camera privately in Fixora. When you go live,
+                    Preview your camera privately in Brelap. When you go live,
                     signed-in members can watch unless you’ve hidden your story
                     from them.
                   </Text>

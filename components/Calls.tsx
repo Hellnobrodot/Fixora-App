@@ -280,7 +280,7 @@ export function Calls({ children }: React.PropsWithChildren) {
                     (call.video ? "Video call" : "Voice call")}
               </Text>
               <Text numberOfLines={2} adjustsFontSizeToFit style={s.name}>
-                {peer?.full_name || peer?.username || "Fixora member"}
+                {peer?.full_name || peer?.username || "Brelap member"}
               </Text>
               {!!peer?.username && <Text style={s.kind}>@{peer.username}</Text>}
               <View style={s.portrait}>

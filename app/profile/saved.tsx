@@ -66,7 +66,7 @@ export default function Saved() {
     <ProfileDetailShell
       title="Saved posts"
       eyebrow="YOUR COLLECTION"
-      subtitle="Posts you saved from the Fixora community."
+      subtitle="Posts you saved from the Brelap community."
     >
       {loading && (
         <ActivityIndicator color={colors.blue} style={{ marginTop: 28 }} />
@@ -93,7 +93,7 @@ export default function Saved() {
             const image = post.avatar_url;
             const author =
               post.full_name ||
-              (post.username ? `@${post.username}` : "Fixora member");
+              (post.username ? `@${post.username}` : "Brelap member");
             return (
               <Pressable
                 key={post.id}

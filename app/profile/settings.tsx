@@ -277,11 +277,11 @@ export default function Settings() {
           </View>
           <View style={s.copy}>
             <Text style={s.dangerLabel}>Delete account</Text>
-            <Text style={s.meta}>Request removal of your Fixora account</Text>
+            <Text style={s.meta}>Request removal of your Brelap account</Text>
           </View>
         </Pressable>
       </SettingsGroup>
-      <SettingsGroup title="About Fixora">
+      <SettingsGroup title="About Brelap">
         <SettingRow
           icon="document-text-outline"
           label="Terms"
@@ -309,7 +309,7 @@ try{if(!Updates.isEnabled)return UpdateAlert.alert("Updates unavailable in this 
 const check=await Updates.checkForUpdateAsync()
 if(!check.isAvailable)return UpdateAlert.alert("Your build is up to date")
 await Updates.fetchUpdateAsync()
-UpdateAlert.alert("Update ready","Restart Fixora to apply changes.",[{text:"Later"},{text:"Restart",onPress:()=>void Updates.reloadAsync()}])
+UpdateAlert.alert("Update ready","Restart Brelap to apply changes.",[{text:"Later"},{text:"Restart",onPress:()=>void Updates.reloadAsync()}])
 }catch{UpdateAlert.alert("Could not check for updates","Check your connection and try again.")}}}/>
       {settingsLoading && (
         <Text style={s.meta}>Loading saved preferences…</Text>
@@ -381,7 +381,7 @@ UpdateAlert.alert("Update ready","Restart Fixora to apply changes.",[{text:"Late
                     fontSize: 17,
                   }}
                 >
-                  Log out of Fixora?
+                  Log out of Brelap?
                 </Text>
                 <Pressable
                   onPress={async () => {

@@ -290,7 +290,7 @@ export function MarketHighlights({
               <Text numberOfLines={1} style={ui.accent}>
                 {i
                   ? "▶ @" + p.username
-                  : "#" + (j + 1) + " " + (p.display || "Fixora seller")}
+                  : "#" + (j + 1) + " " + (p.display || "Brelap seller")}
               </Text>
               {!i && p.id !== uid && (
                 <Pressable

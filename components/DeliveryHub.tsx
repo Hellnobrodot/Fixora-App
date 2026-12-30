@@ -237,7 +237,7 @@ export function DeliveryHub({
             <Pressable onPress={() => router.back()} style={s.dark}>
               <Ionicons name="arrow-back" size={22} color="white" />
             </Pressable>
-            <Text style={s.white}>Fixora Delivery</Text>
+            <Text style={s.white}>Brelap Delivery</Text>
 <View style={{width:32}}/>
           </View>
           <View style={s.row}>

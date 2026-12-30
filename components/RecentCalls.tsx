@@ -211,7 +211,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             autoFocus
             value={term}
             onChangeText={type}
-            placeholder="Search Fixora members"
+            placeholder="Search Brelap members"
             style={{
               backgroundColor: "#f0f3fa",
               borderRadius: 22,
@@ -453,7 +453,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
         renderItem={({ item: c }) => {
           const { mine, missed, detail } = describeCall(c, uid || "", now),
             person = c.person,
-            name = person.full_name || person.username || "Fixora member",
+            name = person.full_name || person.username || "Brelap member",
             date = new Date(c.created_at);
           const Direction = mine
               ? PhoneOutgoing

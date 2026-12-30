@@ -51,7 +51,7 @@ function fromRow(row: any): ProfileData {
 function fromPosts(rows: any[]): ProfilePost[] {
   return rows.map(row => ({
     id: row.id,
-    name: profile.name || "Fixora member",
+    name: profile.name || "Brelap member",
     handle: profile.handle,
     text: row.body || "",
     image: row.media_urls?.[0] || "",
@@ -119,7 +119,7 @@ export function subscribeProfilePosts(listener: () => void) {
 export async function addProfilePost(text: string,media:string[]=[]) {
   const row = await createPost(text,media);
   const post: ProfilePost = {
-    id: row.id, editedAt:row.edited_at,createdAt:row.created_at,authorId:row.author_id,name: profile.name || "Fixora member",
+    id: row.id, editedAt:row.edited_at,createdAt:row.created_at,authorId:row.author_id,name: profile.name || "Brelap member",
     handle: profile.handle, text: row.body, image: row.media_urls?.[0] || "",
     images: Array.isArray(row.media_urls) ? row.media_urls.filter(Boolean) : [],
   };

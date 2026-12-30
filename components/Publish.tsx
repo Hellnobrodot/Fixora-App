@@ -54,7 +54,7 @@ export function Publish({
       .then(identify)
       .catch(() => {});
   }, []);
-  const name = user?.full_name || user?.username || "Fixora member";
+  const name = user?.full_name || user?.username || "Brelap member";
   const canPost = !!(body.trim() || files.length);
   function back() {
     if (busy) return;
@@ -399,7 +399,7 @@ export function Publish({
                               padding: 12,
                             }}
                           >
-                            The audience controls visibility in Fixora. Anyone
+                            The audience controls visibility in Brelap. Anyone
                             with a direct media link can open that file.
                           </Text>
                         )}

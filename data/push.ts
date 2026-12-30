@@ -33,7 +33,7 @@ export async function registerPush(uid: string, ask = false) {
     vibrationPattern: [0, 600, 250, 600],
   });
   await api.setNotificationChannelAsync("activity", {
-    name: "Fixora activity", sound:"default",
+    name: "Brelap activity", sound:"default",
     importance: api.AndroidImportance.HIGH,
   });
   await Promise.all([

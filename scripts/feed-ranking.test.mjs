@@ -11,7 +11,7 @@ test('personalization, trusted signals and freshness',()=>{
  assert.equal(rank([post('a'),{...post('b'),like_count:1e10,view_count:1e12}])[0],'a');
 });
 test('exclude fixtures, duplicates, scheduled posts and invalid dates',()=>{
- assert.deepEqual(rank([post('a'),post('a'),post('b',-1),{...post('c'),full_name:'Fixora Tester'},
+ assert.deepEqual(rank([post('a'),post('a'),post('b',-1),{...post('c'),full_name:'Brelap Tester'},
  {...post('d'),body:'Test post 123'},{...post('e'),feedSignal:{excluded:true}},
  {...post('f'),created_at:'bad'},{...post('g'),body:'How to test a phone'}]),['a','g']);
 });

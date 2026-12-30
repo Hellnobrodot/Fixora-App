@@ -8,6 +8,6 @@ export default function Profile() {
 }
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
-  console.error("[Fixora] Profile menu route failed:", error);
+  console.error("[Brelap] Profile menu route failed:", error);
   return <RouteErrorFallback title="Profile" retry={retry} />;
 }

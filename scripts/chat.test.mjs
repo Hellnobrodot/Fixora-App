@@ -22,7 +22,7 @@ const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,
 new Function("exports","require",js)(chat,id=>mocks[id]??require(id))
 
 test("Encrypted chat round trip, distinct nonces and legacy history",async()=>{
- const body="Fixora 👋🏿 🧰"
+ const body="Brelap 👋🏿 🧰"
  const encode=()=>chat.encodeBody("thread","alice",body)
  const sealed=await encode()
  assert.notEqual(sealed,await encode())

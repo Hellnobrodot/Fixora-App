@@ -67,7 +67,7 @@ export function Alerts() {
             if (live)
               set({
                 ...n,
-                person: data?.full_name || "Fixora member",
+                person: data?.full_name || "Brelap member",
                 photo: data?.avatar_url,
               });
           } else set(n);
@@ -204,7 +204,7 @@ export function Alerts() {
       <Pressable style={{ flex: 1 }} onPress={() => open(notice)}>
         <Text style={{ color: "white", fontFamily: "JakartaBold" }}>
           {notice.person
-            ? plainNotice(notice.person, "Fixora member") + " · " + noticeTitle(notice)
+            ? plainNotice(notice.person, "Brelap member") + " · " + noticeTitle(notice)
             : noticeTitle(notice)}
         </Text>
         {!!notice.message && (

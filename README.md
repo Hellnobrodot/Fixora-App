@@ -1,4 +1,4 @@
-# Fixora — Native Repair & Tech Marketplace
+# Brelap — Native Repair & Tech Marketplace
 
 This is a **native mobile app**, not a web app. The starter uses Expo/React Native so UI is rendered with native iOS/Android primitives, with native navigation and Reanimated-ready motion.
 
@@ -22,7 +22,7 @@ Use Node 24 and run `npm ci`. Copy `.env.example` to `.env` and fill in the Supa
 
 The standalone build uses package `com.fixora.standalone` and runtime `fixora-android-5`. Version 4 introduced native audio and crypto. Version 5 adds WebRTC and call audio routing. Continue shipping JS, styles and supported artwork by OTA. Never relabel a v5 bundle as v4 or v3. The update function selects the manifest matching the installed runtime. Test builds through version code 2 disabled remote updates. They require one replacement install. The standalone workflow generates a temporary signing key, so an APK produced by a later build cannot upgrade that install in place. Preserve a dedicated signing key before distributing a long-lived native release.
 
-For compatible JavaScript and artwork changes, run **Fixora Android OTA** on main with the mobile publishable key. It tests and exports the app, then updates the separate `android-ota` branch. No APK or Expo access token is needed for that operation. The mobile publishable key is public. Never pass a management or service-role key. Only trusted maintainers should have write access to that branch and the update function. The HTTPS manifest and asset hashes rely on the integrity of the GitHub repo and Supabase project.
+For compatible JavaScript and artwork changes, run **Brelap Android OTA** on main with the mobile publishable key. It tests and exports the app, then updates the separate `android-ota` branch. No APK or Expo access token is needed for that operation. The mobile publishable key is public. Never pass a management or service-role key. Only trusted maintainers should have write access to that branch and the update function. The HTTPS manifest and asset hashes rely on the integrity of the GitHub repo and Supabase project.
 
 The current version opens while a compatible update downloads for the next cold launch. The fixora-updates function supports runtimes 3, 4 and 5. The previous version can run offline. Native library, permission and runtime changes require a new binary and a distinct runtime. Keep the Supabase endpoint and publishable key compatible with existing installs.
 
@@ -39,7 +39,7 @@ Before a rollout, check the following on two phones with separate test accounts.
 - Open the same conversation from the inbox and a profile. With a keyboard open, check multiline typing, the emoji panel, photo capture, voice recording, cancellation and playback.
 - Send with the receiver offline, then open the receiver's inbox and finally the conversation. Check one thin tick, two thin ticks and two bold ticks. Backgrounding the recipient before delivery should leave the message unread.
 - Test signed-out onboarding and switch accounts. Check cached profiles, saved posts and conversation previews for isolation. Check story replies and blocked contacts.
-- Both devices need Android runtime 5 for in-app calls. Keep Fixora open on both devices. Check incoming call vibration, accept, decline, timeout, mic mute, speaker routing, camera switching and hangup. App-closed ringing is not implemented.
+- Both devices need Android runtime 5 for in-app calls. Keep Brelap open on both devices. Check incoming call vibration, accept, decline, timeout, mic mute, speaker routing, camera switching and hangup. App-closed ringing is not implemented.
 - Calling uses WebRTC. The call-ice Edge Function returns an empty relay list until a TURN server is configured. For restrictive networks, configure FIXORA_TURN_URLS (comma-separated turn/turns URLs) and FIXORA_TURN_SECRET as Supabase function secrets matching the relay. Never include the shared secret in the app.
 
 ## Payments during testing

@@ -103,7 +103,7 @@ export function Audience({
               const p = profiles.get(v.viewer_id);
               return {
                 id: v.viewer_id,
-                name: p?.full_name || p?.username || "Fixora member",
+                name: p?.full_name || p?.username || "Brelap member",
                 avatar: p?.avatar_url,
                 liked: liked.has(v.viewer_id),
                 time: v.viewed_at,

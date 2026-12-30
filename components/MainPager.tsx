@@ -166,6 +166,10 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
 type PageProps = { onScroll: (event: any) => void; onOverlayChange?: (open: boolean) => void; messageTo?: string; storyId?: string; isActive?: boolean };
 
 function HomePage({ onScroll }: PageProps) {
+  const [searchOpen,setSearchOpen]=useState(false)
+  const [searchText,setSearchText]=useState("")
+  const openMarket=()=>router.push({pathname:"/market-search",params:{q:searchText.trim()}} as never)
+
   const router = useRouter();
   const { session } = useAuth();
   const { width } = useWindowDimensions();
@@ -232,7 +236,7 @@ function HomePage({ onScroll }: PageProps) {
         return <Pressable key={String(product.id)} onPress={() => router.push(("/product/" + product.id) as never)} style={homeStyles.product}>
           {image ? <Image source={{ uri: image }} style={homeStyles.productImage} resizeMode="cover" /> : <View style={[homeStyles.productImage, homeStyles.listImageEmpty]}><Ionicons name="cube-outline" size={25} color={colors.muted} /></View>}
           <Text style={homeStyles.productName} numberOfLines={2}>{product.name}</Text>
-          <Text numberOfLines={1} style={{fontSize:12,color:colors.muted,marginTop:3}}>{product.seller_profile?.full_name||product.shop_profile?.shop_name||"Fixora seller"}</Text><Text style={homeStyles.productPrice}>{formatPrice(product)}</Text><WatchButton product={product.id} owner={product.seller_id}/>
+          <Text numberOfLines={1} style={{fontSize:12,color:colors.muted,marginTop:3}}>{product.seller_profile?.full_name||product.shop_profile?.shop_name||"Brelap seller"}</Text><Text style={homeStyles.productPrice}>{formatPrice(product)}</Text><WatchButton product={product.id} owner={product.seller_id}/>
         </Pressable>;
       })}</View>
     </View>;
@@ -241,9 +245,9 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={homeTileStyles.profileImage} /> : <View style={homeTileStyles.profileFallback}><Ionicons name="person-outline" size={18} color={colors.muted} /></View>}
       </Pressable>
-      <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View>
+      <View style={feedStyles.icons}><View style={{width:40}}>{!searchOpen&&<Motion.View entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)}><IconButton name="search-outline" onPress={()=>setSearchOpen(true)} /></Motion.View>}</View><View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View></View>
     </View>
-      <Pressable accessibilityRole="search" hitSlop={3} onPress={()=>router.push("/market-search" as never)} style={{alignSelf:"stretch",marginTop:10,alignItems:"center",flexDirection:"row",gap:8,minHeight:35,borderRadius:18,paddingHorizontal:13,backgroundColor:"#ededee"}}><Ionicons name="search" size={17}/><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",color:"#424957",fontSize:14}}>Search Fixora</Text></Pressable>
+      {searchOpen && <Motion.View entering={FadeInDown.duration(310)} exiting={FadeOutUp.duration(240)} style={feedStyles.communitySearchRow}><Pressable accessibilityLabel="Search marketplace" onPress={openMarket} hitSlop={9}><Ionicons name="search-outline" size={18} color={colors.muted} /></Pressable><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search Brelap" placeholderTextColor={colors.muted} returnKeyType="search" onSubmitEditing={openMarket} style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
     <View style={homeTileStyles.tileRow}>
@@ -467,7 +471,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     listMessageRecipients(recipientSearch).then(rows => {
       if (activeRequest) setRecipients(rows as MessageRecipient[]);
     }).catch(reason => {
-      if (activeRequest) setError(reason instanceof Error ? reason.message : "Could not find Fixora members.");
+      if (activeRequest) setError(reason instanceof Error ? reason.message : "Could not find Brelap members.");
     });
     return () => { activeRequest = false; };
   }, [newMessageMode, recipientSearch]);
@@ -506,17 +510,17 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         <Pressable onPress={()=>{if(!returnToInbox())onClose()}} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
-          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:15,lineHeight:20,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
+          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:15,lineHeight:20,fontWeight:"500"}]}>{assistantOpen ? "Brelap Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="New message"><Ionicons name="create-outline" size={22} color={colors.ink} /></Pressable>}
       </View>
   const chats=!assistantOpen&&!selected&&(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
-          <Text style={feedStyles.newMessageHint}>Choose a Fixora member to start a conversation.</Text>
+          <Text style={feedStyles.newMessageHint}>Choose a Brelap member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
           {recipients.filter(r=>r.id!==user).map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Fixora member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
+            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Brelap member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
           </Pressable>)}
           {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
         </> : <>
@@ -527,20 +531,20 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
  {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:x.watched?"#afb2b6":colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
           <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
-            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
+            <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Brelap Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
 
           </Pressable>
 
 {pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
             const user = item.other_user;
-            const name = user?.full_name || user?.username || "Fixora member";
+            const name = user?.full_name || user?.username || "Brelap member";
             return <Pressable key={item.id} onLongPress={()=>user?.id?controls.open({peer:user.id,name,pinned:pins.has(item.id),pin:()=>pins.toggle(item.id),profile:()=>onOpenProfile(user.id)}):pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Brelap member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
-          {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Fixora member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
+          {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Brelap member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
         </>}
       </ScrollView>)
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
@@ -553,7 +557,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} scrollEventThrottle={64} onScroll={({nativeEvent:e})=>{nearBottom.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<72}} onContentSizeChange={()=>{if(nearBottom.current)messagesScroll.current?.scrollToEnd({animated:false})}} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
 
-            <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
+            <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Brelap manages the keys.</Text>
           </View>
           {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
           {timeline(messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40),mode?[]:repairs.items).map((message:any,i,rows) => {
@@ -867,7 +871,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const posts = (linked ? [linked, ...timeline] : timeline).filter(p=>!excluded.has(p.author_id)).map(post => ({
     id: String(post.id),
     authorId: String(post.author_id || post.user_id || ""),
-    name: post.full_name || post.username || "Fixora member",
+    name: post.full_name || post.username || "Brelap member",
     handle: post.username ? "@" + post.username : "@community-member",
     authorImage: post.avatar_url || "",
     verified: Boolean(post.is_verified),

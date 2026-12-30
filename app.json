@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fixora",
+    "name": "Brelap",
     "slug": "fixora",
     "scheme": "fixora",
     "version": "1.0.3",
@@ -13,7 +13,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Fixora to use your location while choosing a delivery destination."
+          "locationWhenInUsePermission": "Allow Brelap to use your location while choosing a delivery destination."
         }
       ],
       "./plugins/withAndroidArm64",

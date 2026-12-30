@@ -127,7 +127,7 @@ export default function MatchedRepairers() {
       repairer.user_id || repairer.profile?.id || repairer.id || "",
     );
     if (!repairerId) {
-      setError("This repairer has no linked Fixora account.");
+      setError("This repairer has no linked Brelap account.");
       return;
     }
     if (!uid || repairerId === uid) {
@@ -163,7 +163,7 @@ export default function MatchedRepairers() {
             repairer.business_name ||
             repairer.profile?.full_name ||
             repairer.profile?.username ||
-            "Fixora repairer",
+            "Brelap repairer",
           device: [brand, model].filter(Boolean).join(" "),
         },
       } as never);
@@ -327,7 +327,7 @@ export default function MatchedRepairers() {
             item.business_name ||
             item.profile?.full_name ||
             item.profile?.username ||
-            "Fixora repairer";
+            "Brelap repairer";
           const avatar = item.profile?.avatar_url;
           const rating = Number(item.average_rating);
           const reviews = Number(item.review_count ?? item.rating_count ?? 0);

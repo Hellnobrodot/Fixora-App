@@ -1,4 +1,4 @@
-name: Fixora Android APK
+name: Brelap Android APK
 
 on:
   workflow_dispatch:

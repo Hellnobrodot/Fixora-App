@@ -310,7 +310,7 @@ export default function SignUp() {
         <Text style={s.subtitle}>
           {awaitingCode
             ? "Enter your email code or request a new one below."
-            : "Set up your Fixora profile to connect with the community."}
+            : "Set up your Brelap profile to connect with the community."}
         </Text>
         {awaitingCode ? (
           <>

@@ -217,7 +217,7 @@ export default function Payments() {
             ]}
           >
             <View style={s.row}>
-              <Text style={s.heading}>Fixora</Text>
+              <Text style={s.heading}>Brelap</Text>
               <Pressable
                 disabled={busy}
                 onPress={start}
@@ -234,7 +234,7 @@ export default function Payments() {
               <Text
                 style={[s.sub, { textAlign: "center", paddingHorizontal: 16 }]}
               >
-                Choose how you’d like to pay for devices and repairs on Fixora.
+                Choose how you’d like to pay for devices and repairs on Brelap.
               </Text>
             </View>
             <View style={{ gap: 10 }}>
@@ -343,7 +343,7 @@ export default function Payments() {
                       <Wash dark={mobile} />
                       <View style={s.row}>
                         <Text style={[s.heading, { color: "white" }]}>
-                          Fixora
+                          Brelap
                         </Text>
                         <ProviderIcon
                           mobile={mobile}
@@ -564,7 +564,7 @@ export default function Payments() {
               {item.kind === "bank"
                 ? "Only your bank preference is saved. No card details are collected."
                 : page === "review"
-                  ? "Your number will be sent to Fixora for saving. Only the last four digits are kept on this device. No payment will be requested."
+                  ? "Your number will be sent to Brelap for saving. Only the last four digits are kept on this device. No payment will be requested."
                   : "No money will be requested during testing."}
             </Text>
             {page === "review" ? (

@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useLocalSearchParams,useRouter, useFocusEffect } from "expo-router";
 import { Composer } from "../components/Composer";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
@@ -76,7 +76,8 @@ const money = (x: number) =>
 export default function Market() {
   const router = useRouter(),
     field = useRef<TextInput>(null);
-  const [q, type] = useState(""),
+  const initial=useLocalSearchParams<{q?:string}>();
+  const [q, type] = useState(typeof initial.q==="string"?initial.q:""),
     [editing, edit] = useState(true),
     [savedTab, tab] = useState(false),
     [recent, history] = useState<string[]>(() => read("market-history") || []),
@@ -274,7 +275,7 @@ export default function Market() {
           <TextInput
             ref={field}
             style={[s.text, { flex: 1, minHeight: 40, paddingVertical: 5 }]}
-            placeholder="Search Fixora"
+            placeholder="Search Brelap"
             autoFocus
             value={q}
             onFocus={() => edit(true)}
@@ -354,7 +355,7 @@ export default function Market() {
               Tap the heart beside a search to save it.
             </Text>
           )}
-          <Text style={s.heading}>{q ? "Suggestions" : "Explore Fixora"}</Text>
+          <Text style={s.heading}>{q ? "Suggestions" : "Explore Brelap"}</Text>
           <View style={s.row}>
             {["Products", "Services"].map((v) => (
               <Chip
@@ -442,7 +443,7 @@ export default function Market() {
                     ]}
                   >
                     <Text style={[s.text, { flex: 1, color: "white" }]}>
-                      ● Fixora Live
+                      ● Brelap Live
                     </Text>
                     <Pressable onPress={() => showLive(true)}>
                       <Text style={[s.text, { color: "white" }]}>
@@ -714,7 +715,7 @@ export default function Market() {
       >
         <SafeAreaView style={s.pad}>
           <Icon name="close" on={() => showLive(false)} />
-          <Text style={s.heading}>Fixora Live</Text>
+          <Text style={s.heading}>Brelap Live</Text>
           {live && <LiveRooms />}
         </SafeAreaView>
       </Modal>

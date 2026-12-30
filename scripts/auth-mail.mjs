@@ -9,8 +9,8 @@ export function additions(config) {
   for (const key of keys) {
     const original = config[key] || '';
     if (hasCode(original)) continue;
-    const heading = key.includes('recovery') ? 'Reset your Fixora password' : 'Verify your Fixora email';
-    const code = '<div style="font-family:Arial,sans-serif;color:#171717;padding:20px"><h2>'+heading+'</h2><p>Enter this code in Fixora.</p><strong style="font-size:28px;letter-spacing:4px">{{ .Token }}</strong><p>If you did not request this, you can ignore this email. Never share this code.</p></div>';
+    const heading = key.includes('recovery') ? 'Reset your Brelap password' : 'Verify your Brelap email';
+    const code = '<div style="font-family:Arial,sans-serif;color:#171717;padding:20px"><h2>'+heading+'</h2><p>Enter this code in Brelap.</p><strong style="font-size:28px;letter-spacing:4px">{{ .Token }}</strong><p>If you did not request this, you can ignore this email. Never share this code.</p></div>';
     result[key] = /<body[^>]*>/i.test(original) ? original.replace(/<body[^>]*>/i, match => match + code) : code + original;
   }
   return result;

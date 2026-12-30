@@ -91,7 +91,7 @@ export function SellerBalance({ shop }: { shop: string }) {
           >
             {meta?.full_name || shop}
           </Text>
-          <Text style={[s.white, { fontWeight: "800" }]}>Fixora</Text>
+          <Text style={[s.white, { fontWeight: "800" }]}>Brelap</Text>
         </View>
       </View>
       <Text style={s.muted}>

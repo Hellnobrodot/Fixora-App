@@ -84,7 +84,7 @@ export function Insights({
   const [title, description, button] = {
     join: [
       "Post insights",
-      "Only the author can see these metrics. Repairers and vendors can use insights to track their work on Fixora.",
+      "Only the author can see these metrics. Repairers and vendors can use insights to track their work on Brelap.",
       "Join as a repairer or vendor",
     ],
     create: [
@@ -93,7 +93,7 @@ export function Insights({
       "Create a post",
     ],
     login: [
-      "Sign in to Fixora",
+      "Sign in to Brelap",
       "Sign in to check your post insights.",
       "Sign in",
     ],
@@ -429,7 +429,7 @@ function Details({
                   <View key={label}>
                     <Text style={s.bold}>{label}</Text>
                     <Text style={s.small}>
-                      Fixora doesn’t collect this information for post views.
+                      Brelap doesn’t collect this information for post views.
                     </Text>
                   </View>
                 ))}

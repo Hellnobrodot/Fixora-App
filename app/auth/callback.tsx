@@ -24,7 +24,7 @@ export default function AuthCallback() {
     {!loading && session && !authLinkError ? <>
       <View style={s.check}><Text style={s.checkmark}>✓</Text></View>
       <Text style={s.title}>Email confirmed</Text>
-      <Text style={s.copy}>Your Fixora account is ready. Continue to the community.</Text>
+      <Text style={s.copy}>Your Brelap account is ready. Continue to the community.</Text>
       <Pressable onPress={() => router.replace("/" as never)} style={s.primary}><Text style={s.primaryText}>Continue</Text></Pressable>
     </> : null}
     {!loading && (!session || authLinkError) ? <>

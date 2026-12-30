@@ -40,7 +40,7 @@ function StreetTile({ url, x, y }: { url: string; x: number; y: number }) {
         uri: url,
         headers: {
           "User-Agent":
-            "Fixora/3 (com.fixora.standalone; https://github.com/Hellnobrodot/Fixora-App)",
+            "Brelap/3 (com.fixora.standalone; https://github.com/Hellnobrodot/Fixora-App)",
         },
       }}
     />

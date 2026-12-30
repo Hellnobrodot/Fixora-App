@@ -6,7 +6,7 @@ type Candidate = {
 };
 
 function fixture(row: Candidate) {
-  const testName = /^(?:fixora[ ._-]*)?(?:test(?:er|ing)?|demo|fixture|qa)(?:[ ._-]*(?:account|user|vendor|repairer|seller|buyer|bot))?[ ._-]*\d*$/i;
+  const testName = /^(?:(?:fixora|brelap)[ ._-]*)?(?:test(?:er|ing)?|demo|fixture|qa)(?:[ ._-]*(?:account|user|vendor|repairer|seller|buyer|bot))?[ ._-]*\d*$/i;
   return row.is_test || row.feedSignal?.excluded ||
     [row.username, row.full_name].some(name => testName.test(name?.trim() || "")) ||
     /^(?:\[(?:test|fixture|qa)\]|(?:test(?:ing)?(?: post)?|dummy post|lorem ipsum)[\s.!\d]*$)/i.test(row.body?.trim() || "");

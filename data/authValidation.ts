@@ -29,7 +29,7 @@ export function authMessage(error: unknown, fallback: string) {
     return "Verify your email before signing in.";
   }
   if (message.includes("error sending") && message.includes("email")) {
-    return "Fixora couldn't send the email. Please try again later.";
+    return "Brelap couldn't send the email. Please try again later.";
   }
   if (candidate?.status === 504 || code === "request_timeout") {
     return "The request timed out. Check your inbox before trying again in a minute.";

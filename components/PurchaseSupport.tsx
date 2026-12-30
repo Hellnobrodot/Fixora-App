@@ -20,7 +20,7 @@ export function Safety() {
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Scene name="orders" width={84} />
         <Text style={{ fontSize: 18, fontWeight: "700", flex: 1 }}>
-          Keep payments on Fixora
+          Keep payments on Brelap
         </Text>
       </View>
       <Text style={{ lineHeight: 21 }}>

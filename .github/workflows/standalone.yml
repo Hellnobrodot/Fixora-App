@@ -1,4 +1,4 @@
-name: Fixora standalone Android test
+name: Brelap standalone Android test
 on:
   workflow_dispatch:
     inputs:
@@ -45,14 +45,14 @@ jobs:
           node scripts/standalone.cjs
           npx expo prebuild --platform android --no-install
           cd android/app
-          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Fixora Test"
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Brelap Test"
           sed -i "s/debug.keystore/test.jks/g" build.gradle
       - name: Assemble bundled APK
         run: |
           cd android
           ./gradlew :app:assembleRelease --max-workers=3 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
-          cp app/build/outputs/apk/release/app-release.apk ../Fixora.apk
+          cp app/build/outputs/apk/release/app-release.apk ../Brelap.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Fixora
-          path: Fixora.apk
+          name: Brelap
+          path: Brelap.apk

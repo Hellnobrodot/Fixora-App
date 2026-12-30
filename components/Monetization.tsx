@@ -76,7 +76,7 @@ export function Monetization() {
           lineHeight: 35,
         }}
       >
-        Fixora{"\n"}Monetization
+        Brelap{"\n"}Monetization
       </Text>
       {(
         [

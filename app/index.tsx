@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
 });
 
 export function ErrorBoundary({retry}:{retry:()=>void}){
- return <RouteErrorFallback title="Fixora" retry={retry}/>;
+ return <RouteErrorFallback title="Brelap" retry={retry}/>;
 }

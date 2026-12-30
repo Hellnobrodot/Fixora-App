@@ -1,4 +1,4 @@
-name: Verify Fixora standalone APK
+name: Verify Brelap standalone APK
 on:
   workflow_dispatch:
     inputs:
@@ -14,21 +14,21 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Fixora
+          name: Brelap
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
       - run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose Fixora.apk
-          "$tools/aapt" dump badging Fixora.apk > info
+          "$tools/apksigner" verify --verbose Brelap.apk
+          "$tools/aapt" dump badging Brelap.apk > info
           grep "^package: name='com.fixora.standalone'" info
           grep '^native-code:' info
-          unzip -tq Fixora.apk
-          unzip -p Fixora.apk assets/index.android.bundle > bundle
+          unzip -tq Brelap.apk
+          unzip -p Brelap.apk assets/index.android.bundle > bundle
           grep -aFq 'epnlgpakpkydkcfhjohl.supabase.co' bundle
           grep -aFq 'sb_publishable_' bundle
-          "$tools/aapt" dump xmltree Fixora.apk AndroidManifest.xml > manifest
-          "$tools/aapt" dump --values resources Fixora.apk > resources
+          "$tools/aapt" dump xmltree Brelap.apk AndroidManifest.xml > manifest
+          "$tools/aapt" dump --values resources Brelap.apk > resources
           grep -E 'expo.modules.updates.(ENABLED|EXPO_|UPDATES_)' manifest | cut -c1-150
           echo "Checking manifest endpoint"
           grep -q 'functions/v1/fixora-updates' manifest
@@ -36,7 +36,7 @@ jobs:
           grep -q 'fixora-android-5' manifest resources
           echo 'Checking public request header'
           grep -q 'apikey' manifest
-          unzip -p Fixora.apk "classes*.dex" > classes.bin
+          unzip -p Brelap.apk "classes*.dex" > classes.bin
           for marker in fixoraCallId localPreview fxDecline fxAnswer; do echo "$marker"; LC_ALL=C grep -aFq "$marker" classes.bin || missing=1; done
           test -z "$missing"
-          sha256sum Fixora.apk
+          sha256sum Brelap.apk

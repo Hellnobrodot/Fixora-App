@@ -226,7 +226,7 @@ function FloatingCard({
       >
         <Wash dark={mobile} />
         <View style={art.row}>
-          <Text style={art.brand}>Fixora</Text>
+          <Text style={art.brand}>Brelap</Text>
           <Svg width={24} height={21} viewBox="0 0 24 21">
             {[0, 1, 2, 3].map((i) => (
               <Path

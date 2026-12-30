@@ -1,4 +1,4 @@
-name: Fixora email code settings
+name: Brelap email code settings
 on:
   workflow_dispatch:
     inputs:

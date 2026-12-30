@@ -103,7 +103,7 @@ export function CourseCard({
         {x.title}
       </Text>
       <Text style={[ui.meta, { fontSize: 12 }]} numberOfLines={1}>
-        {x.author?.full_name || "Fixora Academy"}
+        {x.author?.full_name || "Brelap Academy"}
       </Text>
       <Text style={{ fontFamily: "JakartaSemi", fontSize: 13 }}>
         {fee(x)} · {x.kind === "Class" ? "Class" : "Course"}

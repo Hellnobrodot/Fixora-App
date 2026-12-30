@@ -107,7 +107,7 @@ export default function ResetPassword() {
         )}
         {updated ? (
           <Text accessibilityRole="alert" style={s.message}>
-            Password updated. You can continue to Fixora.
+            Password updated. You can continue to Brelap.
           </Text>
         ) : null}
         <Pressable

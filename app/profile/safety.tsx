@@ -6,7 +6,7 @@ import { supabase } from "../../supabase";
 const rules = [
   [
     "Protect your account",
-    "Never share passwords, one-time codes or card PINs. Check payment status in Fixora before handing over a device. Report suspicious messages and keep your order ID.",
+    "Never share passwords, one-time codes or card PINs. Check payment status in Brelap before handing over a device. Report suspicious messages and keep your order ID.",
   ],
   [
     "Fair use",

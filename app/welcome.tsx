@@ -31,7 +31,7 @@ import { colors } from "../constants/theme";
 const pages = [
   [
     require("../assets/boulevard.png"),
-    "Welcome to Fixora",
+    "Welcome to Brelap",
     "Meet the people who repair, sell and share the tech you use every day.",
   ],
   [
@@ -47,7 +47,7 @@ const pages = [
   [
     require("../assets/delivery/frame0.png"),
     "Secure delivery",
-    "Fixora handles your delivery from pickup to your door.",
+    "Brelap handles your delivery from pickup to your door.",
   ],
 ] as const;
 // Small, independently decodable rlottie frames for Android.

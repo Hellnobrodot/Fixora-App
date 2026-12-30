@@ -63,7 +63,7 @@ export function Offline() {
       {!hidden && <Scene name="offline" width={145} />}
       <Pressable onPress={() => hide(!hidden)}>
         <Text style={{ fontFamily: "JakartaBold", textAlign: "center" }}>
-          Can’t connect to Fixora
+          Can’t connect to Brelap
         </Text>
       </Pressable>
       {!hidden && (

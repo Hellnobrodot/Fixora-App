@@ -123,8 +123,8 @@ export function Authenticator({
       if (!id) {
         const result = await m.enroll({
           factorType: "totp",
-          issuer: "Fixora",
-          friendlyName: "Fixora " + Date.now(),
+          issuer: "Brelap",
+          friendlyName: "Brelap " + Date.now(),
         });
         if (result.error) throw result.error;
         save(result.data.id);
@@ -168,12 +168,12 @@ export function Authenticator({
       </Text>
       <Text style={{ fontFamily: "Jakarta" }}>
         {challenge
-          ? "Enter your six-digit Fixora code."
+          ? "Enter your six-digit Brelap code."
           : active
             ? "Enter the current code to disable verification."
             : id
               ? "Scan this code or enter the setup key in your authenticator. Keep a secure backup before continuing."
-              : "Use a six-digit code from an authenticator for new Fixora app sign-ins."}
+              : "Use a six-digit code from an authenticator for new Brelap app sign-ins."}
       </Text>
       {!!secret && (
         <View style={{ alignItems: "center", gap: 10 }}>

@@ -63,7 +63,7 @@ if (process.argv.includes("--self-test")) {
   });
   assert(!bad.passed && bad.siteUrlIsLocalhost && !bad.resetAllowed && !bad.confirmationTemplateUsesConfirmationURL,
     "localhost site URL, missing reset redirect, and site-url template should fail");
-  console.log("Fixora Auth config self-test passed.");
+  console.log("Brelap Auth config self-test passed.");
   process.exit(0);
 }
 
@@ -101,7 +101,7 @@ try {
   process.exit(1);
 }
 if (parsedProjectUrl.hostname !== PROJECT_REF + ".supabase.co") {
-  console.error("The configured Supabase URL does not match the Fixora project reference.");
+  console.error("The configured Supabase URL does not match the Brelap project reference.");
   process.exit(1);
 }
 

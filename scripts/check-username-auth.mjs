@@ -72,7 +72,7 @@ async function runSignupEndToEnd(email) {
     options: {
       emailRedirectTo: "fixora://auth/callback",
       data: {
-        full_name: "Fixora Signup Test",
+        full_name: "Brelap Signup Test",
         last_name: "Signup Test",
         username,
         location: "",

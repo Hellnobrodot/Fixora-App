@@ -16,7 +16,7 @@ if(process.argv.includes("--smtp")){
  if(!val)throw Error("Missing SMTP_"+key.toUpperCase());
  patch["smtp_"+key]=val;
  }
- patch.smtp_sender_name="Fixora";
+ patch.smtp_sender_name="Brelap";
  patch.external_email_enabled=true;
  patch.mailer_autoconfirm=false;
 }
@@ -25,5 +25,5 @@ if(process.argv.includes("--apply")){
  if(!token)throw Error("Missing SUPABASE_ACCESS_TOKEN");
  const response=await fetch("https://api.supabase.com/v1/projects/epnlgpakpkydkcfhjohl/config/auth",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(patch)});
  if(!response.ok)throw Error("Supabase Auth configuration failed, HTTP "+response.status);
- console.log("Updated Fixora Auth configuration.");
+ console.log("Updated Brelap Auth configuration.");
 }else console.log("Validated six email templates. Dry run only.");

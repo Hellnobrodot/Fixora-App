@@ -451,7 +451,7 @@ export function StudioHome({
             </View>
           </View>
           <View style={s.card}>
-            {section("Fixora Academy", "/learn")}
+            {section("Brelap Academy", "/learn")}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}

@@ -181,7 +181,7 @@ class VideoPlayerErrorBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: Error) {
-    console.warn("[Fixora] Video playback unavailable:", error.message);
+    console.warn("[Brelap] Video playback unavailable:", error.message);
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;

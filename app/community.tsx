@@ -9,6 +9,6 @@ export default function Community() {
 }
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
-  console.error("[Fixora] Community route failed:", error);
+  console.error("[Brelap] Community route failed:", error);
   return <RouteErrorFallback title="Community" retry={retry} />;
 }

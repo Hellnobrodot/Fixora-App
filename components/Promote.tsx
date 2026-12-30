@@ -189,7 +189,7 @@ export function Promote() {
               style={s.row}
               onPress={() => {
                 select(x);
-                type(x.body || "See my latest post on Fixora");
+                type(x.body || "See my latest post on Brelap");
                 go(3);
               }}
             >
@@ -225,7 +225,7 @@ export function Promote() {
               : goal === goals[1]
                 ? "a direct chat with you"
                 : "your profile"}{" "}
-            in Fixora.
+            in Brelap.
           </Text>
           {button("Share for free", share)}
         </>

@@ -257,7 +257,7 @@ export default function Delivery() {
           onPress={() => (repair || request ? router.back() : home(true))}
         />
         <Text style={[s.bold, { flex: 1, textAlign: "center" }]}>
-          Fixora Delivery
+          Brelap Delivery
         </Text>
 <View style={{width:32}}/>
       </View>

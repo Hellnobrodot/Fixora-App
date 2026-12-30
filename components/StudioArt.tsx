@@ -1,7 +1,7 @@
 import { NativeModules } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Scene } from "./Scene";
-// Use complete original Fixora scenes, retaining the hand, face and tool layers together.
+// Use complete original Brelap scenes, retaining the hand, face and tool layers together.
 const art = {
   shop: require("../design/lottie/shop.json"),
   services: require("../design/lottie/services.json"),

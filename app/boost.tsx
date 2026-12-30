@@ -49,7 +49,7 @@ export default function Boost() {
     }
   }
   return (
-    <Page title="Boost on Fixora">
+    <Page title="Boost on Brelap">
       {!data ? (
         <Text>Loading promotions…</Text>
       ) : !item ? (
@@ -207,7 +207,7 @@ export default function Boost() {
               </View>
               <Text style={ui.meta}>
                 Shoppers viewed products and learners studied a course in the
-                last 30 days. Fixora ranks eligible ads by recent interests,
+                last 30 days. Brelap ranks eligible ads by recent interests,
                 click rate and budget.
               </Text>
               <TextInput

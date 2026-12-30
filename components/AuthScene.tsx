@@ -94,7 +94,7 @@ export function AuthScene({
               color: colors.ink,
             }}
           >
-            Fixora<Text style={{ color: colors.blue }}>.</Text>
+            Brelap<Text style={{ color: colors.blue }}>.</Text>
           </Text>
           <LiveFlame size={size} mood={mood} look={look} />
         </View>

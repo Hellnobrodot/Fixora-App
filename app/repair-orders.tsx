@@ -331,7 +331,7 @@ export default function Repairs() {
                                 How will you send your device?
                               </Text>
                               <Btn
-                                label="Book Fixora Delivery"
+                                label="Book Brelap Delivery"
                                 onPress={() =>
                                   router.push(
                                     ("/delivery?repair=" + id) as never,

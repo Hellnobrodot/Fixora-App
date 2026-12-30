@@ -191,7 +191,7 @@ export function ChatActions({
                 else if (i === 5)
                   Alert.alert(
                     "Report a message",
-                    "Hold a received message and choose Report message. Never pay a seller outside Fixora.",
+                    "Hold a received message and choose Report message. Never pay a seller outside Brelap.",
                   );
                 else filter(label);
               }}

@@ -74,7 +74,7 @@ export function noticeTitle(n: Notice) {
         order_update: "Shop update",
         vendor_approved: "Application approved",
       } as Record<string, string>
-    )[n.type] || "Fixora update"
+    )[n.type] || "Brelap update"
   );
 }
 export function showAlert(n: Notice, settings: any) {

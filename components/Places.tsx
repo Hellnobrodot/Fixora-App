@@ -145,7 +145,7 @@ export function Places({
   }
   function ask(gps: boolean) {
     Alert.alert(
-      "Allow Fixora to access your location?",
+      "Allow Brelap to access your location?",
       gps
         ? "Use your approximate location to suggest an area. Only the place name is added to your post or profile."
         : "Your device may need location permission for street search. Country and city search works without it.",

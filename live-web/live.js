@@ -28,7 +28,7 @@ async function rpc(action, payload = "", target = null) {
     },
   );
   const result = await response.json();
-  if (!response.ok) throw Error(result.message || "Could not reach Fixora");
+  if (!response.ok) throw Error(result.message || "Could not reach Brelap");
   return result;
 }
 function stop() {
@@ -42,7 +42,7 @@ function stop() {
   $("#comments").replaceChildren();
 }
 function error(e) {
-  note.textContent = e.message || "Unable to connect. Reopen Live from Fixora.";
+  note.textContent = e.message || "Unable to connect. Reopen Live from Brelap.";
 }
 async function connect(event) {
   const remote = event.sender;
@@ -61,7 +61,7 @@ async function connect(event) {
     if (pc.connectionState === "failed" || pc.connectionState === "closed") {
       if (peers.get(remote) === pc) peers.delete(remote);
       if (!room.host && running)
-        note.textContent = "Connection lost. Rejoin from Fixora.";
+        note.textContent = "Connection lost. Rejoin from Brelap.";
     }
   };
   if (room.host) {
@@ -146,7 +146,7 @@ function archive() {
       new Blob(chunks, { type: recording.mimeType }),
     );
     a.download =
-      "Fixora-" +
+      "Brelap-" +
       Date.now() +
       (recording.mimeType.includes("mp4") ? ".mp4" : ".webm");
     a.textContent = "Save recording to your device";
@@ -278,7 +278,7 @@ async function openRoom() {
       }
     } else {
       stop();
-      note.textContent = "Return to Fixora to join another video.";
+      note.textContent = "Return to Brelap to join another video.";
     }
   };
 }

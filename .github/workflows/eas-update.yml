@@ -1,4 +1,4 @@
-name: Fixora OTA Update
+name: Brelap OTA Update
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Fixora
+      - name: Checkout Brelap
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -59,7 +59,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Publish OTA update
-        run: eas update --channel preview --non-interactive --message "Fixora update"
+        run: eas update --channel preview --non-interactive --message "Brelap update"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
