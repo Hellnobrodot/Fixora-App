@@ -13,3 +13,6 @@ verify_jwt = false
 # Validates user access tokens or signed Paystack webhook events inside the handler.
 [functions.fixora-paystack]
 verify_jwt = false
+
+[functions.fixora-push]
+verify_jwt = false
