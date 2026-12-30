@@ -10,6 +10,7 @@ import ts from "typescript";
 const require=createRequire(import.meta.url);
 const src=fs.readFileSync(new URL("../data/device.ts",import.meta.url),"utf8");
 const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+const vault=new Map();
 function launch(document){
  class Directory{
   constructor(base,name){this.uri=path.join(base.uri||base,name)}
@@ -23,7 +24,7 @@ function launch(document){
   move(target){fs.renameSync(this.uri,target.uri);this.uri=target.uri}
  }
  const device={};
- const mocks={"expo-file-system":{Directory,File,Paths:{document}},"expo-crypto":{getRandomBytes:n=>new Uint8Array(randomBytes(n))}};
+ const mocks={"react-native":{Platform:{OS:"android"}},"./sessionStorage":{protectedKey(name,legacy){if(!vault.has(name))vault.set(name,legacy??randomBytes(32));return vault.get(name)}},"expo-file-system":{Directory,File,Paths:{document}},"expo-crypto":{getRandomBytes:n=>new Uint8Array(randomBytes(n))}};
  new Function("exports","require",js)(device,id=>mocks[id]??require(id));
  return device;
 }

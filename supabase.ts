@@ -6,7 +6,7 @@
 import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
 import {offlineFetch} from "./data/offlineReads"
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import {sessionStorage as AsyncStorage} from "./data/sessionStorage";
 
 const projectUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ??
   "https://epnlgpakpkydkcfhjohl.supabase.co";

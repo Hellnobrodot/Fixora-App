@@ -3,7 +3,7 @@
     "name": "Brelap",
     "slug": "fixora",
     "scheme": "fixora",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -24,12 +24,13 @@
       "bundleIdentifier": "com.fixora.app"
     },
     "android": {
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#F7F7F5"
       },
       "package": "com.fixora.app",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 5,
+      "versionCode": 6,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",

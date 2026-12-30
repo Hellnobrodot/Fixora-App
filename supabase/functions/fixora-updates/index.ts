@@ -1,7 +1,7 @@
 // Public, read-only Expo Updates endpoint. Only the Android test runtime can match.
 const base = "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/android-ota/";
 Deno.serve(async request => {
-  const runtime = request.headers.get("expo-runtime-version"); if (runtime !== "fixora-android-3" && runtime !== "fixora-android-4" && runtime !== "fixora-android-5") return new Response(null,{status:204});
+  const runtime = request.headers.get("expo-runtime-version"); if (runtime !== "fixora-android-3" && runtime !== "fixora-android-4" && runtime !== "fixora-android-5" && runtime !== "fixora-android-6") return new Response(null,{status:204});
   const headers = {
     "expo-protocol-version": "1",
     "expo-sfv-version": "0",

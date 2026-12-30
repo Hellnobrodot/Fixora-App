@@ -706,37 +706,12 @@ export async function removeCartItem(cartItemId: string) {
   if (error) throw error;
 }
 
-export async function checkoutCart(deliveryAddress: string, deliveryFee = 0) {
-  const customer_id = await currentUserId();
-  const cart = await listMyCart();
-  if (!cart.length) throw new Error("Your cart is empty.");
-  const unavailable = cart.find(item => !item.product?.is_active || item.product.auction_enabled ||
-    (item.product.stock_quantity != null && item.quantity > item.product.stock_quantity));
-  if (unavailable) throw new Error(`${unavailable.product?.name ?? "An item"} is unavailable or out of stock.`);
-  const currency = cart[0].product.currency || "GHS";
-  if (cart.some(item => (item.product.currency || "GHS") !== currency)) {
-    throw new Error("Cart items must use the same currency.");
-  }
-  const subtotal = cart.reduce((total, item) => total + Number(item.product.price) * item.quantity, 0);
-  const order_number = `FX-${Date.now().toString(36).toUpperCase()}`;
-  const { data: order, error: orderError } = await supabase.from("orders").insert({
-    customer_id, order_number, status: "pending", subtotal, delivery_fee: deliveryFee,
-    total: subtotal + deliveryFee, currency, delivery_address: deliveryAddress,
-  }).select().single();
-  if (orderError) throw orderError;
-  const items = cart.map(item => ({
-    order_id: order.id, product_id: item.product_id, product_name: item.product.name,
-    unit_price: item.product.price, quantity: item.quantity,
-  }));
-  const { error: itemError } = await supabase.from("order_items").insert(items);
-  if (itemError) {
-    // Best-effort compensation for the two-table write; RLS still applies.
-    await supabase.from("orders").delete().eq("id", order.id).eq("customer_id", customer_id);
-    throw itemError;
-  }
-  const { error: cartError } = await supabase.from("cart_items").delete().eq("user_id", customer_id);
-  if (cartError) throw cartError;
-  return order;
+export async function checkoutCart(destination: string, lines: {
+  id: string; product: string; quantity: number; price: number; currency: string;
+}[]) {
+  const {data, error} = await supabase.rpc("checkout_cart", {destination, lines});
+  if (error) throw new Error(error.message);
+  return {id: data as string};
 }
 
 export async function askRepairAssistant(message: string, history: Array<{ role: "user" | "assistant"; content: string }> = []) {

@@ -1,6 +1,6 @@
 import {supabaseConfig} from "../supabase"
 import {activate,currentAccount} from "./device"
-import AsyncStorage from "@react-native-async-storage/async-storage"
+import {sessionStorage as AsyncStorage} from "./sessionStorage"
 import {
   createContext,
   useContext,

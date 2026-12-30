@@ -22,7 +22,7 @@ type CartProduct = {
   image?: string;
   image_urls?: string[];
 };
-type CartEntry = { id: string; quantity: number; product?: CartProduct | null };
+type CartEntry = { product_id: string; id: string; quantity: number; product?: CartProduct | null };
 
 
 
@@ -103,7 +103,10 @@ export default function Checkout() {
     setCheckoutError("");
     try {
       await saveAddress(deliveryAddress,true);
-      const order=await checkoutCart(deliveryAddress, 0);
+      const order=await checkoutCart(deliveryAddress, cart.map(row => ({
+        id: row.id, product: row.product_id, quantity: row.quantity,
+        price: Number(row.product?.price), currency: row.product?.currency ?? "GHS",
+      })));
       router.replace(("/profile/orders?purchase="+order.id) as never);
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "Could not place your order.");

@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EXPO_PUBLIC_SUPABASE_URL: https://epnlgpakpkydkcfhjohl.supabase.co
+      EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publishable_key }}
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +33,6 @@ jobs:
           git worktree add --detach ../delivery FETCH_HEAD
           node scripts/manifest.mjs ../delivery
           cd ../delivery
-          git add assets fixora-android-5.json
+          git add assets fixora-android-6.json
           git -c user.name=Brelap -c user.email=actions@users.noreply.github.com commit -m "Android update for $GITHUB_SHA"
           git push origin HEAD:android-ota

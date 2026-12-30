@@ -1,3 +1,5 @@
+import { protectedKey } from "./sessionStorage";
+import { Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { getRandomBytes } from "expo-crypto";
 import { Buffer } from "buffer";
@@ -5,6 +7,7 @@ import { secretbox, hash } from "tweetnacl";
 
 // Per-installation sandbox. Do not put conversation contents in AsyncStorage.
 let account = "";
+let cachedKey: Uint8Array | undefined;
 const listeners = new Set<() => void>();
 export function currentAccount() {
   return account;
@@ -22,6 +25,7 @@ export function activate(uid: string) {
   if (uid === account) return;
   const old = account;
   account = uid;
+  cachedKey = undefined;
   if (old) {
     try {
       const d = directory(old);
@@ -40,7 +44,13 @@ function file(key: string, uid = account) {
   return new File(directory(uid), digest(key));
 }
 function deviceKey() {
+  if (cachedKey) return cachedKey;
   const f = file("local-key");
+  if (Platform.OS !== "web") {
+    const key = protectedKey("cache." + digest(account), f.exists ? f.bytesSync() : undefined);
+    if (f.exists) f.delete();
+    return cachedKey = key;
+  }
   if (!f.exists) f.write(getRandomBytes(32));
   return f.bytesSync();
 }

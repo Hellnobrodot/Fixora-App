@@ -1,3 +1,4 @@
+import {monitorRoot} from "../data/monitoring";
 import "../data/pushGuard";
 import {DeviceCheck} from "../components/Verification"
 import {MenuProvider} from "react-native-popup-menu"
@@ -15,7 +16,7 @@ import { colors } from "../constants/theme";
 
 import { AuthProvider } from "../data/AuthContext";
 
-export default function Layout() {
+function Layout() {
   const [loaded, failed] = useFonts({
     Jakarta: require("@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf"),
     JakartaSemi: require("@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf"),
@@ -43,3 +44,4 @@ export default function Layout() {
     </GestureHandlerRootView>
   );
 }
+export default monitorRoot(Layout);
