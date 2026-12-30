@@ -310,7 +310,7 @@ export function StudioHome({
             </View>
             <View style={{ flexDirection: "row" }}>
               {[
-                ["briefcase", "Business suite", "Business suite"],
+
                 ["wallet", "Payments", "/profile/payments"],
                 ["megaphone", "Promote", "Promote"],
                 ["radio", "Live center", "Live center"],

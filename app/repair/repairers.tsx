@@ -10,7 +10,9 @@ import { Image } from "../../components/DeviceImage";
 import { Places } from "../../components/Places";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { Composer } from "../../components/Composer";
+import { Ionicons } from "@expo/vector-icons";
+import { useRef, useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../../constants/theme";
@@ -31,11 +33,11 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [allRepairers, setRepairers, , uid] =
-    useCachedRows<any>("repairers");
+  const [allRepairers, setRepairers, , uid] = useCachedRows<any>("repairers");
   const [query, search] = useState("");
   const [problem, describe] = useState("");
-  const [selected, pick] = useState("");
+  const [warn, show] = useState(false);
+  const sending = useRef(false);
   const [gps, setGPS] = useState<Point>(),
     [chosen, choose] = useState<Point>(),
     [profileArea, setArea] = useState<Point>();
@@ -70,7 +72,11 @@ export default function MatchedRepairers() {
     async function locate() {
       const prefs = await getMySettings();
       if (!active || prefs?.nearby_recommendations === false) return;
-      void getCurrentProfile().then(me=>{if(active)setArea(areaPoint(me?.location||""))}).catch(()=>{});
+      void getCurrentProfile()
+        .then((me) => {
+          if (active) setArea(areaPoint(me?.location || ""));
+        })
+        .catch(() => {});
       const permission = await Location.getForegroundPermissionsAsync();
       if (!active) return;
       if (
@@ -112,6 +118,11 @@ export default function MatchedRepairers() {
     };
   }, [uid]);
   const submitRequest = async (repairer: any) => {
+    if (sending.current) return;
+    if (!category || !issue?.trim()) {
+      show(true);
+      return;
+    }
     const repairerId = String(
       repairer.user_id || repairer.profile?.id || repairer.id || "",
     );
@@ -123,6 +134,7 @@ export default function MatchedRepairers() {
       setError("Choose a different repairer for this request.");
       return;
     }
+    sending.current = true;
     setBusyId(String(repairer.listing || repairerId));
     setError("");
     try {
@@ -162,6 +174,7 @@ export default function MatchedRepairers() {
           : "Could not submit this repair request.",
       );
     } finally {
+      sending.current = false;
       setBusyId("");
     }
   };
@@ -285,15 +298,6 @@ export default function MatchedRepairers() {
             {error}
           </Text>
         )}
-        {!issue && (
-          <TextInput
-            style={field}
-            value={problem}
-            onChangeText={describe}
-            placeholder="What needs fixing?"
-            maxLength={180}
-          />
-        )}
         <TextInput
           style={field}
           placeholder="Search area, region, service or name"
@@ -328,19 +332,10 @@ export default function MatchedRepairers() {
           const rating = Number(item.average_rating);
           const reviews = Number(item.review_count ?? item.rating_count ?? 0);
           return (
-            <Pressable
+            <View
               key={id}
-              disabled={Boolean(busyId)}
-              onPress={() => (selected === id ? submitRequest(item) : pick(id))}
-              style={({ pressed }) => [
-                s.repairerCard,
-                selected === id && {
-                  borderWidth: 1,
-                  borderColor: colors.blue,
-                  backgroundColor: "#eff6ff",
-                },
-                pressed && s.pressed,
-              ]}
+
+              style={s.repairerCard}
             >
               <Photo uri={avatar} name={name} index={item.listing || index} />
               <View style={s.repairerCopy}>
@@ -374,18 +369,59 @@ export default function MatchedRepairers() {
                     <Text style={s.reviews}>({reviews} reviews)</Text>
                   ) : null}
                 </View>
-                <Text style={s.price}>
-                  {busyId === id
-                    ? "Submitting request…"
-                    : selected === id
-                      ? "Send request"
-                      : "Select workshop"}
-                </Text>
+                <Pressable
+                  disabled={!!busyId}
+                  onPress={() => submitRequest(item)}
+                  style={{
+                    backgroundColor: colors.blue,
+                    borderRadius: 18,
+                    alignSelf: "flex-start",
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    marginTop: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "JakartaBold",
+                      fontSize: 14,
+                      color: "white",
+                    }}
+                  >
+                    {busyId === id ? "Sending…" : "Send request"}
+                  </Text>
+                </Pressable>
               </View>
-            </Pressable>
+            </View>
           );
         })}
       </ScrollView>
+      {warn && (
+        <Composer fit close={() => show(false)}>
+          <View style={{ alignItems: "center", paddingVertical: 18, gap: 14 }}>
+            <Ionicons name="construct-outline" size={38} color={colors.blue} />
+            <Text style={{ fontFamily: "JakartaBold", fontSize: 18 }}>
+              What needs fixing?
+            </Text>
+            <Text>Choose your device and the issue first.</Text>
+            <Pressable
+              style={{
+                backgroundColor: colors.blue,
+                padding: 15,
+                borderRadius: 24,
+              }}
+              onPress={() => {
+                show(false);
+                router.push("/repair/options");
+              }}
+            >
+              <Text style={{ color: "white", fontFamily: "JakartaBold" }}>
+                Choose device & issue
+              </Text>
+            </Pressable>
+          </View>
+        </Composer>
+      )}
     </SafeAreaView>
   );
 }

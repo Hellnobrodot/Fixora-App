@@ -87,22 +87,6 @@ export function BottomNav({
   ).current;
   const progress = pageProgress || fallbackProgress;
   const [barWidth, setBarWidth] = useState(0);
-  const levels = useRef(
-    routes.map((route) => new Animated.Value(route.key === active ? 1 : 0)),
-  ).current;
-  useEffect(() => {
-    const transition = Animated.parallel(
-      levels.map((level, i) =>
-        Animated.timing(level, {
-          toValue: routes[i].key === active ? 1 : 0,
-          duration: 105,
-          useNativeDriver: false,
-        }),
-      ),
-    );
-    transition.start();
-    return () => transition.stop();
-  }, [levels, active]);
   const select = (index: number) =>
     onSelect ? onSelect(index) : router.replace(routes[index].path as never);
   const step = Math.max(0, barWidth - 14) / 4;
@@ -147,7 +131,7 @@ export function BottomNav({
         />
         {routes.map((route, index) => {
           const iconPath = iconPaths[index];
-          const activeOpacity = levels[index];
+          const activeOpacity = progress.interpolate({inputRange:[index-1,index,index+1],outputRange:[0,1,0],extrapolate:"clamp"});
           const inactiveOpacity = Animated.subtract(1, activeOpacity);
           const labelOpacity = activeOpacity;
           const labelWidth = Animated.multiply(activeOpacity, 58);
@@ -157,9 +141,9 @@ export function BottomNav({
               key={route.key}
               testID={"nav-" + route.key}
               quiet
-              onPressIn={() => touch(index)}
+
               onPress={() => {
-                if (active !== route.key) select(index);
+                if (active !== route.key) touch(index);
               }}
               style={styles.touch}
             >

@@ -46,7 +46,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams,useRouter } from "expo-router";
 import { useAuth } from "../data/AuthContext";
 import { colors, radius } from "../constants/theme";
 import {
@@ -166,6 +166,7 @@ export function PostCard({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [previewMediaIndex, setPreviewMediaIndex] = useState(0);
 
+  const [targetComment,target]=useState<any>(null);
   const [privateDraft,privateType]=useState(""),[privateMode,privateOpen]=useState(false),[sendingPrivate,waitPrivate]=useState(false);
   const [commentText, setCommentText] = useState("");
   const [localComments, setLocalComments] =
@@ -424,6 +425,10 @@ export function PostCard({
     }, 240);
   };
 
+  const linked=useLocalSearchParams<{comment?:string;post?:string}>()
+  useEffect(()=>{
+    if(linked.comment&&postId===linked.post&&!viewerMedia){setCommentsOpen(true);void refreshComments()}
+  },[linked.comment,linked.post,postId])
   const toggleComments = () => {
     setCommentsOpen((value) => {
       const next = !value;
@@ -699,7 +704,7 @@ export function PostCard({
         </View>
       )}
       <View style={{ flex: 1 }}>
-        <View style={styles.commentBubble}>
+        <View style={[styles.commentBubble,linked.comment&&comment?.id===linked.comment?{backgroundColor:"#deecff"}:null]}>
           <Text style={styles.commentAuthor}>{commentAuthor(comment)}</Text>
           <Text style={styles.commentCopy}>{commentBody(comment)}</Text>
         </View>
@@ -718,6 +723,7 @@ export function PostCard({
           >
             Reply
           </Text>
+          {comment?.author_id&&session&&comment.author_id!==session.user.id&&<Text onPress={()=>{target(comment);setCommentsOpen(false);privateOpen(true)}}> · Reply privately</Text>}
         </Text>
       </View>
     </View>
@@ -1112,13 +1118,13 @@ export function PostCard({
           exitViewer={viewerMedia?.onClose}
         />
       )}
-      {privateMode&&authorId&&postId&&<Composer fit close={()=>privateOpen(false)}><Text style={styles.sheetTitle}>Private reply to {name}</Text><BottomSheetTextInput value={privateDraft} onChangeText={privateType} placeholder="Write a private message" style={{padding:14,backgroundColor:"#f3f5f7",marginVertical:12,borderRadius:14}}/><Pressable disabled={!privateDraft.trim()||sendingPrivate} onPress={async()=>{waitPrivate(true);try{const id=await getOrCreateConversation(authorId);await sendConversationMessage(id,"fxreply:post:"+postId+"\n"+privateDraft.trim());privateType("");privateOpen(false);router.push(("/community?conversation="+id) as never)}catch{Alert.alert("Couldn't send reply")}finally{waitPrivate(false)}}}><Text style={{padding:14,textAlign:"center",color:colors.blue}}>Send privately</Text></Pressable></Composer>}
+      {privateMode&&authorId&&postId&&<Composer fit close={()=>{privateType("");privateOpen(false)}}><Text style={styles.sheetTitle}>Private reply to {targetComment?commentAuthor(targetComment):name}</Text><BottomSheetTextInput value={privateDraft} onChangeText={privateType} placeholder="Write a private message" style={{padding:14,backgroundColor:"#f3f5f7",marginVertical:12,borderRadius:14}}/><Pressable disabled={!privateDraft.trim()||sendingPrivate} onPress={async()=>{waitPrivate(true);try{const id=await getOrCreateConversation(targetComment?.author_id||authorId);await sendConversationMessage(id,(targetComment?"fxreply:comment:"+targetComment.id:"fxreply:post:"+postId)+"\n"+privateDraft.trim());privateType("");privateOpen(false);router.push(("/community?conversation="+id) as never)}catch{Alert.alert("Couldn't send reply")}finally{waitPrivate(false)}}}><Text style={{padding:14,textAlign:"center",color:colors.blue}}>Send privately</Text></Pressable></Composer>}
       {commentsOpen && (
         <Composer comments close={() => setCommentsOpen(false)}>
           <View style={[styles.commentsSheet, { flex: 1 }]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Comments</Text>
-{authorId&&postId&&session&&authorId!==session.user.id&&<Pressable onPress={()=>{setCommentsOpen(false);privateOpen(true)}}><Text style={{fontFamily:"JakartaSemi",fontSize:13,color:colors.blue}}>Reply privately</Text></Pressable>}
+{authorId&&postId&&session&&authorId!==session.user.id&&<Pressable onPress={()=>{target(null);setCommentsOpen(false);privateOpen(true)}}><Text style={{fontFamily:"JakartaSemi",fontSize:13,color:colors.blue}}>Reply privately</Text></Pressable>}
               <Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={colors.ink} />
               </Pressable>

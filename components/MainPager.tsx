@@ -44,7 +44,7 @@ import {StoryViewer} from "./StoryViewer"
 import {Fragment} from "react"
 import {Suggestions,Reels} from "./Discover"
 import {Publish} from "./Publish"
-import {SlideInRight,SlideOutRight} from "react-native-reanimated"
+import {FadeOutUp,FadeIn,FadeOut} from "react-native-reanimated"
 import {Composer,KeyboardDock} from "./Composer"
 import {Scene} from "./Scene"
 import {MediaPager} from "./MediaPager";
@@ -242,7 +242,7 @@ function HomePage({ onScroll }: PageProps) {
       </Pressable>
       <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View>
     </View>
-      <Pressable accessibilityRole="search" hitSlop={3} onPress={()=>router.push("/market-search" as never)} style={{alignSelf:"stretch",marginTop:10,alignItems:"center",flexDirection:"row",gap:8,minHeight:38,borderRadius:24,paddingHorizontal:14,backgroundColor:"#f3f5fa",borderWidth:1,borderColor:"#c8d0df"}}><Ionicons name="search" size={17}/><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",color:"#424957",fontSize:14}}>Search Fixora</Text></Pressable>
+      <Pressable accessibilityRole="search" hitSlop={3} onPress={()=>router.push("/market-search" as never)} style={{alignSelf:"stretch",marginTop:10,alignItems:"center",flexDirection:"row",gap:8,minHeight:35,borderRadius:18,paddingHorizontal:13,backgroundColor:"#ededee"}}><Ionicons name="search" size={17}/><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",color:"#424957",fontSize:14}}>Search Fixora</Text></Pressable>
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
     <View style={homeTileStyles.tileRow}>
@@ -264,7 +264,7 @@ function RepairPage({ onScroll }: PageProps) {
   return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue or find a workshop near you.</Text><Pressable onPress={()=>router.push("/repairers")} style={{paddingVertical:12}}><Text style={{fontFamily:"JakartaBold",color:"#215DD9",fontSize:16}}>Browse repairers by area →</Text></Pressable><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
 }
 
-type CommunityStory = {
+type CommunityStory = { watched?:boolean;
   id: string; author_id: string; name: string; image: string; profile_avatar_url?: string; media_type?: string; caption: string; created_at?: string;
   likes_count: number; liked_by_me: boolean; view_count?: number; views_count?: number; views?: number;
 };
@@ -296,7 +296,7 @@ function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; 
   return <Pressable onPress={onPress} style={feedStyles.storyTile}>
     {story.media_type === "text" ? <View style={[feedStyles.storyImage, feedStyles.textStoryTile]}><Text style={feedStyles.storyTileText} numberOfLines={4}>{story.caption}</Text></View> : <Image source={{ uri: story.media_type === "video" ? story.profile_avatar_url || "" : story.image }} style={feedStyles.storyImage} />}
     <View style={feedStyles.storyShade} />
-    <View style={feedStyles.storyRing}>{story.profile_avatar_url ? <Image source={{ uri: story.profile_avatar_url }} style={feedStyles.storyAvatar} /> : <View style={[feedStyles.storyAvatar, feedStyles.storyAvatarFallback]}><Ionicons name="person" size={18} color={colors.muted} /></View>}</View>
+    <View style={[feedStyles.storyRing,story.watched&&{borderColor:"#afb2b6"}]}>{story.profile_avatar_url ? <Image source={{ uri: story.profile_avatar_url }} style={feedStyles.storyAvatar} /> : <View style={[feedStyles.storyAvatar, feedStyles.storyAvatarFallback]}><Ionicons name="person" size={18} color={colors.muted} /></View>}</View>
 
     {story.media_type === "video" && <View style={feedStyles.storyVideoBadge}><Ionicons name="play" size={11} color="#fff" /></View>}
     <Text style={feedStyles.storyName} numberOfLines={2}>{story.name}</Text>
@@ -360,8 +360,19 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
       expanded.current=true;
       setMessages(current=>[...rows,...current.filter(m=>!rows.some(r=>r.id===m.id))]);
       showEarlier(rows.length>=40);
-    }catch{setError("Unable to load older messages.")}finally{older(false)}
+    }catch{jump.current=null;setError("Unable to load older messages.")}finally{older(false)}
   }
+  const router=useRouter()
+  const jump=useRef<string|null>(null)
+  useEffect(()=>{jump.current=null;messageOffsets.current.clear()},[selected])
+  useEffect(()=>{
+    const id=jump.current
+    if(!id||loadingOlder)return
+    if(messages.some(m=>m.id===id))return
+    if(earlier){void loadOlder();return}
+    jump.current=null;Alert.alert("Earlier message unavailable")
+  },[messages,earlier,loadingOlder])
+  const messageOffsets=useRef(new Map<string,number>());
   const messagesScroll = useRef<ScrollView | null>(null),nearBottom=useRef(true);
   const [recipients, setRecipients] = useState<MessageRecipient[]>([]);
   const [recipientSearch, setRecipientSearch] = useState("");
@@ -512,7 +523,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
           <InboxSearch style={{fontFamily:"Jakarta",backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>
  {(!filter&&addStory)&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:8}}>
  <Pressable onPress={addStory} style={{alignItems:"center",gap:7,width:74}}><View style={{width:60,height:60,alignItems:"center",justifyContent:"center",borderRadius:30,backgroundColor:"#ecf3ff"}}><Ionicons name="add-circle" color={colors.blue} size={29}/></View><Text style={{fontFamily:"JakartaSemi",fontSize:11}}>Create story</Text></Pressable>
- {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
+ {stories.map(x=><Pressable key={x.id} onPress={()=>seeStory?.(x)} style={{alignItems:"center",gap:7,width:70}}><View style={{borderWidth:2,borderRadius:30,borderColor:x.watched?"#afb2b6":colors.blue,padding:2}}>{x.profile_avatar_url?<Image source={{uri:x.profile_avatar_url}} style={{width:52,height:52,borderRadius:26}}/>:<Ionicons name="person-circle" size={52} color={colors.blue}/>}</View><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",fontSize:11}}>{x.name}</Text></Pressable>)}</ScrollView>}
           <Pressable onPress={() => { setSelected(null); setAssistantOpen(true); }} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             <View style={[feedStyles.messageAvatar, { backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }]}><Ionicons name="construct-outline" size={20} color="#fff" /></View>
             <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>Fixora Repair Guide</Text><Text style={feedStyles.messagePreview}>Safe repair advice and nearby professionals</Text></View>
@@ -553,7 +564,27 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             const storyReply = message.deleted_at?null:parseReply(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
-            return <Fragment key={message.id}>{separator}<Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
+            return <Fragment key={message.id}>{separator}<Pressable onLayout={e=>{const y=e.nativeEvent.layout.y;messageOffsets.current.set(message.id,y);if(jump.current===message.id){jump.current=null;nearBottom.current=false;requestAnimationFrame(()=>messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true}))}}} onPress={storyReply?async()=>{
+ if(storyReply.kind==="message"){
+ const y=messageOffsets.current.get(storyReply.id)
+ if(y==null){if(!earlier)return Alert.alert("Earlier message unavailable");jump.current=storyReply.id;nearBottom.current=false;await loadOlder();return}
+ nearBottom.current=false;messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true});return
+ }
+ if(storyReply.kind==="comment"){
+ const {data}=await supabase.from("comments").select("post_id").eq("id",storyReply.id).maybeSingle()
+ if(!data)return Alert.alert("Comment unavailable")
+ router.push(("/community?post="+data.post_id+"&comment="+storyReply.id) as never);return
+ }
+ if(storyReply.kind==="story"){
+ let q=supabase.from("stories").select("id").eq("author_id",message.is_mine?peerId:user).gt("expires_at",new Date().toISOString())
+ if(!storyReply.id&&!storyReply.caption)return Alert.alert("Story unavailable")
+ const {data}=await (storyReply.id?q.eq("id",storyReply.id):q.eq("caption",storyReply.caption).lte("created_at",message.created_at)).limit(2)
+ if(data?.length!==1)return Alert.alert("Story expired or unavailable")
+ router.push(("/community?storyId="+data[0].id) as never);return
+ }
+ if(!storyReply.id)return Alert.alert("Original unavailable")
+ router.push(("/community?post="+storyReply.id) as never)
+ }:sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply&&<ReplyPreview reply={storyReply} thread={selected} original={storyReply.kind==="message"?messages.find(m=>m.conversation_id===selected&&m.id===storyReply.id):undefined} owner={message.is_mine?peerId:user} stamp={message.created_at}/>}
             {message.deleted_at?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:2}}>
               <Ionicons name="ban-outline" size={16} color={message.is_mine?"#ffffffbb":"#788493"}/>
@@ -717,7 +748,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   },[communityIsActive,session?.user.id,messagesOpen]);
   const [initialMessageRecipient, setInitialMessageRecipient] = useState<string | null>(null);
   const recordPostViewOnce = (postId: string,origin:"feed"|"reels"="feed") => {
-    if (!session?.user.id || recordedPostViews.current.has(postId)) return;
+    if (!session?.user.id || (origin==="feed"&&recordedPostViews.current.has(postId))) return;
     recordedPostViews.current.add(postId);
     void recordPostView(postId,origin)
       .catch(error => {
@@ -729,7 +760,9 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const checkVisiblePostViews = () => {
     if (!communityIsActive || !feedViewportHeight.current) return;
     const top = feedScrollY.current;
-    setActiveFeedPostId(visibleVideo(postLayouts.current, videoIds, top, feedViewportHeight.current, recordPostViewOnce));
+    const current=new Set<string>()
+    setActiveFeedPostId(visibleVideo(postLayouts.current, videoIds, top, feedViewportHeight.current,id=>{current.add(id);recordPostViewOnce(id)}));
+    recordedPostViews.current=current;
   };
   const handleCommunityScroll = (event: any) => {
     onScroll(event);
@@ -869,8 +902,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   };
   return <View style={feedStyles.root}>
     <ScrollView ref={feedList} showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.content} onLayout={event => { feedViewportHeight.current = event.nativeEvent.layout.height; checkVisiblePostViews(); }} onScroll={handleCommunityScroll} scrollEventThrottle={16}>
-      <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><IconButton name="search-outline" onPress={() => setSearchOpen(value => !value)} /><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
-      {searchOpen && <Motion.View entering={SlideInRight.duration(330)} exiting={SlideOutRight.duration(230)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
+      <View style={feedStyles.head}><Text style={feedStyles.title}>Feed</Text><View style={feedStyles.icons}><View style={{width:40}}>{!searchOpen&&<Motion.View entering={FadeIn.duration(280)} exiting={FadeOut.duration(200)}><IconButton name="search-outline" onPress={() => setSearchOpen(true)} /></Motion.View>}</View><Pressable onPress={() => { setInitialMessageRecipient(null); setMessagesOpen(true); }} style={feedStyles.messageButton} accessibilityRole="button" accessibilityLabel={unreadCount ? `${unreadCount} unread messages` : "Messages"}><Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.ink} />{unreadCount > 0 && <View style={feedStyles.messageDot}><Text style={feedStyles.messageDotText}>{unreadCount > 99 ? "99+" : unreadCount}</Text></View>}</Pressable></View></View>
+      {searchOpen && <Motion.View entering={FadeInDown.duration(310)} exiting={FadeOutUp.duration(240)} style={feedStyles.communitySearchRow}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput autoFocus value={searchText} onChangeText={setSearchText} placeholder="Search posts and people" placeholderTextColor={colors.muted} returnKeyType="search" style={feedStyles.communitySearchInput} /><Pressable onPress={() => { setSearchText(""); setSearchOpen(false); }} hitSlop={8} accessibilityLabel="Close search"><Ionicons name="close-circle" size={19} color={colors.muted} /></Pressable></Motion.View>}
       <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
@@ -893,7 +926,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     </ScrollView>
     {!story && !messagesOpen && <Animated.View pointerEvents={motion.visible ? "auto" : "none"} style={[feedStyles.fabMotion, { bottom: Math.max(insets.bottom, 14) + 76, ...motion.style }]}><Pressable onPress={() => setComposeOpen(true)} style={({ pressed }) => [feedStyles.fab, pressed && feedStyles.fabPressed]} accessibilityRole="button" accessibilityLabel="Create a community post"><Ionicons name="add" size={32} color="#fff" /></Pressable></Animated.View>}
     {mediaViewer && communityIsActive && <MediaPager posts={visiblePosts} start={mediaViewer} close={()=>setMediaViewer(null)} commenterAvatar={commenterAvatar} onSeen={id=>recordPostViewOnce(id,"reels")}/>}
-    {story&&<StoryViewer items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
+    {story&&<StoryViewer watched={id=>setStories(old=>old.map(x=>x.id===id?{...x,watched:true}:x))} items={storyGroups.flat()} start={story.id} close={closeStory} refresh={refreshStories} onReply={id=>{setInitialMessageRecipient(id);setMessagesOpen(true)}}/>}
     {messagesOpen && <MessagesPage stories={storyGroups.map(g=>g[0])} seeStory={x=>setStory(x)} addStory={()=>setStoryPickerOpen(true)} groupCount={groupCount} backRef={chatBack} onClose={() => { setMessagesOpen(false); setInitialMessageRecipient(null); }} onOpenProfile={id => router.push({ pathname: "/profile/[id]", params: { id } } as never)} onUnreadCountChange={setUnreadCount} initialSelected={initialMessageRecipient} />}
     {storyPickerOpen&&<ContentBoundary label="story editor" close={()=>setStoryPickerOpen(false)}><CreateStory close={()=>setStoryPickerOpen(false)} refresh={refreshStories}/></ContentBoundary>}
     {composeOpen&&<Publish close={()=>setComposeOpen(false)} refresh={()=>{setFollowingOnly(false);feedProgress.setValue(0);setSearchText("");feedList.current?.scrollTo({y:0,animated:true});void loadPage(true);listStories().then(rows=>setStories(rows as CommunityStory[])).catch(()=>{})}}/>}

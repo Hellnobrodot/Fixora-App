@@ -6,9 +6,10 @@ import { download } from "../data/chat";
 import { Ionicons } from "@expo/vector-icons";
 import { messagePreview } from "../data/alerts";
 export function parseReply(body: string) {
-  const m = /^fxreply:(story|post|message):([a-f0-9-]{36})\n([\s\S]+)$/i.exec(
-    body || "",
-  );
+  const m =
+    /^fxreply:(story|post|message|comment):([a-f0-9-]{36})\n([\s\S]+)$/i.exec(
+      body || "",
+    );
   if (m) return { kind: m[1], id: m[2], text: m[3], caption: "" };
   const old = /^Replied to your story(?: “([^”]*)”)?(?::\s*|\n)([\s\S]*)$/.exec(
     body || "",
@@ -61,6 +62,16 @@ export function ReplyPreview({
             label: body.includes(":photo:") ? "Photo" : "Sticker",
           });
         } else set({ label: messagePreview(body) });
+        return;
+      }
+      if (kind === "comment") {
+        const { data } = await supabase
+          .from("comments")
+          .select("body")
+          .eq("id", id)
+          .eq("author_id", owner)
+          .maybeSingle();
+        if (live && data) set({ label: data.body });
         return;
       }
       if (kind === "post") {

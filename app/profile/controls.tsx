@@ -57,7 +57,7 @@ const pages: Record<string, [string, string[]]> = {
   ],
   "Privacy policy": [
     "Your profile, public posts and stories are visible to other members. Messages, orders and repair requests use your account details. Delivery uses the pickup and destination you select. Review permissions in your phone settings.",
-    ["Data & account controls", "Report a problem"],
+    ["Account safety & restrictions","Data & account controls", "Report a problem"],
   ],
   Terms: [
     "Use accurate information about devices and services. Check the price, condition, delivery terms and seller before placing an order. Keep a record of agreed repairs.",
@@ -169,7 +169,7 @@ export default function Controls() {
         });
         if (error) throw error;
         done(true);
-      } else if (label === "Edit profile") router.push("/profile/edit");
+      } else if(label==="Account safety & restrictions")router.push("/profile/safety" as never);else if (label === "Edit profile") router.push("/profile/edit");
       else if (label === "Reset password") router.push("/forgot-password");
       else
         router.push({ pathname: "/profile/controls", params: { page: label } });

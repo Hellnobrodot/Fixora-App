@@ -28,6 +28,11 @@ function exactUsernamePattern(username: string) {
 const authenticatedHandler = withSupabase({ auth: "publishable" }, async (request, ctx) => {
   if (request.method !== "POST") return json({ code: "method_not_allowed" }, 405);
 
+  const ip=request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (!ip) return json({code:"sign_in_unavailable"},503);
+  const limit=await ctx.supabaseAdmin.rpc("fixora_throttle",{bucket:"auth:"+ip,ceiling:60,seconds:60});
+  if(limit.error)return json({code:"sign_in_unavailable"},503);
+  if(!limit.data)return json({code:"rate_limited"},429);
   let body: { action?: string; username?: string; password?: string };
   try {
     body = await request.json();
@@ -62,6 +67,9 @@ const authenticatedHandler = withSupabase({ auth: "publishable" }, async (reques
     return json({ code: "invalid_request" }, 400);
   }
 
+  const signInLimit=await ctx.supabaseAdmin.rpc("fixora_throttle",{bucket:"login:"+ip,ceiling:15,seconds:300});
+  if(signInLimit.error)return json({code:"sign_in_unavailable"},503);
+  if(!signInLimit.data)return json({code:"rate_limited"},429);
   const { data: profiles, error: profileError } = await ctx.supabaseAdmin
     .from("profiles")
     .select("id")

@@ -460,6 +460,7 @@ export default function Business() {
                             ? "fixed"
                             : "sold · " + p.stock_quantity + " in stock"}
                         </Text>
+                        {!repairs&&!data.interest?.some((v:any)=>v.id===p.id)&&<Text style={ui.meta}>0 product views</Text>}
                         {!repairs &&
                           data.interest
                             ?.filter((v: any) => v.id === p.id)
@@ -471,7 +472,7 @@ export default function Business() {
                                 }
                               >
                                 <Text style={ui.meta}>
-                                  {v.views} views · {v.visitors} visitors ·{" "}
+                                  {v.views} product views · {v.visitors} visitors ·{" "}
                                   {v.likes} likes
                                 </Text>
                                 {!!v.leads?.length && (

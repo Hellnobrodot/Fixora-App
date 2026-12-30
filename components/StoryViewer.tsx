@@ -52,7 +52,7 @@ type Props = {
   close: () => void;
   profile?: boolean;
   onReply?: (id: string) => void;
-  refresh: () => void;
+  watched?:(id:string)=>void; refresh: () => void;
 };
 export function StoryViewer(props: Props) {
   const [items] = useState(() => props.items.map((s) => ({ ...s })));
@@ -118,7 +118,7 @@ export function StoryViewer(props: Props) {
   );
 }
 function Frame({
-  item,
+  watched,item,
   group,
   active,
   reveal,
@@ -199,15 +199,16 @@ function Frame({
       background(v !== "active");
       if (v !== "active") hold(false);
     });
+    return () => { l.remove();done.current=true };
+  }, []);
+  useEffect(()=>{
+    if(!active)return
+    watched?.(item.id)
     if (interactive)
       recordStoryView(item)
         .then(count)
         .catch(() => {});
-    return () => {
-      l.remove();
-      done.current = true;
-    };
-  }, []);
+  }, [active,item.id,interactive]);
   useEffect(() => {
     if (paused) return;
     if (ended.current) {

@@ -89,7 +89,7 @@ export function Composer({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return (
-    <Modal transparent visible onRequestClose={close} animationType="fade">
+    <Modal transparent visible onRequestClose={close} animationType="none">
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardDock style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>
@@ -97,7 +97,7 @@ export function Composer({
               snapPoints={
                 fit ? undefined : compact ? ["42%", "78%"] : ["78%", "97%"]
               }
-              index={0}
+              animateOnMount={false} index={0}
               enableDynamicSizing={fit}
               maxDynamicContentSize={height - insets.top - 40}
               enablePanDownToClose

@@ -352,6 +352,32 @@ export function RepairBubble({
 }) {
   const router = useRouter();
   const provider = r.repairer_id === uid;
+  const closed = ["cancelled", "rejected", "not_fixed", "completed"].includes(
+    r.status,
+  );
+  const tone =
+    closed && r.status !== "completed"
+      ? "#aa3343"
+      : pending(r)
+        ? "#925300"
+        : ["ready", "completed", "accepted"].includes(r.status)
+          ? "#087752"
+          : "#175ec8";
+  const next = closed
+    ? "View details"
+    : pending(r)
+      ? "View request"
+      : r.status === "quoted"
+        ? provider
+          ? "View quote"
+          : "Review quote"
+        : r.status === "approved" && !provider
+          ? "Choose handover"
+          : r.status === "accepted"
+            ? provider
+              ? "Send quote"
+              : "Waiting for quote"
+            : "View next steps";
   return (
     <View
       key={r.id}
@@ -361,7 +387,9 @@ export function RepairBubble({
           width: "88%",
           alignSelf: provider ? "flex-start" : "flex-end",
           marginVertical: 4,
-          backgroundColor: provider ? "white" : "#e6f0ff",
+          backgroundColor: closed ? "#f5f5f5" : "white",
+          borderLeftWidth: 3,
+          borderLeftColor: tone,
           borderColor: "#dce7fa",
           padding: 12,
         },
@@ -376,7 +404,16 @@ export function RepairBubble({
             {provider
               ? r.customer?.full_name || "Customer"
               : r.provider?.full_name || "Provider"}{" "}
-            · {r.counter_amount ? "Offer pending" : repairStatus[r.status]}
+            ·{" "}
+            <Text style={{ color: tone }}>
+              {closed
+                ? repairStatus[r.status]
+                : r.counter_amount
+                  ? "Offer pending"
+                  : r.status === "accepted" && !provider
+                    ? "Repairer accepted"
+                    : repairStatus[r.status]}
+            </Text>
           </Text>
           <Text style={ui.title}>
             {[r.device_brand, r.device_model]
@@ -390,7 +427,14 @@ export function RepairBubble({
             </Text>
           )}
           {!!r.reason && <Text style={ui.meta}>{r.reason}</Text>}
-          <Text style={ui.accent}>View request ›</Text>
+          {!!r.quoted_amount && (
+            <Text style={s.label}>
+              {r.currency} {r.quoted_amount}
+            </Text>
+          )}
+          <Text style={{ fontFamily: "JakartaBold", color: tone }}>
+            {next} ›
+          </Text>
         </View>
         <Gadget row={r} />
       </Pressable>

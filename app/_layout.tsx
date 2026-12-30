@@ -1,3 +1,4 @@
+import "../data/pushGuard";
 import {DeviceCheck} from "../components/Verification"
 import {MenuProvider} from "react-native-popup-menu"
 import {DialogHost} from "../components/Dialogs"

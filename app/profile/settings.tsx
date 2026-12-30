@@ -287,6 +287,7 @@ export default function Settings() {
           label="Terms"
           onPress={() => open("Terms")}
         />
+        <SettingRow icon="shield-checkmark-outline" label="Account safety & restrictions" onPress={()=>router.push("/profile/safety" as never)}/>
         <SettingRow
           icon="eye-outline"
           label="Privacy policy"

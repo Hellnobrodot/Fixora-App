@@ -130,11 +130,7 @@ export const getPostInteractionState=batchActivity(async ids=>{
 });
 
 export async function recordPostView(postId: string,origin:"feed"|"profile"|"reels"="feed") {
-  const viewer_id = await currentUserId();
-  const { error } = await supabase.from("post_views").upsert(
-    { post_id: postId, viewer_id,origin },
-    { onConflict: "post_id,viewer_id", ignoreDuplicates: true },
-  );
+  const {error}=await supabase.rpc("fixora_view",{item:postId,source:origin});
   if (error) throw error;
 
 }
@@ -874,13 +870,13 @@ async function freshStories(profileId?:string) {
       ? supabase.from("profiles").select("id,username,full_name,avatar_url").in("id", authorIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("story_likes").select("story_id,user_id").in("story_id", storyIds),
-    supabase.from("story_views").select("story_id").in("story_id", storyIds),
+    supabase.from("story_views").select("story_id,viewer_id").in("story_id", storyIds),
     supabase.auth.getSession(),
   ]);
   if (profileError || likesError || storyViewsError) throw profileError || likesError || storyViewsError;
   const profilesById = new Map((profiles || []).map(profile => [profile.id, profile]));
   const likesByStory = new Map<string, number>();
-  const viewsByStory = new Map<string, number>();
+  const watched=new Set((storyViews||[]).filter(v=>v.viewer_id===auth.data.session?.user.id).map(v=>v.story_id));const viewsByStory = new Map<string, number>();
   const likedByMe = new Set<string>();
   for (const like of likes || []) {
     likesByStory.set(like.story_id, (likesByStory.get(like.story_id) || 0) + 1);
@@ -902,7 +898,7 @@ async function freshStories(profileId?:string) {
       name: profile?.full_name || profile?.username || "Fixora member",
       profile_avatar_url: profile?.avatar_url || "",
       image: story.media_type === "text" ? "" : story.media_url || story.image_url || story.media_path || profile?.avatar_url || "",
-      likes_count: likesByStory.get(story.id) || 0,
+      watched:watched.has(story.id),likes_count: likesByStory.get(story.id) || 0,
       view_count: viewsByStory.get(story.id) || 0,
       liked_by_me: likedByMe.has(story.id),
     };
