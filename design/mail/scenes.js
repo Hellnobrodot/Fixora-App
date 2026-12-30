@@ -5,7 +5,7 @@ function frame(key,n){
  function box(x,y,a,b,r,color,s=0){c.beginPath();c.roundRect(x,y,a,b,r);c.fillStyle=color;c.fill();if(s){c.lineWidth=s;c.strokeStyle=ink;c.stroke()}}
  function ball(x,y,r,color){box(x-r,y-r,r*2,r*2,r,color)}
  function group(x,y,angle,body){c.save();c.translate(x,y);c.rotate(angle);body();c.restore()}
- const bg={privacy:'#a7ed40',mail:'#5848ef',login:'#151046',invite:'#241c69',friends:'#ff89b1',parcel:'#60e4cc',sale:'#b99cff',study:'#4a57f5',money:'#ccdefa',chat:'#38c8fc',shield:'#ffc851',heart:'#fc97d3',lesson:'#7be4af'}[key]||'#6059ed'
+ const bg=["#dce9fd","#e2e5fc","#d6f1ec","#e4eafa"][key.length%4]
  const grad=c.createLinearGradient(0,0,0,256);grad.addColorStop(0,bg);grad.addColorStop(1,key==='login'||key==='invite'?'#3489ff':'#ffffff55')
  c.fillStyle=bg;c.fillRect(0,0,480,256);c.fillStyle=grad;c.fillRect(0,0,480,256)
  function hand(x,y,col,a=0){group(x,y,a,()=>path('M-23 17 Q-32 1 -20 -13 Q-9 -28 8 -20 Q26 -13 22 6 Q18 17 9 10 Q4 21 -6 13 Q-12 23 -23 17Z',col,3))}
@@ -41,15 +41,12 @@ function frame(key,n){
  function laptop(x,y){group(x,y,0,()=>{path('M-99 0 L-82 -83 Q-81 -89 -73 -89 H84 Q96 -89 94 -77 L78 0Z','#33305b',4);box(-117,-4,209,11,6,'#8788e1',3);ball(4,-43,11,'#dbdcff')})}
  function envelope(x,y){group(x,y,.07*w,()=>{let h=46+12*v;box(-56,-h,112,71,8,'white',3);box(-38,16-h,59,6,3,blue);box(-38,29-h,74,6,3,'#b5c3fc');box(-70,-8,140,77,10,yellow,3);path('M-69 -6 L0 40 L69 -6 V60 Q68 68 59 68 H-59 Q-69 68 -69 60Z','#ffae39',3)})}
  function coin(x,y,r){group(x,y,w*.23,()=>{let metal=c.createLinearGradient(-r,-r,r,r);['#626898','#fff','#b2c4f9','#fff','#6781c3'].forEach((s,i)=>metal.addColorStop(i/4,s));ball(3,6,r,ink);ball(0,0,r,metal);ball(0,0,r*.79,'#4a61c9');c.fillStyle='white';c.font='bold '+r+'px Arial';c.textAlign='center';c.fillText('₵',0,r*.34)})}
- for(let i=0;i<14;i++)group((i*137+34)%480,24+(i*79)%203+9*Math.sin(t+i),.4*w,()=>{c.scale(.4+(i%4)/5,.4+(i%4)/5);path('M0 -12 Q1 0 9 0 Q0 1 0 12 Q-1 0 -9 0 Q0 -1 0 -12',i%3?'white':yellow)})
  if(key[0]==='@'){
  const j=+key.slice(1),r=j>>2,edge=[1,174,329,484,640],row=Math.floor(j/3)
  c.drawImage(sheet,418*(j%3)+3,edge[row]*1.96+3,411,(edge[row+1]-edge[row])*1.96-6,0,0,480,256)
  const [x,y]=[[185,199],[202,224],[218,190],[149,190],[237,76],[244,164],[262,172],[232,192],[247,202],[208,199],[292,53],[254,188]][j]
- c.drawImage(sparks,x-55,y-64,115,115)
  if(j===11){for(let i=0;i<3;i++)box(162+((n+i*10)%30)*5,200-26*Math.sin((n+i*10)%30*Math.PI/30),16,13,3,'white',1)}
  else if(j===4||j===10){for(let i=0;i<3;i++){c.beginPath();c.arc(x,y,18+(n+i*10)%30*1.65,3.8,5.65);c.strokeStyle='white';c.lineWidth=4;c.stroke()}}
- else {for(let i=0;i<5;i++)group(x,y,1.257*i+.2*w,()=>{let a=(n+i*6)%30;box(-2,-12-a,4,3+8*Math.sin(a*Math.PI/30),2,i%2?yellow:'white')})}
  }else if(key==='privacy'||key==='study'||key==='lesson'){
  person(226,93,key==='privacy'?0:2,1,key==='privacy'?'cover':'wave')
  box(0,221,480,35,0,'#ffcbc3');laptop(240,234)
@@ -68,5 +65,4 @@ function frame(key,n){
  person(167,108,key==='login'?0:4,1,'wave')
  group(326,127+w*8,-.1,()=>{box(-36,-66,72,89,34,ink);box(-20,-49,40,61,20,bg);box(-62,-12,124,92,21,yellow,4);ball(0,23,13,ink);box(-5,23,10,36,6,ink)})
  }
- c.drawImage(sparks,327,5,137,137)
 }

@@ -32,6 +32,21 @@ followers|friends|1,000 people follow you|You’ve reached the follower mileston
 live|bench4|Your first live is a wrap|Thank you for going live. Open Studio to review your activity and decide what to cover in your next session.|Visit Studio
 saved|bench3|A saved item just dropped in price|Open Watched items to check the new price and see how many are still available.|View watched items
 security|login|A new sign-in to Brelap|If this was you, no action is needed. Otherwise, check your active sessions in Settings and change your password from a trusted device.|Check sessions"""
+payments="""first-payment|sky|Your first payment is in|Congratulations on receiving your first payment through Brelap. Open Balance to check the transaction reference and the amount credited.|View payment
+client-payment|tide|Your first client paid you|Your first repair payment has cleared. Match the reference to the job and keep the completion report with your records.|View repair payment
+creator-payout|iris|Your first creator payout|Your first monetization payout has arrived. See which earnings period it covers and how the total was calculated.|Review earnings
+shop-credit|sky|Your first sale has settled|The proceeds from your first shop order are now in your balance. Open the transaction for the order total and fees.|See sale details
+teaching-credit|iris|Your first course earnings|Your first teaching payment has cleared. Open your statement to see the course and enrolments behind it.|See course earnings
+class-credit|tide|Your class payment is in|Your earnings for a paid class have been credited. Review the class date and paid seats in your statement.|Review class payment
+payout-sent|sky|Withdrawal sent|Your withdrawal has been sent to your payout provider. Allow time for it to appear in your account.|Track withdrawal
+refund|tide|Refund issued|Your refund has been sent to your original payment method. Your provider may take a few days to post it.|View refund
+payment-review|iris|We’re reviewing your payment|Your payment is pending. Check its status in Brelap before trying again to avoid paying twice.|Check status
+payout-returned|sky|Your withdrawal was returned|The transfer couldn’t be completed. Review the reason in Balance and check your payout details before trying again.|Review transfer
+royalties|iris|Your monthly creator statement|Your earnings statement is ready. Compare the total with your last statement and check each credit and adjustment.|Open statement
+live-credit|tide|Your first Live earnings|Your first earnings from Live gifts have been credited. Check the breakdown in your balance.|View Live earnings"""
+payment_keys={x.split('|')[0] for x in payments.splitlines()}
+events=payments+'\n'+events
+photos={'welcome':3769021,'approved':4350098,'repairer':6755064,'teaching':3184360,'first-post':4050299,'followers':3184418,'live':3184339,'course':3861958,'publish':1181298,'first-job':3825582,'first-fix':3184465,'request':607812,'received':3760067,'fixed':699122,'not-fixed':1181675,'class':3184291,'quote':1181244,'saved':788946,'handoff':3760067,'offer':607812}
 url='https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/main/supabase/templates/art/'
 def btn(label,link,color):
  return f'<a href="{link}" style="display:inline-block;padding:15px 25px;color:white;background:{color};text-decoration:none;border-radius:28px;font:bold 16px Arial">{label}</a>'
@@ -41,18 +56,24 @@ for i,line in enumerate((auth+'\n'+events).splitlines()):
  authmail=i<6
  if not authmail:events_index[k]=h
  code=k in ('confirmation','recovery','reauthentication')
- accent=['#224cee','#c24808','#182e84','#592498','#006754'][i%5]
- bg=['#eff2f9','#fff4e5','#e5effd','#f0ecff','#ecf8f3'][i%5]
- logo='<span style="font:bold 27px Arial;letter-spacing:-1.3px">Brelap</span>'
- image=f'<img src="{url}{art}.gif" alt="" width="480" style="width:100%;max-width:480px;display:block;margin:auto;border-radius:15px">'
- title=f'<h1 style="font:bold 34px/38px Arial;letter-spacing:-1.2px;margin:0">{h}</h1>'
- if k in ('invite','magic_link','monetization','welcome','first-purchase','first-sale','teaching','followers','course','first-fix'):
-  head=f'<div style="padding:28px 6% 0;color:white;background:{accent};background-image:linear-gradient(160deg,{accent},#14214e)">{logo}<div style="padding:24px 0">{title}</div>{image}<div style="height:24px"></div></div>'
- elif i%3==0 and not authmail:
-  head=f'<div style="padding:24px 7%;text-align:left;color:white;background:#101522">{logo}</div>{image}<div style="padding:32px 7% 0;text-align:left">{title}</div>'
+ accent='#165ac9'
+ bg='#f2f6fb'
+ logo='<b style="font:bold 26px Arial;letter-spacing:-1px;color:#101f37">Brelap</b>'
+ art={'first-sale':'sky','monetization':'iris','first-purchase':'tide'}.get(k,art)
+ pic=photos.get(k)
+ src=f'https://images.pexels.com/photos/{pic}/pexels-photo-{pic}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w=900' if pic else url+art+'.gif'
+ image=f'<img src="{src}" alt="" width="560" style="width:100%;max-width:560px;display:block;margin:auto">'
+ title=f'<h1 style="font:600 32px/37px Arial;letter-spacing:-1px;color:#11213a;margin:0">{h}</h1>'
+ if art in ('sky','iris','tide'):
+  tint={'sky':'#e7eff9','iris':'#edeaff','tide':'#e2f4f6'}[art]
+  head=f'<div style="background:{tint};text-align:left;padding:29px 7% 12px">{logo}<div style="padding:28px 0 6px">{title}</div></div>{image}'
+ elif pic:
+  head=f'<div style="text-align:left;padding:22px 7%">{logo}</div>{image}<div style="text-align:left;padding:28px 7% 0">{title}</div>'
  else:
-  head=f'<div style="padding:30px 7% 0">{logo}<div style="padding:26px 0">{image}</div>{title}</div>'
+  head=f'<div style="padding:28px 8% 0">{logo}<div style="padding:26px 0">{image}</div>{title}</div>'
  body=f'<p style="font:16px/25px Arial;color:#424957;margin:0 auto 22px;max-width:430px">{b}</p>'
+ if k in payment_keys:
+  body+='<table role="presentation" width="100%" style="background:#f1f6fc;border-radius:14px;margin-bottom:22px"><tr><td style="padding:18px;font:13px Arial;color:#4b6381">Amount<br><strong style="font:bold 22px Arial;color:#1359c6">{{amount}}</strong></td><td style="padding:12px;font:13px Arial;color:#4b6381">Reference<br><strong style="color:#1e3042">{{reference}}</strong></td></tr></table>'
  if code:body+='<div style="font:bold 26px monospace;letter-spacing:2px;padding:14px 0;margin:0 auto 20px;max-width:320px;background:'+bg+';border-radius:15px">{{ .Token }}</div>'
  if label:body+=btn(label,'{{ .ConfirmationURL }}' if authmail else '{{action_url}}',accent)
  foot='Never share your sign-in link or code. If you didn’t request this email, you can ignore it.' if authmail else 'You received this update about your Brelap account.<br><a style="color:#475569" href="{{preferences_url}}">Email preferences</a>'

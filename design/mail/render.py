@@ -8,7 +8,7 @@ with sync_playwright() as w:
  p.add_script_tag(path='/tmp/lottie.js')
  p.add_script_tag(path='design/mail/scenes.js')
  p.evaluate('data=>{window.fx=lottie.loadAnimation({animationData:data,renderer:"canvas",rendererSettings:{context:sparks.getContext("2d")},autoplay:false})}',json.loads(P("assets/workbench-sparks.json").read_text()))
- for key in 'privacy mail login invite shield study friends parcel sale money lesson chat heart @0 @1 @2 @3 @4 @5 @6 @7 @8 @9 @10 @11'.split():
+ for key in 'privacy mail login invite shield study friends parcel sale money lesson chat heart @4 @10 @11'.split():
   proc=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-threads','1','-f','image2pipe','-framerate','12.5','-i','-','-filter_complex_threads','1','-filter_complex','split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:diff_mode=rectangle','-loop','0','supabase/templates/art/'+key.replace('@','bench')+'.gif'],stdin=subprocess.PIPE)
   for i in range(30):
    data=p.evaluate('([k,i])=>{fx.goToAndStop(i*2.4,true);frame(k,i);return canvas.toDataURL().split(",")[1]}',[key,i])
