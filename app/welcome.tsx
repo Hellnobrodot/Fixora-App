@@ -249,7 +249,7 @@ function Scene({
                 },
               ]}
             >
-              {"Welcome to\nFixora"}
+              {"Welcome to\nBrelap"}
             </Text>
             <Text style={[s.copy, { textAlign: "center" }]}>{copy}</Text>
             <View style={{ height: 30 }} />
