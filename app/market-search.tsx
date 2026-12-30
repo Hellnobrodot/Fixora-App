@@ -15,13 +15,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
-import { BlurView } from "expo-blur";
-import Animated, {
-  SlideInRight,
-  SlideInDown,
-  FadeInDown,
-  FadeOutUp,
-} from "react-native-reanimated";
+import { Composer } from "../components/Composer";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import * as Location from "expo-location";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Pressable } from "../components/TouchFeedback";
@@ -50,7 +46,7 @@ function Icon({
       hitSlop={6}
       style={s.icon}
     >
-      <Ionicons name={name} size={23} color={color} />
+      <Ionicons name={name} size={20} color={color} />
     </Pressable>
   );
 }
@@ -274,10 +270,10 @@ export default function Market() {
             },
           ]}
         >
-          <Ionicons name="search" size={20} />
+          <Ionicons name="search" size={17} />
           <TextInput
             ref={field}
-            style={[s.text, { flex: 1, minHeight: 49 }]}
+            style={[s.text, { flex: 1, minHeight: 40, paddingVertical: 5 }]}
             placeholder="Search Fixora"
             autoFocus
             value={q}
@@ -477,7 +473,7 @@ export default function Market() {
                 <Pressable
                   style={[
                     s.row,
-                    { alignItems: "flex-start", paddingVertical: 10, gap: 15 },
+                    { alignItems: "flex-start", paddingVertical: 8, gap: 11 },
                   ]}
                   onPress={() =>
                     router.push(
@@ -496,7 +492,7 @@ export default function Market() {
                         resizeMode="contain"
                       />
                     ) : (
-                      <Ionicons name="cube" size={36} />
+                      <Ionicons name="cube" size={30} />
                     )}
                     <View style={{ position: "absolute", right: 5, top: 5 }}>
                       <WatchButton
@@ -540,242 +536,177 @@ export default function Market() {
           </Text>
         </>
       )}
-      <Modal
-        visible={!!panel}
-        transparent
-        onRequestClose={cancel}
-        animationType="fade"
-      >
-        <BlurView intensity={16} style={StyleSheet.absoluteFill} />
-        <Pressable
-          onPress={cancel}
-          style={[StyleSheet.absoluteFill, { backgroundColor: "#10203755" }]}
-        />
-        <View
-          pointerEvents="box-none"
-          style={{
-            flex: 1,
-            justifyContent: "flex-end",
-            alignItems: side ? "flex-end" : "stretch",
-          }}
-        >
-          <Animated.View
-            entering={
-              side ? SlideInRight.duration(250) : SlideInDown.duration(260)
-            }
-            style={[
-              {
-                backgroundColor: "white",
-                maxHeight: "90%",
-                borderTopLeftRadius: 26,
-                borderTopRightRadius: 26,
-              },
-              side && {
-                width: "86%",
-                height: "100%",
-                maxHeight: "100%",
-                borderTopRightRadius: 0,
-              },
-            ]}
-          >
-            <SafeAreaView style={{ flexShrink: 1, paddingHorizontal: 17 }}>
-              <View {...swipe(cancel, side)}>
-                {!side && (
-                  <View
-                    style={{
-                      alignSelf: "center",
-                      marginTop: 9,
-                      width: 46,
-                      height: 4,
-                      backgroundColor: "#adb3be",
-                      borderRadius: 4,
+      {!!panel && (
+        <Composer close={cancel} fit>
+          <View style={[s.row, { paddingVertical: 9 }]}>
+            <Icon
+              name={side && panel !== "Filter" ? "arrow-back" : "close"}
+              on={() =>
+                side && panel !== "Filter" ? pick("Filter") : cancel()
+              }
+            />
+            <Text style={[s.price, { flex: 1 }]}>{panel}</Text>
+            <Pressable
+              onPress={() =>
+                change(panel === "Filter" ? {} : { ...draft, [panel]: [] })
+              }
+            >
+              <Text style={[s.text, { color: blue }]}>Reset</Text>
+            </Pressable>
+          </View>
+          {panel === "Filter" ? (
+            keys.map((k) => (
+              <Pressable style={s.line} key={k} onPress={() => pick(k)}>
+                <Text style={[s.text, { flex: 1 }]}>{k}</Text>
+                <Text numberOfLines={2} style={[s.meta, { maxWidth: "45%" }]}>
+                  {draft[k]?.join(", ") || (k === "Sort" ? "Best Match" : "")}
+                </Text>
+                <Ionicons name="chevron-forward" size={17} />
+              </Pressable>
+            ))
+          ) : panel === "Price" ? (
+            <>
+              <Text style={s.heading}>Popular price ranges</Text>
+              <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
+                {[
+                  ["", "100"],
+                  ["100", "500"],
+                  ["500", "1000"],
+                  ["1000", ""],
+                ].map(([a, b]) => (
+                  <Chip
+                    key={a}
+                    name={
+                      a && b
+                        ? "GH₵" + a + " – " + b
+                        : a
+                          ? "GH₵" + a + "+"
+                          : "Up to GH₵100"
+                    }
+                    on={() => range(a, b)}
+                  />
+                ))}
+              </ScrollView>
+              <Text style={s.heading}>Choose your price</Text>
+              <View style={s.row}>
+                {[min, max].map((x, i) => (
+                  <BottomSheetTextInput
+                    key={i}
+                    value={x}
+                    placeholder={i ? "Max. GH₵" : "Min. GH₵"}
+                    keyboardType="decimal-pad"
+                    style={[
+                      s.text,
+                      {
+                        flex: 1,
+                        borderBottomWidth: 1,
+                        paddingVertical: 9,
+                      },
+                    ]}
+                    onChangeText={(t) => {
+                      if (/^\d*\.?\d{0,2}$/.test(t))
+                        i ? range(min, t) : range(t, max);
                     }}
                   />
-                )}
-                <View style={[s.row, { paddingVertical: 12 }]}>
-                  <Icon
-                    name={side && panel !== "Filter" ? "arrow-back" : "close"}
-                    on={() =>
-                      side && panel !== "Filter" ? pick("Filter") : cancel()
-                    }
-                  />
-                  <Text style={[s.price, { flex: 1 }]}>{panel}</Text>
-                  <Pressable
-                    onPress={() =>
-                      change(
-                        panel === "Filter" ? {} : { ...draft, [panel]: [] },
-                      )
-                    }
-                  >
-                    <Text style={[s.text, { color: blue }]}>Reset</Text>
-                  </Pressable>
+                ))}
+              </View>
+              <Text style={s.heading}>Available inventory</Text>
+              <View
+                onLayout={(e) => measure(e.nativeEvent.layout.width)}
+                {...slide.panHandlers}
+                style={{ paddingVertical: 18 }}
+              >
+                <View
+                  pointerEvents="none"
+                  style={{
+                    height: 105,
+                    borderBottomWidth: 3,
+                    borderColor: blue,
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "flex-end",
+                  }}
+                >
+                  {bins.map((n, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        width: 5,
+                        height: 3 + (92 * n) / Math.max(...bins, 1),
+                        backgroundColor:
+                          ((i + 1) * ceiling) / 24 < Number(min) ||
+                          (i * ceiling) / 24 > Number(max || ceiling)
+                            ? "#bbc0ca"
+                            : blue,
+                        borderRadius: 4,
+                      }}
+                    />
+                  ))}
+                  {[min || "0", max || String(ceiling)].map((v, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        position: "absolute",
+                        left: Math.min(1, Number(v) / ceiling) * width - 11,
+                        bottom: -13,
+                        width: 23,
+                        height: 23,
+                        borderRadius: 12,
+                        backgroundColor: "white",
+                        borderColor: blue,
+                        borderWidth: 3,
+                      }}
+                    />
+                  ))}
                 </View>
               </View>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ paddingBottom: 14 }}
-              >
-                {panel === "Filter" ? (
-                  keys.map((k) => (
-                    <Pressable style={s.line} key={k} onPress={() => pick(k)}>
-                      <Text style={[s.text, { flex: 1 }]}>{k}</Text>
-                      <Text
-                        numberOfLines={2}
-                        style={[s.meta, { maxWidth: "45%" }]}
-                      >
-                        {draft[k]?.join(", ") ||
-                          (k === "Sort" ? "Best Match" : "")}
-                      </Text>
-                      <Ionicons name="chevron-forward" size={20} />
-                    </Pressable>
-                  ))
-                ) : panel === "Price" ? (
-                  <>
-                    <Text style={s.heading}>Popular price ranges</Text>
-                    <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
-                      {[
-                        ["", "100"],
-                        ["100", "500"],
-                        ["500", "1000"],
-                        ["1000", ""],
-                      ].map(([a, b]) => (
-                        <Chip
-                          key={a}
-                          name={
-                            a && b
-                              ? "GH₵" + a + " – " + b
-                              : a
-                                ? "GH₵" + a + "+"
-                                : "Up to GH₵100"
-                          }
-                          on={() => range(a, b)}
-                        />
-                      ))}
-                    </ScrollView>
-                    <Text style={s.heading}>Choose your price</Text>
-                    <View style={s.row}>
-                      {[min, max].map((x, i) => (
-                        <TextInput
-                          key={i}
-                          value={x}
-                          placeholder={i ? "Max. GH₵" : "Min. GH₵"}
-                          keyboardType="decimal-pad"
-                          style={[
-                            s.text,
-                            {
-                              flex: 1,
-                              borderBottomWidth: 1,
-                              paddingVertical: 12,
-                            },
-                          ]}
-                          onChangeText={(t) => {
-                            if (/^\d*\.?\d{0,2}$/.test(t))
-                              i ? range(min, t) : range(t, max);
-                          }}
-                        />
-                      ))}
-                    </View>
-                    <Text style={s.heading}>Available inventory</Text>
-                    <View
-                      onLayout={(e) => measure(e.nativeEvent.layout.width)}
-                      {...slide.panHandlers}
-                      style={{ paddingVertical: 18 }}
-                    >
-                      <View
-                        pointerEvents="none"
-                        style={{
-                          height: 105,
-                          borderBottomWidth: 3,
-                          borderColor: blue,
-                          flexDirection: "row",
-                          justifyContent: "space-between",
-                          alignItems: "flex-end",
-                        }}
-                      >
-                        {bins.map((n, i) => (
-                          <View
-                            key={i}
-                            style={{
-                              width: 5,
-                              height: 3 + (92 * n) / Math.max(...bins, 1),
-                              backgroundColor:
-                                ((i + 1) * ceiling) / 24 < Number(min) ||
-                                (i * ceiling) / 24 > Number(max || ceiling)
-                                  ? "#bbc0ca"
-                                  : blue,
-                              borderRadius: 4,
-                            }}
-                          />
-                        ))}
-                        {[min || "0", max || String(ceiling)].map((v, i) => (
-                          <View
-                            key={i}
-                            style={{
-                              position: "absolute",
-                              left:
-                                Math.min(1, Number(v) / ceiling) * width - 11,
-                              bottom: -13,
-                              width: 23,
-                              height: 23,
-                              borderRadius: 12,
-                              backgroundColor: "white",
-                              borderColor: blue,
-                              borderWidth: 3,
-                            }}
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  </>
-                ) : (
-                  values(panel).map((v) => (
-                    <Pressable style={s.line} key={v} onPress={() => choose(v)}>
-                      <Ionicons
-                        color={blue}
-                        size={24}
-                        name={
-                          panel === "Sort"
-                            ? (draft.Sort?.[0] || sortOptions[0]) === v
-                              ? "radio-button-on"
-                              : "radio-button-off"
-                            : draft[panel]?.includes(v)
-                              ? "checkbox"
-                              : "square-outline"
-                        }
-                      />
-                      <Text style={[s.text, { flex: 1 }]}>{v}</Text>
-                      {panel !== "Sort" && (
-                        <Text style={s.meta}>
-                          {results(rows, q, { ...draft, [panel]: [v] }).length}
-                        </Text>
-                      )}
-                    </Pressable>
-                  ))
+            </>
+          ) : (
+            values(panel).map((v) => (
+              <Pressable style={s.line} key={v} onPress={() => choose(v)}>
+                <Ionicons
+                  color={blue}
+                  size={20}
+                  name={
+                    panel === "Sort"
+                      ? (draft.Sort?.[0] || sortOptions[0]) === v
+                        ? "radio-button-on"
+                        : "radio-button-off"
+                      : draft[panel]?.includes(v)
+                        ? "checkbox"
+                        : "square-outline"
+                  }
+                />
+                <Text style={[s.text, { flex: 1 }]}>{v}</Text>
+                {panel !== "Sort" && (
+                  <Text style={s.meta}>
+                    {results(rows, q, { ...draft, [panel]: [v] }).length}
+                  </Text>
                 )}
-              </ScrollView>
-              <Pressable
-                disabled={!!max && Number(min) > Number(max)}
-                style={{
-                  borderRadius: 27,
-                  backgroundColor: blue,
-                  padding: 16,
-                  marginVertical: 12,
-                }}
-                onPress={() => {
-                  apply(draft);
-                  cancel();
-                }}
-              >
-                <Text style={[s.text, { color: "white", textAlign: "center" }]}>
-                  {max && Number(min) > Number(max)
-                    ? "Check price range"
-                    : "Show " + preview.length + " results"}
-                </Text>
               </Pressable>
-            </SafeAreaView>
-          </Animated.View>
-        </View>
-      </Modal>
+            ))
+          )}
+          <Pressable
+            disabled={!!max && Number(min) > Number(max)}
+            style={{
+              borderRadius: 27,
+              backgroundColor: blue,
+              padding: 13,
+              marginVertical: 12,
+            }}
+            onPress={() => {
+              apply(draft);
+              cancel();
+            }}
+          >
+            <Text style={[s.text, { color: "white", textAlign: "center" }]}>
+              {max && Number(min) > Number(max)
+                ? "Check price range"
+                : "Show " + preview.length + " results"}
+            </Text>
+          </Pressable>
+        </Composer>
+      )}
       <Modal
         visible={live}
         animationType="slide"
@@ -814,28 +745,28 @@ const s = StyleSheet.create({
     width: 37,
     height: 40,
   },
-  text: { fontFamily: "JakartaSemi", fontSize: 16, color: "#16191e" },
-  meta: { fontFamily: "Jakarta", fontSize: 15, color: "#56606c" },
-  price: { fontFamily: "JakartaBold", fontSize: 19, color: "#111" },
-  heading: { fontFamily: "JakartaBold", fontSize: 20, marginVertical: 12 },
+  text: { fontFamily: "JakartaSemi", fontSize: 14, color: "#16191e" },
+  meta: { fontFamily: "Jakarta", fontSize: 13, color: "#56606c" },
+  price: { fontFamily: "JakartaBold", fontSize: 17, color: "#111" },
+  heading: { fontFamily: "JakartaBold", fontSize: 17, marginVertical: 9 },
   line: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 60,
+    minHeight: 50,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: "#dce0e6",
   },
-  tab: { padding: 12, borderBottomWidth: 3, borderBottomColor: "transparent" },
+  tab: { padding: 10, borderBottomWidth: 3, borderBottomColor: "transparent" },
   chip: {
     borderRadius: 30,
     borderWidth: 1,
     borderColor: "#9aa0a8",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   photo: {
-    width: "40%",
+    width: "35%",
     aspectRatio: 1,
     borderRadius: 17,
     overflow: "hidden",

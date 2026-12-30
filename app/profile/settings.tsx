@@ -1,3 +1,4 @@
+import {InboxPrivacy} from "../../components/InboxControls";
 import * as Updates from "expo-updates";import {Alert as UpdateAlert} from "react-native";
 import { Dialog as Alert } from "../../components/Dialogs";
 import Storage from "@react-native-async-storage/async-storage";
@@ -196,6 +197,7 @@ export default function Settings() {
           onPress={() => setToggle("activity")}
         />
       </SettingsGroup>
+      {session&&<SettingsGroup title="Messages and calls"><InboxPrivacy key={session.user.id} uid={session.user.id}/></SettingsGroup>}
       <SettingsGroup title="Privacy & security">
         <SettingRow
           icon="shield-checkmark-outline"

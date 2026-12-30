@@ -300,16 +300,18 @@ export function Evidence({ paths }: { paths: string[] }) {
 }
 export function RepairInbox({
   uid,
+  peer,
   enabled,
 }: {
   uid: string;
+  peer: string;
   enabled: boolean;
 }) {
   const [rows, set] = useState<any[]>([]),
     [all, expand] = useState(false);
   const router = useRouter();
   useEffect(() => {
-    if (!uid || !enabled) return;
+    if (!uid || !peer || peer === uid || !enabled) return;
     let live = true;
     async function load() {
       const { data } = await supabase
@@ -317,7 +319,9 @@ export function RepairInbox({
         .select(
           "*,customer:profiles!customer_id(full_name),provider:profiles!repairer_id(full_name)",
         )
-        .or("customer_id.eq." + uid + ",repairer_id.eq." + uid)
+        .or(
+          `and(customer_id.eq.${uid},repairer_id.eq.${peer}),and(customer_id.eq.${peer},repairer_id.eq.${uid})`,
+        )
         .order("updated_at", { ascending: false })
         .limit(30);
       if (live && data)
@@ -329,7 +333,7 @@ export function RepairInbox({
       live = false;
       clearInterval(timer);
     };
-  }, [uid, enabled]);
+  }, [uid, peer, enabled]);
   if (!rows.length) return null;
   return (
     <View style={{ gap: 10, marginVertical: 10 }}>
@@ -340,10 +344,14 @@ export function RepairInbox({
           { justifyContent: "space-between", paddingVertical: 6 },
         ]}
       >
-        <Text style={ui.title}>Repair requests</Text>
+        <Text style={ui.title}>
+          {rows.length === 1 ? "Repair request" : "Repair requests"}
+        </Text>
         <Text style={ui.accent}>
           {all
-            ? rows.length===1?"Show ↓":"Collapse ↑"
+            ? rows.length === 1
+              ? "Show ↓"
+              : "Collapse ↑"
             : rows.length > 1
               ? "Show " + rows.length + " ↓"
               : "Hide ↑"}
