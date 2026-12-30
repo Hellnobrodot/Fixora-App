@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../components/CardBackdrop";
 import { Pressable } from "../components/TouchFeedback";
 import { useState } from "react";
 import { useRouter } from "expo-router";
@@ -43,7 +44,7 @@ export default function VendorOrders() {
               </Text>
             )}
             {list.map((x) => (
-              <View style={ui.card} key={x.id}>
+              <View style={ui.card} key={x.id}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
                 <Pressable
                   style={{ gap: 10 }}
                   onPress={() =>

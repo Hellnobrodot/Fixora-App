@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../components/CardBackdrop";
 import { useLocalSearchParams } from "expo-router";
 import { CopyId, Help } from "../components/OrderKit";
 import { DeliveryHub } from "../components/DeliveryHub";
@@ -267,7 +268,7 @@ export default function Delivery() {
         contentContainerStyle={{ padding: 18, gap: 16, paddingBottom: 60 }}
       >
         {preview ? null : confirmed ? (
-          <A.View entering={FadeInDown.duration(260)} style={s.panel}>
+          <A.View entering={FadeInDown.duration(260)} style={s.panel}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
             <A.View entering={ZoomIn.springify()}>
               <Ionicons
                 name="checkmark-circle"
@@ -322,7 +323,7 @@ export default function Delivery() {
                   </Pressable>
                 ))}
             </View>
-            <A.View layout={LinearTransition.duration(200)} style={s.panel}>
+            <A.View layout={LinearTransition.duration(200)} style={s.panel}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
               {["Pickup", "Destination"].map((title, n) => (
                 <Pressable
                   key={title}
@@ -461,7 +462,7 @@ export default function Delivery() {
               layout={LinearTransition.duration(220)}
               key={r.id}
               style={s.panel}
-            >
+            ><CardBackdrop radius={20} pattern="orbit" strength={0.29} />
               <View style={s.row}>
                 <Text style={[s.bold, { flex: 1 }]}>{r.service}</Text>
                 <Text style={[s.link, { textTransform: "capitalize" }]}>

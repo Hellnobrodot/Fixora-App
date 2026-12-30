@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../components/CardBackdrop";
 import { Pressable, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { WatchButton } from "../components/Watching";
@@ -154,7 +155,7 @@ export default function Services() {
     <Page title={id ? "Service details" : "My services"}>
       {!!err && <Text style={ui.meta}>{err}</Text>}
       {offer ? (
-        <View style={ui.card}>
+        <View style={ui.card}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
           <Art cover title={offer.title} image={offer.image} />
           <Text style={ui.title}>{offer.title}</Text>
           <Text style={ui.accent}>{cost(offer)}</Text>
@@ -206,7 +207,7 @@ export default function Services() {
         !id && (
           <>
             {allowed && (
-              <View style={ui.card}>
+              <View style={ui.card}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
                 <Text style={ui.title}>New service</Text>
                 <Text style={ui.accent}>Service name</Text>
                 <View style={ui.row}>

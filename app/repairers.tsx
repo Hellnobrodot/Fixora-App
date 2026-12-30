@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../components/CardBackdrop";
 import {useCachedRows} from "../data/screenCache"
 import {Image} from "../components/DeviceImage"
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ export default function MatchedRepairers() {
       const area = item.service_area || item.profile?.location || "Location not listed";
       const rating = Number(item.average_rating);
       const image = item.profile?.avatar_url;
-      return <Pressable key={id} onPress={() => router.push({ pathname: "/profile/[id]", params: { id } } as never)} style={styles.card}>
+      return <Pressable key={id} onPress={() => router.push({ pathname: "/profile/[id]", params: { id } } as never)} style={styles.card}><CardBackdrop radius={16} pattern="glass" strength={0.29} />
         {image ? <Image source={{ uri: image }} style={styles.icon} /> : <View style={[styles.icon, styles.iconFallback]}><Ionicons name="construct-outline" size={22} color={colors.blue} /></View>}
         <View style={styles.copy}><Text style={styles.name}>{name}</Text><Text style={styles.meta}>{area}</Text><Text style={styles.price}>{rating > 0 ? `★ ${rating.toFixed(1)}` : "Approved repairer"}</Text></View>
 

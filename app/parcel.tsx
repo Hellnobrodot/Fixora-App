@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../components/CardBackdrop";
 import { ShopContact } from "../components/ShopContact";
 import { ParcelMap } from "../components/ParcelMap";
 import { useParcels } from "../components/DeliveryHub";
@@ -212,7 +213,7 @@ function Package({
     <View style={{ gap: 12 }}>
       <ParcelMap x={x} riderId={riderId} />
       {x.role === "buyer" && <ShopContact seller={sellerId} shop={x.shop} />}
-      <View style={s.card}>
+      <View style={s.card}><CardBackdrop radius={21} pattern="glass" strength={0.29} />
         <Text style={s.title}>@{x.buyer} placed this order</Text>
         {(x.items || []).map((item, i) => (
           <View key={i} style={s.row}>
@@ -256,7 +257,7 @@ function Package({
           Deliver to · {x.address}
         </Text>
       </View>
-      <View style={s.card}>
+      <View style={s.card}><CardBackdrop radius={21} pattern="silk" strength={0.29} />
         <Text style={s.title}>Package progress</Text>
         {events.map((e, i) => (
           <View key={i} style={s.row}>
@@ -282,7 +283,7 @@ function Package({
         ))}
       </View>
       {(assign || travel) && (
-        <View style={s.card}>
+        <View style={s.card}><CardBackdrop radius={21} pattern="orbit" strength={0.29} />
           <Text style={s.title}>
             {assign ? "Give to a rider" : "Add a checkpoint"}
           </Text>

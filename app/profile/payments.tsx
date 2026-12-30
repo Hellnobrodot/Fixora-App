@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../../components/CardBackdrop";
 import {Paystack} from "../../components/Paystack";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
@@ -222,7 +223,7 @@ export default function Payments() {
                 disabled={busy}
                 onPress={start}
                 style={[s.panel, { paddingVertical: 9 }]}
-              >
+              ><CardBackdrop radius={16} pattern="glass" strength={0.29} />
                 <Text style={s.bold}>Skip</Text>
               </Pressable>
             </View>
@@ -264,7 +265,7 @@ export default function Payments() {
             <Text style={s.heading}>
               {first ? "Hello, " + first : "Your wallet"}
             </Text>
-            <View style={s.panel}>
+            <View style={s.panel}><CardBackdrop radius={16} pattern="silk" strength={0.29} />
               <View style={s.row}>
                 <Text style={s.sub}>Your balance</Text>
                 <Pressable
@@ -445,7 +446,7 @@ export default function Payments() {
           </>
         )}
         {page === "activity" && (
-          <View style={s.panel}>
+          <View style={s.panel}><CardBackdrop radius={16} pattern="orbit" strength={0.29} />
             <Icon name="receipt" size={36} color={colors.blue} />
             <Text style={s.heading}>No payments yet</Text>
             <Text style={s.sub}>
@@ -551,7 +552,7 @@ export default function Payments() {
         )}
         {(page === "review" || page === "details") && item && (
           <>
-            <View style={s.panel}>
+            <View style={s.panel}><CardBackdrop radius={16} pattern="ribbon" strength={0.18} />
               <ProviderIcon
                 name={item.provider}
                 mobile={item.kind === "momo"}

@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../../components/CardBackdrop";
 import {Dialog as Alert} from "../../components/Dialogs"
 import {Places} from "../../components/Places"
 import Motion, { FadeInDown } from "react-native-reanimated";
@@ -344,7 +345,7 @@ export default function Join() {
                 accessibilityState={{ checked: role === item.key }}
                 onPress={() => setRole(item.key)}
                 style={[s.roleCard, role === item.key && s.roleCardActive]}
-              >
+              ><CardBackdrop radius={21} pattern="glass" strength={0.29} />
                 <View
                   style={[
                     s.roleIcon,

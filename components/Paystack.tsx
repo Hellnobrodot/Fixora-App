@@ -1,3 +1,4 @@
+import { CardBackdrop } from "./CardBackdrop";
 import { useState, useEffect, useRef } from "react";
 import { View, Text, StyleSheet, AppState, Linking, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -141,7 +142,7 @@ export function Paystack({
   if (!uid) return null;
   if (paid) return <Text style={s.title}>{paid}</Text>;
   return (
-    <View style={s.box}>
+    <View style={s.box}><CardBackdrop radius={18} pattern="glass" strength={0.29} />
       <View style={s.row}>
         <Ionicons
           name={order ? "card-outline" : "logo-bitcoin"}

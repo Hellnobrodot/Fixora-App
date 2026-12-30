@@ -1,3 +1,4 @@
+import { CardBackdrop } from "./CardBackdrop";
 import {Sponsored} from "./Sponsored";import {CourseRail} from "./Academy"
 import { WatchButton } from "./Watching";
 import { followingIds, setUserFollow } from "../data/fixoraRepository";
@@ -60,7 +61,7 @@ export function Offers({
         { padding: 9, gap: 8 },
         market ? { width: 215 } : { width: "48.5%" },
       ]}
-    >
+    ><CardBackdrop radius={20} pattern="glass" strength={0.29} />
       <Pressable
         accessibilityRole="button"
         style={{ flexGrow: 1, gap: 7 }}
@@ -241,7 +242,7 @@ export function MarketHighlights({
                   borderRadius: 22,
                 },
               ]}
-            >
+            ><CardBackdrop radius={20} pattern="silk" strength={0.29} />
               {i ? (
                 <Pressable
                   accessibilityLabel="Play video"

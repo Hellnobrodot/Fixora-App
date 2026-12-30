@@ -1,3 +1,4 @@
+import { CardBackdrop } from "../../components/CardBackdrop";
 import {PrivatePrice} from "../../components/PrivatePrice"
 import {read,save} from "../../data/device"
 import {BestOffer} from "../../components/BestOffer"
@@ -395,7 +396,7 @@ export default function ProductDetails() {
                 entering={FadeInDown.duration(175)}
                 layout={LinearTransition.duration(160)}
                 style={styles.auctionCard}
-              >
+              ><CardBackdrop radius={18} pattern="glass" strength={0.29} />
                 {session &&
                 (product.seller_id || product.seller_profile?.id) ===
                   session.user.id &&

@@ -1,3 +1,4 @@
+import { CardBackdrop } from "./CardBackdrop";
 import { CopyId } from "./OrderKit";
 import { useCallback, useState, useRef } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -351,7 +352,7 @@ export function DeliveryHub({
               key={x.id}
               entering={FadeInDown.duration(220).delay(Math.min(i, 4) * 45)}
             >
-              <Pressable style={s.card} onPress={() => open(x)}>
+              <Pressable style={s.card} onPress={() => open(x)}><CardBackdrop radius={21} pattern="glass" strength={0.29} />
                 <View style={[s.row, { gap: 12 }]}>
                   <View style={{ flex: 1, gap: 5 }}>
                     <CopyId value={x.code} />
@@ -369,7 +370,7 @@ export function DeliveryHub({
             </A.View>
           ))}
           {other.map((x) => (
-            <Pressable style={s.card} key={x.id} onPress={() => history(x.id)}>
+            <Pressable style={s.card} key={x.id} onPress={() => history(x.id)}><CardBackdrop radius={21} pattern="silk" strength={0.29} />
               <View style={s.row}>
                 <Text style={s.bold}>{x.service}</Text>
                 <Text style={{ ...s.small, textTransform: "capitalize" }}>
