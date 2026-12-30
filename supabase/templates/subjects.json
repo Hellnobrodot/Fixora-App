@@ -2,9 +2,10 @@
   "confirmation": "Confirm your Fixora account",
   "recovery": "Reset your Fixora password",
   "magic_link": "Your secure Fixora sign-in link",
-  "invite": "You’re invited to Fixora",
+  "invite": "You\u2019re invited to Fixora",
   "email_change": "Verify your email change on Fixora",
   "reauthentication": "Confirm your identity on Fixora",
-  "newsletter-workshop": "Before you hand over your phone",
-  "newsletter-market": "A smarter way to shop for parts"
+  "newsletter-workshop": "Getting ready for a repair",
+  "newsletter-market": "Shopping for phone parts",
+  "newsletter-academy": "Inside Fixora Academy"
 }
