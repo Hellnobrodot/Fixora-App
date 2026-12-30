@@ -419,7 +419,7 @@ export async function saveMyShopProfile(input: {
 }) {
   const user_id = await currentUserId();
   const applications = await listMyVendorApplications() as any[];
-  const approved = applications.find(row => row.application_type === "vendor" &&
+  const approved = applications.find(row => ["vendor","repairer"].includes(row.application_type) &&
     String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
   if (!approved) throw new Error("Your vendor application must be approved before setting up a shop.");
   const { data, error } = await supabase.from("shop_profiles").upsert({
@@ -434,7 +434,7 @@ export async function createVendorProduct(input: {
 }) {
   const user_id = await currentUserId();
   const [applications, shop] = await Promise.all([listMyVendorApplications(), getMyShopProfile()]);
-  const approved = (applications as any[]).some(row => row.application_type === "vendor" &&
+  const approved = (applications as any[]).some(row => ["vendor","repairer"].includes(row.application_type) &&
     String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
   if (!approved || !shop?.id) throw new Error("Set up your approved vendor shop before publishing products.");
   if (input.image_urls.length < 4) throw new Error("Add at least four product photos before publishing.");

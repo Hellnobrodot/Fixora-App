@@ -31,7 +31,7 @@ export function MessageMenu({
   const sticker =
     /^fxsticker:\d+$/.test(row.body) ||
     row.body.startsWith("fxmedia:sticker:" + row.conversation_id + "/");
-  const text = row.body.startsWith("fxmedia:voice:")
+  const text = row.body.startsWith("fxreply:")?row.body.split("\n").slice(1).join("\n"):row.body.startsWith("fxmedia:voice:")
     ? "Voice note"
     : sticker
       ? "Sticker"
@@ -49,7 +49,7 @@ export function MessageMenu({
     mine &&
     timely &&
     !row.deleted_at &&
-    !/^fx(media|call|sticker|story):|^🔒/.test(row.body);
+    !/^fx(media|call|sticker|story|reply):|^🔒/.test(row.body);
   async function change(mode: "hide" | "remove" | "edit") {
     if (busy) return;
     lock(true);
@@ -215,7 +215,7 @@ export function MessageMenu({
               close();
               DeviceEventEmitter.emit("fixora-quote", [
                 row.conversation_id,
-                text,
+                text,row.id,
               ]);
             })}
             {action("pin", pinned ? "Unpin" : "Pin", () => {

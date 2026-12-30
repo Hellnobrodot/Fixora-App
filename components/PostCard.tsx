@@ -1,3 +1,4 @@
+import {getOrCreateConversation,sendConversationMessage} from "../data/fixoraRepository";import {BottomSheetTextInput} from "@gorhom/bottom-sheet";
 import {ScrollView as FullRail} from "react-native";
 import {read,save as saveSnapshot,currentAccount} from "../data/device"
 import {Image} from "./DeviceImage"
@@ -165,6 +166,7 @@ export function PostCard({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [previewMediaIndex, setPreviewMediaIndex] = useState(0);
 
+  const [privateDraft,privateType]=useState(""),[privateMode,privateOpen]=useState(false),[sendingPrivate,waitPrivate]=useState(false);
   const [commentText, setCommentText] = useState("");
   const [localComments, setLocalComments] =
     useState<Array<any>>(initialComments);
@@ -1110,11 +1112,13 @@ export function PostCard({
           exitViewer={viewerMedia?.onClose}
         />
       )}
+      {privateMode&&authorId&&postId&&<Composer fit close={()=>privateOpen(false)}><Text style={styles.sheetTitle}>Private reply to {name}</Text><BottomSheetTextInput value={privateDraft} onChangeText={privateType} placeholder="Write a private message" style={{padding:14,backgroundColor:"#f3f5f7",marginVertical:12,borderRadius:14}}/><Pressable disabled={!privateDraft.trim()||sendingPrivate} onPress={async()=>{waitPrivate(true);try{const id=await getOrCreateConversation(authorId);await sendConversationMessage(id,"fxreply:post:"+postId+"\n"+privateDraft.trim());privateType("");privateOpen(false);router.push(("/community?conversation="+id) as never)}catch{Alert.alert("Couldn't send reply")}finally{waitPrivate(false)}}}><Text style={{padding:14,textAlign:"center",color:colors.blue}}>Send privately</Text></Pressable></Composer>}
       {commentsOpen && (
         <Composer comments close={() => setCommentsOpen(false)}>
           <View style={[styles.commentsSheet, { flex: 1 }]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Comments</Text>
+{authorId&&postId&&session&&authorId!==session.user.id&&<Pressable onPress={()=>{setCommentsOpen(false);privateOpen(true)}}><Text style={{fontFamily:"JakartaSemi",fontSize:13,color:colors.blue}}>Reply privately</Text></Pressable>}
               <Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={colors.ink} />
               </Pressable>

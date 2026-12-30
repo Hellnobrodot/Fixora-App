@@ -69,3 +69,22 @@ test("local date boundaries and red badge counts", () => {
     "99+",
   ]);
 });
+test("requests stay at sent time between chat messages and calls", () => {
+  const at = (n) => new Date(n).toISOString();
+  const repairs = [
+    { id: "late", created_at: at(12000) },
+    { id: "first", created_at: at(5000), updated_at: at(25000) },
+  ];
+  const items = timeline(
+    [
+      { id: "latest", created_at: at(15000) },
+      { id: "middle", created_at: at(7500) },
+    ],
+    [call],
+    repairs,
+  );
+  assert.deepEqual(
+    items.map((e) => e.repair?.id ?? e.call?.id ?? e.id),
+    ["first", "middle", "c", "late", "latest"],
+  );
+});

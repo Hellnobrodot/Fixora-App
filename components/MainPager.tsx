@@ -1,6 +1,7 @@
+import {parseReply,ReplyPreview} from "./ReplyPreview";
 import {MarketRails} from "./MarketRails"
 import {Unavailable,useInboxControls} from "./InboxControls"
-import {RepairInbox} from "./RepairDecision"
+import {RepairBubble,useThreadRepairs} from "./RepairDecision"
 import { CardBackdrop } from "./CardBackdrop";
 import {Pin} from "lucide-react-native";import {usePinChoice,PinnedLine} from "./PinChoice";
 import {OrderPager,useSwipe} from "./OrderKit"
@@ -274,11 +275,6 @@ type MessageSummary = {
 };
 type MessageRecipient = { id: string; full_name?: string; username?: string; avatar_url?: string; location?: string };
 
-function storyReplyParts(body?: string) {
-  const match = String(body || "").match(/^Replied to your story(?: “([^”]*)”)?(?::\s*|\n)([\s\S]*)$/);
-  return match ? { caption: match[1] || "", text: match[2] || "" } : null;
-}
-
 function formatRelativeTimestamp(value: string | undefined, now: number) {
   if (!value) return "";
   const timestamp = new Date(value).getTime();
@@ -380,6 +376,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const active = conversations.find(item => item.id === selected);
   const callRows=useCallHistory(selected?active?.other_user?.id:undefined,focused&&foreground);
   const controls=useInboxControls(user,focused&&foreground);const peerId=active?.other_user?.id;const unavailable=controls.blocks[peerId];
+  const repairs=useThreadRepairs(user,peerId,!!selected&&!unavailable&&focused&&foreground);
   const activeName = plainNotice(active?.other_user?.full_name || active?.other_user?.username, "Conversation");
   const loadConversations = async () => {
     try {
@@ -497,7 +494,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         <Pressable onPress={()=>{if(!returnToInbox())onClose()}} hitSlop={10}><Ionicons name="arrow-back" size={23} color={colors.ink} /></Pressable>
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
-          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
+          </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:15,lineHeight:20,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
         {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="New message"><Ionicons name="create-outline" size={22} color={colors.ink} /></Pressable>}
       </View>
@@ -547,16 +544,17 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Fixora manages the keys.</Text>
           </View>
           {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
-          {timeline(messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40)).map((message:any,i,rows) => {
+          {timeline(messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40),mode?[]:repairs.items).map((message:any,i,rows) => {
             const separator=(!i||new Date(rows[i-1].created_at).toDateString()!==new Date(message.created_at).toDateString())&&<Text style={{backgroundColor:"white",paddingVertical:6,paddingHorizontal:12,alignSelf:"center",borderRadius:9,fontSize:12,color:"#4d535a",marginVertical:4}}>{dayLabel(message.created_at)}</Text>
+            if(message.repair)return <Fragment key={"repair-"+message.repair.id}>{separator}<RepairBubble uid={user} r={message.repair} update={repairs.update}/></Fragment>
             if(message.call)return <Fragment key={'call-'+message.call.id}>{separator}<CallCard user={user} peer={active?.other_user} call={message.call}/></Fragment>
             const photo=!message.deleted_at&&message.body?.startsWith("fxmedia:photo:")
 
-            const storyReply = storyReplyParts(message.body);
+            const storyReply = message.deleted_at?null:parseReply(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
             return <Fragment key={message.id}>{separator}<Pressable onPress={sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
-            {storyReply && <View style={feedStyles.storyReplyMessageHeader}><Ionicons name="play-circle" size={14} color={message.is_mine ? "#fff" : colors.blue} /><Text style={[feedStyles.storyReplyMessageLabel, !message.is_mine && feedStyles.receivedText]}>Replied to a story{storyReply.caption ? ` · ${storyReply.caption}` : ""}</Text></View>}
+            {storyReply&&<ReplyPreview reply={storyReply} thread={selected} original={storyReply.kind==="message"?messages.find(m=>m.conversation_id===selected&&m.id===storyReply.id):undefined} owner={message.is_mine?peerId:user} stamp={message.created_at}/>}
             {message.deleted_at?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:2}}>
               <Ionicons name="ban-outline" size={16} color={message.is_mine?"#ffffffbb":"#788493"}/>
               <Text style={{flexShrink:1,fontSize:14,fontStyle:"italic",color:message.is_mine?"#ffffffcc":"#6d7886"}}>{message.body}</Text>
@@ -564,7 +562,6 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(photo?{position:"absolute" as const,bottom:7,right:8,backgroundColor:"#0008",borderRadius:10,paddingVertical:2,paddingHorizontal:6}:sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||photo||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
           </Pressable></Fragment>;
           })}
-          {!mode&&peerId&&<RepairInbox key={user+":"+peerId} uid={user} peer={peerId} enabled={focused&&foreground}/>}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
         {!!preview&&<Modal transparent animationType="fade" onRequestClose={()=>showPreview("")}><Pressable onPress={()=>showPreview("")} style={{flex:1,alignItems:"center",justifyContent:"center",backgroundColor:"#08152970"}}><View pointerEvents="none" style={{transform:[{scale:1.65}]}}><ChatContent body={preview} thread={selected}><View/></ChatContent></View></Pressable></Modal>}
@@ -973,11 +970,11 @@ function ProfilePage({ onScroll }: PageProps) {
       <Text style={profileStyles.viewProfileText}>View profile</Text>
     </Pressable>
     {!!error && <Text accessibilityRole="alert" style={profileStyles.error}>{error}</Text>}
-    {approvedRoles.includes("repairer") && <Pressable accessibilityRole="button" onPress={()=>router.push("/repairer/dashboard" as never)} style={({pressed})=>({flexDirection:"row",gap:13,alignItems:"center",backgroundColor:"#102542",padding:16,borderRadius:22,marginBottom:14,opacity:pressed?.83:1})}><CardBackdrop radius={22} pattern="glass" strength={0.18} />
-    <View style={{padding:12,borderRadius:16,backgroundColor:"#286ff0"}}><Ionicons name="construct" size={23} color="white"/></View>
-    <View style={{flex:1,gap:4}}><Text style={{color:"white",fontSize:16,fontFamily:"JakartaBold"}}>Repairer dashboard</Text><Text style={{color:"#bed4f4",fontSize:12}}>Jobs, services and reviews</Text></View><Ionicons name="chevron-forward" size={20} color="white"/></Pressable>}
     {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish courses.</Text></View></Pressable>}
-    {approvedRoles.includes("vendor") && <View style={profileStyles.vendorQuickActions}>{[{ label: "Shop", section: "shop", icon: "storefront-outline" }, { label: "Balance", section: "balance", icon: "wallet-outline" }, { label: "Products", section: "products", icon: "cube-outline" }, { label: "Orders", section: "orders", icon: "receipt-outline" }].map(action => <Pressable key={action.label} onPress={() => router.push((action.section==="orders"?"/vendor-orders":{ pathname: "/vendor-shop", params: { section: action.section } }) as never)} style={({ pressed }) => [profileStyles.vendorQuickAction, pressed && { opacity: 0.72 }]} accessibilityRole="button"><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={action.icon as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.vendorQuickActionText}>{action.label}</Text></Pressable>)}</View>}
+    {approvedRoles.length>0 && <View style={profileStyles.vendorQuickActions}>{[{ label: "Shop", section: "shop", icon: "storefront-outline" }, { label: "Balance", section: "balance", icon: "wallet-outline" }, { label: "Products", section: "products", icon: "cube-outline" }, { label: "Orders", section: "orders", icon: "receipt-outline" }].map(action => <Pressable key={action.label} onPress={() => router.push((action.section==="orders"?"/vendor-orders":{ pathname: "/vendor-shop", params: { section: action.section } }) as never)} style={({ pressed }) => [profileStyles.vendorQuickAction, pressed && { opacity: 0.72 }]} accessibilityRole="button"><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={action.icon as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.vendorQuickActionText}>{action.label}</Text></Pressable>)}</View>}
+    {approvedRoles.length>0&&<View style={profileStyles.vendorQuickActions}>{[["Services","construct","/services-manage"],["Repairs","build","/repair-orders?work=1"],["Analytics","stats-chart","/business?tab="+(approvedRoles.includes("vendor")?"Shop":"Repairs")],["Courses","school","/learn"]].map(([label,icon,path])=><Pressable key={label} onPress={()=>router.push(path as never)} style={({pressed})=>[profileStyles.vendorQuickAction,pressed&&{opacity:.7}]}><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={icon as any} size={19}/></View><Text style={profileStyles.vendorQuickActionText}>{label}</Text></Pressable>)}</View>}
+    {approvedRoles.includes("repairer")&&<Pressable style={profileStyles.item} onPress={()=>router.push("/repairer/dashboard" as never)}><View style={profileStyles.itemIcon}><Ionicons name="construct" size={19}/></View><Text style={profileStyles.itemText}>Workshop and reviews</Text></Pressable>}
+    <Pressable style={profileStyles.item} onPress={()=>router.push("/profile/address" as never)}><View style={profileStyles.itemIcon}><Ionicons name="location" size={19}/></View><Text style={profileStyles.itemText}>Delivery address</Text></Pressable>
     {items.map((item, index) => <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item==="Orders"?"My orders":item}</Text></Pressable>)}
   </ScrollView>;
 }
@@ -1077,7 +1074,7 @@ const feedStyles = StyleSheet.create({
   messageOverlay: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.card, zIndex: 8, paddingHorizontal: 18, paddingTop: 8 },
   messageKeyboard: { flex: 1 },
   messageHeader: { height: 60, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  messageTitleWrap: { flex: 1 },
+  messageTitleWrap: { flex: 1,minWidth:0,justifyContent:"center" },
   messageTitle: { color: colors.ink, fontSize: 22, fontFamily:"JakartaBold" },
   messageSubtitle: { color: colors.green, fontSize: 11, marginTop: 2 },
   newMessageButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },

@@ -298,18 +298,12 @@ export function Evidence({ paths }: { paths: string[] }) {
     </View>
   );
 }
-export function RepairInbox({
-  uid,
-  peer,
-  enabled,
-}: {
-  uid: string;
-  peer: string;
-  enabled: boolean;
-}) {
-  const [rows, set] = useState<any[]>([]),
-    [all, expand] = useState(false);
-  const router = useRouter();
+export function useThreadRepairs(
+  uid: string,
+  peer: string | undefined,
+  enabled: boolean,
+) {
+  const [rows, set] = useState<any[]>([]);
   useEffect(() => {
     if (!uid || !peer || peer === uid || !enabled) return;
     let live = true;
@@ -322,10 +316,9 @@ export function RepairInbox({
         .or(
           `and(customer_id.eq.${uid},repairer_id.eq.${peer}),and(customer_id.eq.${peer},repairer_id.eq.${uid})`,
         )
-        .order("updated_at", { ascending: false })
-        .limit(30);
-      if (live && data)
-        set(data.sort((a, b) => Number(pending(b)) - Number(pending(a))));
+        .order("created_at", { ascending: false })
+        .limit(250);
+      if (live && data) set(data);
     }
     load();
     const timer = setInterval(load, 15000);
@@ -334,90 +327,87 @@ export function RepairInbox({
       clearInterval(timer);
     };
   }, [uid, peer, enabled]);
-  if (!rows.length) return null;
+  const items =
+    enabled && peer
+      ? rows.filter(
+          (r) =>
+            (r.customer_id === uid && r.repairer_id === peer) ||
+            (r.repairer_id === uid && r.customer_id === peer),
+        )
+      : [];
+  return {
+    items,
+    update: (id: string, next: any) =>
+      set((old) => old.map((r) => (r.id === id ? { ...r, ...next } : r))),
+  };
+}
+export function RepairBubble({
+  uid,
+  r,
+  update,
+}: {
+  uid: string;
+  r: any;
+  update: (id: string, next: any) => void;
+}) {
+  const router = useRouter();
+  const provider = r.repairer_id === uid;
   return (
-    <View style={{ gap: 10, marginVertical: 10 }}>
-      <Pressable
-        onPress={() => expand(!all)}
-        style={[
-          ui.row,
-          { justifyContent: "space-between", paddingVertical: 6 },
-        ]}
-      >
-        <Text style={ui.title}>
-          {rows.length === 1 ? "Repair request" : "Repair requests"}
-        </Text>
-        <Text style={ui.accent}>
-          {all
-            ? rows.length === 1
-              ? "Show ↓"
-              : "Collapse ↑"
-            : rows.length > 1
-              ? "Show " + rows.length + " ↓"
-              : "Hide ↑"}
-        </Text>
-      </Pressable>
-      {(rows.length === 1 && all ? [] : rows.slice(0, all ? 30 : 1)).map(
-        (r) => {
-          const provider = r.repairer_id === uid;
-          return (
-            <View
-              key={r.id}
-              style={[
-                ui.card,
-                { backgroundColor: "#f5f8ff", borderColor: "#dce7fa" },
-              ]}
-            >
-              <Pressable
-                onPress={() =>
-                  router.push(("/repair-orders?id=" + r.id) as never)
-                }
-                style={ui.row}
-              >
-                <View style={{ flex: 1, gap: 5 }}>
-                  <Text style={ui.accent}>
-                    {provider
-                      ? r.customer?.full_name || "Customer"
-                      : r.provider?.full_name || "Provider"}{" "}
-                    ·{" "}
-                    {r.counter_amount
-                      ? "Offer pending"
-                      : repairStatus[r.status]}
-                  </Text>
-                  <Text style={ui.title}>
-                    {[r.device_brand, r.device_model]
-                      .filter((x) => x && x !== "Not specified")
-                      .join(" ") || r.device_category}
-                  </Text>
-                  <Text style={s.label}>{r.issue}</Text>
-                  {!!r.issue_details && (
-                    <Text numberOfLines={2} style={ui.meta}>
-                      {r.issue_details}
-                    </Text>
-                  )}
-                  {!!r.reason && <Text style={ui.meta}>{r.reason}</Text>}
-                  <Text style={ui.accent}>View request ›</Text>
-                </View>
-                <Gadget row={r} />
-              </Pressable>
-              {!!r.proof_paths?.length && <Evidence paths={r.proof_paths} />}
-              {pending(r) && (
-                <RepairDecision
-                  row={r}
-                  provider={provider}
-                  changed={(next) =>
-                    set((old) =>
-                      old.map((x) =>
-                        x.id === next.id ? { ...x, ...next } : x,
-                      ),
-                    )
-                  }
-                />
-              )}
-            </View>
-          );
+    <View
+      key={r.id}
+      style={[
+        ui.card,
+        {
+          width: "88%",
+          alignSelf: provider ? "flex-start" : "flex-end",
+          marginVertical: 4,
+          backgroundColor: provider ? "white" : "#e6f0ff",
+          borderColor: "#dce7fa",
+          padding: 12,
         },
+      ]}
+    >
+      <Pressable
+        onPress={() => router.push(("/repair-orders?id=" + r.id) as never)}
+        style={ui.row}
+      >
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={ui.accent}>
+            {provider
+              ? r.customer?.full_name || "Customer"
+              : r.provider?.full_name || "Provider"}{" "}
+            · {r.counter_amount ? "Offer pending" : repairStatus[r.status]}
+          </Text>
+          <Text style={ui.title}>
+            {[r.device_brand, r.device_model]
+              .filter((x) => x && x !== "Not specified")
+              .join(" ") || r.device_category}
+          </Text>
+          <Text style={s.label}>{r.issue}</Text>
+          {!!r.issue_details && (
+            <Text numberOfLines={2} style={ui.meta}>
+              {r.issue_details}
+            </Text>
+          )}
+          {!!r.reason && <Text style={ui.meta}>{r.reason}</Text>}
+          <Text style={ui.accent}>View request ›</Text>
+        </View>
+        <Gadget row={r} />
+      </Pressable>
+      {!!r.proof_paths?.length && <Evidence paths={r.proof_paths} />}
+      {pending(r) && (
+        <RepairDecision
+          row={r}
+          provider={provider}
+          changed={(next) => update(r.id, next)}
+        />
       )}
+      <Text style={[ui.meta, { fontSize: 11, alignSelf: "flex-end" }]}>
+        {new Date(r.created_at).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}
+      </Text>
     </View>
   );
 }

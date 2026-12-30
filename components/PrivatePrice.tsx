@@ -6,12 +6,12 @@ import { ui, Btn } from "./OrderKit";
 export function PrivatePrice({
   product: p,
   uid,
-  ready,
+  ready,setup="/profile/payments",
   children,
 }: {
   product: any;
   uid?: string;
-  ready: boolean;
+  ready: boolean;setup?:string;
   children: React.ReactNode;
 }) {
   const own = uid === p.seller_id,
@@ -46,7 +46,7 @@ export function PrivatePrice({
       (!/^\d+(\.\d{1,2})?$/.test(price) || +price <= 0 || +price >= +p.price)
     )
       return Alert.alert("Enter a price below the listing price");
-    if (!own && !ready) return router.push("/profile/payments");
+    if (!own && !ready) return router.push(setup as never);
     wait(true);
     try {
       const { data, error } = await supabase.rpc("product_interest", {
@@ -94,7 +94,7 @@ export function PrivatePrice({
           label={
             ready
               ? "Accept offer and continue to payment"
-              : "Add payment method"
+              : setup==="/profile/address"?"Add delivery address":"Add payment method"
           }
           onPress={submit}
         />

@@ -41,9 +41,40 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
     [more, allow] = useState(false);
   const dial = useDial();
   const [favorites, star] = useState<string[]>([]),
-    [picker, selectMode] = useState<"Audio" | "Video" | null>(null),
+    [picker, selectMode] = useState<"Audio" | "Video" | "Favourites" | null>(
+      null,
+    ),
     [people, showPeople] = useState<Person[]>([]),
     [term, type] = useState("");
+  const [contacts, setContacts] = useState<Person[]>([]);
+  useEffect(() => {
+    let live = true;
+    if (!uid || !favorites.length) {
+      setContacts([]);
+      return;
+    }
+    supabase
+      .from("profiles")
+      .select("id,username,full_name,avatar_url")
+      .in("id", favorites)
+      .then(({ data, error }) => {
+        if (live) {
+          if (error) fail(true);
+          else setContacts(data || []);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [uid, favorites]);
+  async function callContact(person: Person, video: boolean) {
+    try {
+      await getOrCreateConversation(person.id);
+      await dial(person, video);
+    } catch {
+      Alert.alert("Could not connect this call");
+    }
+  }
   const key = "call-favorites:" + uid;
   useEffect(() => {
     let ok = true;
@@ -149,7 +180,6 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
         const status = describeCall(c, uid || "", now);
         return (
           (filter === "All" ||
-            (filter === "Favourites" && favorites.includes(c.person.id)) ||
             (filter === "Missed" && status.missed && !status.mine) ||
             (filter === "Video" && c.video) ||
             (filter === "Voice" && !c.video)) &&
@@ -173,7 +203,9 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             <Pressable hitSlop={12} onPress={() => selectMode(null)}>
               <ArrowLeft />
             </Pressable>
-            <Text style={s.title}>{picker} call</Text>
+            <Text style={s.title}>
+              {picker === "Favourites" ? "Add favourites" : picker + " call"}
+            </Text>
           </View>
           <TextInput
             autoFocus
@@ -194,6 +226,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
               <Pressable
                 style={[s.row, { paddingVertical: 12 }]}
                 onPress={async () => {
+                  if (picker === "Favourites") return toggle(item.id);
                   const video = picker === "Video";
                   selectMode(null);
                   try {
@@ -212,7 +245,18 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
                 <Text style={[s.title, { flex: 1 }]}>
                   {item.full_name || item.username}
                 </Text>
-                {picker === "Video" ? <Video /> : <Phone />}
+                {picker === "Favourites" ? (
+                  <Star
+                    color={colors.blue}
+                    fill={
+                      favorites.includes(item.id) ? colors.blue : "transparent"
+                    }
+                  />
+                ) : picker === "Video" ? (
+                  <Video />
+                ) : (
+                  <Phone />
+                )}
               </Pressable>
             )}
           />
@@ -302,6 +346,85 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             <Text style={[s.title, { fontSize: 19, marginBottom: 6 }]}>
               {filter === "Favourites" ? "Favourites" : "Recent"}
             </Text>
+            {filter === "Favourites" && (
+              <>
+                <Pressable
+                  style={s.row}
+                  onPress={() => {
+                    type("");
+                    showPeople([]);
+                    selectMode("Favourites");
+                  }}
+                >
+                  <Star color={colors.blue} />
+                  <Text style={[s.title, { color: colors.blue }]}>
+                    Add favourites
+                  </Text>
+                </Pressable>
+                {contacts
+                  .filter(
+                    (p) =>
+                      favorites.includes(p.id) &&
+                      [p.full_name, p.username]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(query.trim().toLowerCase()),
+                  )
+                  .map((p) => (
+                    <View key={p.id} style={s.row}>
+                      <Pressable
+                        onPress={() => open(p.id)}
+                        style={{
+                          flex: 1,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
+                      >
+                        {p.avatar_url ? (
+                          <Image
+                            source={{ uri: p.avatar_url }}
+                            style={s.avatar}
+                          />
+                        ) : (
+                          <UserRound size={24} />
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          style={[s.title, { flex: 1, fontSize: 14 }]}
+                        >
+                          {p.full_name || p.username}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Remove favourite"
+                        hitSlop={5}
+                        onPress={() => toggle(p.id)}
+                      >
+                        <Star
+                          size={20}
+                          color={colors.blue}
+                          fill={colors.blue}
+                        />
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Voice call"
+                        hitSlop={5}
+                        onPress={() => callContact(p, false)}
+                      >
+                        <Phone size={22} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Video call"
+                        hitSlop={5}
+                        onPress={() => callContact(p, true)}
+                      >
+                        <Video size={23} />
+                      </Pressable>
+                    </View>
+                  ))}
+              </>
+            )}
             {error && (
               <Text style={{ fontFamily: "JakartaSemi" }}>
                 Couldn’t refresh calls.
@@ -309,15 +432,17 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
             )}
           </View>
         }
-        data={filtered}
+        data={filter === "Favourites" ? [] : filtered}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={
-          <Text style={{ paddingVertical: 24, color: "#454c59" }}>
-            No matching calls yet.
-          </Text>
+          filter === "Favourites" ? null : (
+            <Text style={{ paddingVertical: 24, color: "#454c59" }}>
+              No matching calls yet.
+            </Text>
+          )
         }
         ListFooterComponent={
-          more ? (
+          more && filter !== "Favourites" ? (
             <Pressable onPress={() => show(Math.min(limit + 100, 1000))}>
               <Text style={{ color: colors.blue, padding: 16 }}>
                 Earlier calls

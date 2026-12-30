@@ -45,7 +45,7 @@ export default function VendorShop() {
         if (!active) return;
         if (applicationsResult.status === "fulfilled") {
           const rows = applicationsResult.value as any[];
-          const approvedApplication = rows.find(row => row.application_type === "vendor" && String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
+          const approvedApplication = rows.find(row => ["vendor","repairer"].includes(row.application_type) && String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
           setApplication(approvedApplication || rows[0] || null);
           if (approvedApplication) {
             setName(current => current || approvedApplication.business_name || "");

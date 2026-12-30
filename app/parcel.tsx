@@ -284,7 +284,7 @@ function Package({
       {(assign || travel) && (
         <View style={s.card}>
           <Text style={s.title}>
-            {assign ? "Give to a rider" : "Add a checkpoint"}
+            {assign ? "Rider handoff" : "Add a checkpoint"}
           </Text>
           {assign && (
             <TextInput
@@ -298,12 +298,12 @@ function Package({
               }}
             />
           )}
-          <TextInput
+          {travel&&<><TextInput
             style={s.input}
             value={place}
             multiline
             placeholder={
-              assign ? "Exact shop pickup address" : "Current town or landmark"
+              "Current town or landmark"
             }
             onChangeText={(v) => {
               setPlace(v);
@@ -319,23 +319,23 @@ function Package({
               void gps();
             }}
           />
-          <Text style={s.text}>
+          </>}<Text style={s.text}>
             {assign
-              ? "Share only the public shop location. The buyer and rider will see it. The rider will receive the delivery address."
+              ? "The buyer’s address is already on the order. Confirm the handoff only after giving the package to this rider."
               : "The buyer and seller see each checkpoint. Automatic updates share town names only while this screen is open."}
           </Text>
           {confirm && (
             <Text style={s.title}>
-              Assign to @{handle} and share the addresses?
+              Have you handed the package to @{handle}?
             </Text>
           )}
           <Button
-            disabled={busy || !place.trim() || (assign && !handle.trim())}
+            disabled={busy || (assign ? !handle.trim() : !place.trim())}
             label={
               assign
                 ? confirm
-                  ? "Confirm handoff request"
-                  : "Give to a rider"
+                  ? "Confirm package handed over"
+                  : "Review rider"
                 : "Post checkpoint"
             }
             onPress={() =>

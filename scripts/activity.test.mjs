@@ -8,7 +8,7 @@ test("seller entry requires both active approval and an existing named shop", ()
   assert.equal(canManageShop(null, approved), false);
   assert.equal(
     canManageShop(shop, [{ application_type: "repairer", status: "approved" }]),
-    false,
+    true,
   );
   assert.equal(canManageShop(shop, []), false);
   assert.equal(canManageShop(shop, approved), true);

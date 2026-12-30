@@ -271,10 +271,7 @@ function Frame({
       const id = await getOrCreateConversation(item.author_id);
       await sendConversationMessage(
         id,
-        (item.caption
-          ? "Replied to your story “" + item.caption + "”:"
-          : "Replied to your story:") +
-          "\n" +
+        "fxreply:story:"+item.id+"\n"+
           draft.trim(),
       );
       type("");

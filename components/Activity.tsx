@@ -47,8 +47,8 @@ export function Presence({ peer }: { peer: string }) {
     };
   }, [peer]);
   return p ? (
-    <Text style={{ color: p.online ? "#10844b" : "#656974", fontSize: 13 }}>
-      {p.online ? "Online" : "Last seen " + formatPostTimestamp(p.seen)}
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{ color: p.online ? "#10844b" : "#656974", fontSize: 11,lineHeight:15 }}>
+      {p.online ? "Online" : "Last seen " + formatPostTimestamp(p.seen).replace("Just now","just now").replace(" seconds"," sec")}
     </Text>
   ) : null;
 }

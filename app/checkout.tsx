@@ -1,3 +1,4 @@
+import {useAddress,saveAddress} from "../data/buyerInfo";
 import {Image} from "../components/DeviceImage"
 import {Safety} from "../components/PurchaseSupport"
 import {KeyboardDock} from "../components/Composer"
@@ -27,12 +28,12 @@ type CartEntry = { id: string; quantity: number; product?: CartProduct | null };
 
 export default function Checkout() {
   const router = useRouter();
-  const {value:preference,selected}=usePreference();
+  const {value:preference,selected,ready}=usePreference();
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
-  const [address, setAddress] = useState("");
+  const saved=useAddress(!!preference,ready);const [draft,setAddress]=useState<string>();const address=draft??saved??"";
   const [locationsOpen, setLocationsOpen] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const [locating, setLocating] = useState(false);
@@ -101,6 +102,7 @@ export default function Checkout() {
     setSubmitting(true);
     setCheckoutError("");
     try {
+      await saveAddress(deliveryAddress,true);
       const order=await checkoutCart(deliveryAddress, 0);
       router.replace(("/profile/orders?purchase="+order.id) as never);
     } catch (error) {

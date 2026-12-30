@@ -131,6 +131,7 @@ export function plainNotice(value?: string | null, fallback = "New message") {
 
 export function messagePreview(body?: string | null) {
   if (!body?.trim()) return "No messages yet";
+  if(body.startsWith("fxreply:"))return plainNotice(body.split("\n").slice(1).join(" "),"Reply");
   const reply = body.match(/^Replied to your story(?: “([^”]*)”)?(?::|\n)/);
   if (reply) {
     const caption = plainNotice(reply[1], "");

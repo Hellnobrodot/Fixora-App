@@ -1,3 +1,4 @@
+import { supabase } from "../supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
@@ -176,12 +177,17 @@ export function usePreference() {
     await AsyncStorage.setItem(key, JSON.stringify(next));
     set({ key, wallet: next });
   };
-  const update = async (list: PaymentMethod[]) =>
-    write({
+  const update = async (list: PaymentMethod[]) => {
+    const { error } = await supabase.rpc("buyer_info", {
+      method_selected: list.length > 0,
+    });
+    if (error) throw error;
+    await write({
       country,
       seen: true,
       items: [...list, ...items.filter((i) => i.country !== country)],
     });
+  };
   return {
     ready: !!wallet,
     error: !key || (state?.key === key && state.error),

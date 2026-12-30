@@ -43,7 +43,7 @@ export function canManageShop(
     shop.shop_name?.trim() &&
     apps.some(
       (a) =>
-        a.application_type === "vendor" &&
+        ["vendor","repairer"].includes(a.application_type||"") &&
         a.status?.toLowerCase() === "approved",
     ),
   );

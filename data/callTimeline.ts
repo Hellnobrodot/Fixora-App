@@ -42,9 +42,11 @@ export function describeCall(c: CallRecord, user: string, now = Date.now()) {
 export function timeline<T extends { created_at: string }>(
   messages: T[],
   calls: CallRecord[],
+  repairs: { created_at: string }[] = [],
 ) {
   return [
     ...messages,
+    ...repairs.map((repair) => ({ repair, created_at: repair.created_at })),
     ...calls.map((call) => ({ call, created_at: call.created_at })),
   ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }

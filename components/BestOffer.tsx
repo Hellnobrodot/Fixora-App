@@ -7,11 +7,11 @@ import { Pressable } from "./TouchFeedback";
 import { supabase } from "../supabase";
 export function BestOffer({
   item,
-  ready,
+  ready,setup="/profile/payments",
   signed,
 }: {
   item: any;
-  ready: boolean;
+  ready: boolean;setup?:string;
   signed: boolean;
 }) {
   const [open, show] = useState(false),
@@ -49,7 +49,7 @@ export function BestOffer({
           !signed
             ? router.push("/sign-in")
             : !ready
-              ? router.push("/profile/payments")
+              ? router.push(setup as never)
               : show(true)
         }
         style={{

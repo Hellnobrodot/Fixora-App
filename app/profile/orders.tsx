@@ -217,7 +217,7 @@ export default function Orders() {
               </Pressable>
               {!!purchase && (
                 <>
-                  {o.status==="pending"&&<Paystack key={o.id} order={o.id} total={Number(o.total)}/>}
+                  {o.status==="pending"&&o.delivery_address==="Delivery address required"?<Pressable onPress={()=>router.push("/profile/address" as never)}><Text>Save delivery address</Text></Pressable>:o.status==="pending"&&<Paystack key={o.id} order={o.id} total={Number(o.total)}/>}
                   <Text style={s.title}>Delivery address</Text>
                   <Text selectable style={s.meta}>
                     {o.delivery_address || "No address provided"}

@@ -591,7 +591,7 @@ export function ChatBar({
 
   const key = "stickers:" + user;
   const [custom, setCustom] = useState<string[]>([]),
-    [quote, setQuote] = useState("");
+    [quote, setQuote] = useState(""),[quotedId,quoteId]=useState("");
   useEffect(() => {
     const customKey = "custom-stickers:" + user;
     Store.getItem(customKey)
@@ -601,9 +601,9 @@ export function ChatBar({
       if (k === key) fav(v);
       if (k === customKey) setCustom(v);
     });
-    const y = DeviceEventEmitter.addListener("fixora-quote", ([id, body]) => {
+    const y = DeviceEventEmitter.addListener("fixora-quote", ([id, body, source]) => {
       if (id === thread) {
-        setQuote(body.slice(0, 120));
+        quoteId(source||"");setQuote(body.slice(0,120));
         show(false);
         setTimeout(() => input.current?.focus(), 250);
       }
@@ -720,7 +720,7 @@ export function ChatBar({
             const body = text.trim();
             if (
               body &&
-              (await send(quote ? "> " + quote + "\n" + body : body))
+              (await send(quote&&quotedId?"fxreply:message:"+quotedId+"\n"+body:quote ? "> " + quote + "\n" + body : body))
             ) {
               setQuote("");
               set((old) => (old === text ? "" : old));

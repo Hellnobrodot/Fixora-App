@@ -1,3 +1,4 @@
+import {useAddress} from "../../data/buyerInfo";
 import {PrivatePrice} from "../../components/PrivatePrice"
 import {read,save} from "../../data/device"
 import {BestOffer} from "../../components/BestOffer"
@@ -79,7 +80,7 @@ export default function ProductDetails() {
   const [actionError, setActionError] = useState("");
   const [adding, setAdding] = useState(false);
   const { session } = useAuth();
-  const { value: preference } = usePreference();
+  const {value:preference,ready:walletReady}=usePreference();const address=useAddress(!!preference,walletReady);const setup=preference?"/profile/address":"/profile/payments";
   const [bidSheet, showBid] = useState(false);
   const [bidInput, setBidInput] = useState("");
   const [placingBid, setPlacingBid] = useState(false);
@@ -227,7 +228,7 @@ export default function ProductDetails() {
       setActionError("This product is not available to order yet.");
       return;
     }
-    if(buy&&!preference)return router.push("/profile/payments");setAdding(true);
+    if(buy&&(!preference||!address))return router.push(setup as never);setAdding(true);
     setActionError("");
     try {
       await addCartItem(product.id);
@@ -240,9 +241,9 @@ export default function ProductDetails() {
   };
   const placeBid = async () => {
     if (!session) return router.push("/sign-in" as never);
-    if (!preference) {
+    if (!preference||!address) {
       showBid(false);
-      return router.push("/profile/payments");
+      return router.push(setup as never);
     }
     const amount = Number(bidInput);
     if (!Number.isFinite(amount) || amount <= currentBid) {
@@ -375,7 +376,7 @@ export default function ProductDetails() {
               <View style={styles.titleCopy}>
                 <Text style={styles.name}>{product.name}</Text>
                 {session?.user.id&&session.user.id===product.seller_id&&<Pressable onPress={()=>router.push(("/boost?id="+product.id) as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaSemi",color:colors.blue}}>Boost product</Text></Pressable>}
-                <PrivatePrice key={product.id+session?.user.id} product={product} uid={session?.user.id} ready={!!preference}><Text style={styles.price}>{formattedPrice}</Text></PrivatePrice><WatchButton mode="tags" product={product.id} owner={product.seller_id}/>
+                <PrivatePrice key={product.id+session?.user.id} product={product} uid={session?.user.id} ready={!!preference&&!!address} setup={setup}><Text style={styles.price}>{formattedPrice}</Text></PrivatePrice><WatchButton mode="tags" product={product.id} owner={product.seller_id}/>
               </View>
             </View>
             {(isAuction||product.stock_quantity===0)&&<View style={styles.verified}>
@@ -523,7 +524,7 @@ export default function ProductDetails() {
                 </View>
               ) : null}
             </View>
-            {!isAuction&&product.stock_quantity!==0&&product.seller_id!==session?.user.id&&<BestOffer key={product.id} item={product} signed={!!session} ready={!!preference}/> }<Text style={styles.heading}>About this item</Text>
+            {!isAuction&&product.stock_quantity!==0&&product.seller_id!==session?.user.id&&<BestOffer key={product.id} item={product} signed={!!session} ready={!!preference&&!!address} setup={setup}/> }<Text style={styles.heading}>About this item</Text>
             <Text style={styles.body}>{description}</Text>
             {!!related.length&&<><Text style={styles.heading}>More like this</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12}}>
@@ -584,7 +585,7 @@ export default function ProductDetails() {
               disabled={auctionEnded || !hasAuctionEnd}
               onPress={() => {
                 setActionError("");
-                if(!session)return router.push("/sign-in");if(!preference)return router.push("/profile/payments");showBid(true);
+                if(!session)return router.push("/sign-in");if(!preference||!address)return router.push(setup as never);showBid(true);
               }}
               style={[
                 styles.placeBidButton,
