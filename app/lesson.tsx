@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { Cover, fee } from "../components/Academy";
 import { Pressable } from "../components/TouchFeedback";
 import { Ionicons } from "@expo/vector-icons";
@@ -142,7 +141,7 @@ export default function Lesson() {
               )}
             </Pressable>
           )}
-          <View style={[ui.card, { gap: 14, padding: 19, borderRadius: 24 }]}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+          <View style={[ui.card, { gap: 14, padding: 19, borderRadius: 24 }]}>
             <View style={ui.row}>
               <Pressable
                 accessibilityLabel={

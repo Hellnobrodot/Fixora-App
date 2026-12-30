@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import {Paystack} from "../../components/Paystack";
 import { ShopContact } from "../../components/ShopContact";
 import { Pressable } from "../../components/TouchFeedback";
@@ -146,7 +145,7 @@ export default function Orders() {
               layout={LinearTransition.duration(180)}
               entering={FadeInDown.duration(220).delay(Math.min(4, i) * 40)}
               style={s.card}
-            ><CardBackdrop radius={24} pattern="glass" strength={0.29} />
+            >
               <Pressable
                 disabled={!!purchase}
                 onPress={() =>

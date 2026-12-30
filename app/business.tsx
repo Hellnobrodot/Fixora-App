@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { OrderPager, FilterRail, useSwipe } from "../components/OrderKit";
 import { Pressable } from "../components/TouchFeedback";
 import { useState, useCallback } from "react";
@@ -121,7 +120,7 @@ function Geography({ regions }: { regions: any[] }) {
   const countries = Object.keys(counts).sort((a, b) => counts[b] - counts[a]),
     total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
-    <View style={ui.card}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+    <View style={ui.card}>
       <Text style={ui.meta}>Orders by customer country</Text>
       <Text style={[ui.title, { fontSize: 25 }]}>{total.toLocaleString()}</Text>
       <Svg
@@ -343,7 +342,7 @@ export default function Business() {
           />
         </View>
         {open && (
-          <View style={ui.card}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
+          <View style={ui.card}>
             {[3, 6, 12].map((n) => (
               <Btn
                 light
@@ -374,7 +373,7 @@ export default function Business() {
           <Text style={ui.meta}>Waiting for sales data…</Text>
         ) : mode === "Analytics" ? (
           <>
-            <View style={ui.card}><CardBackdrop radius={20} pattern="orbit" strength={0.29} />
+            <View style={ui.card}>
               <Text style={ui.meta}>
                 {repairs
                   ? "Fixed repairs · quoted value"
@@ -421,7 +420,7 @@ export default function Business() {
                       <Text style={ui.meta}>No matching listings.</Text>
                     )}
                     {products.map((p: any) => (
-                      <View style={ui.card} key={p.id}><CardBackdrop radius={20} pattern="ribbon" strength={0.18} />
+                      <View style={ui.card} key={p.id}>
                         <Pressable
                           style={ui.row}
                           onPress={() =>

@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { useState, useEffect } from "react";
 import { Text, View, TextInput, Alert } from "react-native";
 import { useLocalSearchParams } from "expo-router";
@@ -55,7 +54,7 @@ export default function Boost() {
         <Text>Loading promotions…</Text>
       ) : !item ? (
         <>
-          <View style={[ui.card, { padding: 20, gap: 15 }]}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+          <View style={[ui.card, { padding: 20, gap: 15 }]}>
             <View
               style={{
                 backgroundColor: "#e7edff",
@@ -117,7 +116,7 @@ export default function Boost() {
           </View>
           <Text style={ui.title}>Campaigns</Text>
           {(data.history || []).map((h: any) => (
-            <View key={h.id} style={ui.card}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
+            <View key={h.id} style={ui.card}>
               <Text style={ui.accent}>{h.title}</Text>
               <Text style={ui.meta}>
                 {h.activated
@@ -148,7 +147,7 @@ export default function Boost() {
         </>
       ) : (
         <>
-          <View style={ui.card}><CardBackdrop radius={20} pattern="orbit" strength={0.29} />
+          <View style={ui.card}>
             <Text style={ui.meta}>{item.kind}</Text>
             <Text style={ui.title}>{item.title}</Text>
             <Btn
@@ -162,7 +161,7 @@ export default function Boost() {
             />
           </View>
           {draft ? (
-            <View style={ui.card}><CardBackdrop radius={20} pattern="ribbon" strength={0.18} />
+            <View style={ui.card}>
               <Text style={ui.title}>Review boost</Text>
               <Text>
                 {draft.audience} · {draft.area || "All areas"}
@@ -191,7 +190,7 @@ export default function Boost() {
               <Btn light label="Change settings" onPress={() => review(null)} />
             </View>
           ) : (
-            <View style={ui.card}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+            <View style={ui.card}>
               <View style={ui.row}>
                 <Users />
                 <Text style={ui.title}>Audience</Text>

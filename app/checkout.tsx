@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import {Image} from "../components/DeviceImage"
 import {Safety} from "../components/PurchaseSupport"
 import {KeyboardDock} from "../components/Composer"
@@ -125,7 +124,7 @@ export default function Checkout() {
 
       <Text style={styles.heading}>Delivery address</Text>
       <Text style={styles.intro}>Choose your current location or enter where the seller should deliver your order.</Text>
-      <View style={styles.addressCard}><CardBackdrop radius={22} pattern="glass" strength={0.29} />
+      <View style={styles.addressCard}>
         <View style={styles.inputRow}>
           <Ionicons name="location-outline" size={19} color={colors.blue} />
           <TextInput
@@ -152,7 +151,7 @@ export default function Checkout() {
         <Text style={styles.heading}>Order summary</Text>
         <Text style={styles.itemCount}>{cart.length} {cart.length === 1 ? "item" : "items"}</Text>
       </View>
-      <View style={styles.orderCard}><CardBackdrop radius={22} pattern="silk" strength={0.29} />
+      <View style={styles.orderCard}>
         {cartLoading ? <ActivityIndicator color={colors.blue} style={styles.loading} /> : cart.map(item => {
           const product = item.product;
           const image = product?.image_url || product?.image || product?.image_urls?.[0];

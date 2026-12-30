@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import {CopyId} from "../../components/OrderKit"
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable } from "../../components/TouchFeedback";
@@ -25,7 +24,7 @@ export default function RepairConfirmation() {
     <View style={styles.icon}><Ionicons name={request ? "checkmark" : "time-outline"} size={38} color="#fff" /></View>
     <Text style={styles.heading}>{request ? "Repair request sent" : "Verifying request"}</Text>
     <Text style={styles.sub}>{request ? "The repairer reviews your request first. You’ll approve the quote before handing over your device." : error || "Checking the saved repair request."}</Text>
-    <View style={styles.card}><CardBackdrop radius={16} pattern="glass" strength={0.29} />
+    <View style={styles.card}>
       <Text style={styles.label}>Repairer</Text><Text style={styles.value}>{String(repairer || "Selected repairer")}</Text>
       <Text style={styles.label}>Device</Text><Text style={styles.value}>{String(device || "Selected device")}</Text>
       <Text style={styles.label}>Issue</Text><Text style={styles.value}>{String(issue || "Selected repair issue")}</Text>

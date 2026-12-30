@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { SafeAreaView, Text, View, StyleSheet } from "react-native";
@@ -19,7 +18,7 @@ export default function RepairerDetails(){
     <View style={styles.header}><IconButton name="chevron-back" onPress={()=>router.back()}/><Text style={styles.title}>Repairer</Text><View style={styles.spacer}/></View>
     <View style={styles.avatar}><Ionicons name="construct-outline" size={34} color={colors.ink}/></View>
     <Text style={styles.name}>{repairer.name}</Text><Text style={styles.meta}>★ {repairer.rating} · {repairer.distance} · Verified</Text>
-    <View style={styles.card}><CardBackdrop radius={16} pattern="glass" strength={0.29} /><Text style={styles.label}>About this repairer</Text><Text style={styles.body}>{repairer.about}</Text><Text style={styles.label}>Estimated from</Text><Text style={styles.price}>{repairer.price}</Text></View>
+    <View style={styles.card}><Text style={styles.label}>About this repairer</Text><Text style={styles.body}>{repairer.about}</Text><Text style={styles.label}>Estimated from</Text><Text style={styles.price}>{repairer.price}</Text></View>
     <Pressable style={styles.cta} onPress={()=>router.push("/repair/confirmation" as any)}><Text style={styles.ctaText}>Choose repairer</Text></Pressable>
   </ScrollView></SafeAreaView>
 }

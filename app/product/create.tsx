@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import {ProductGallery} from "../../components/ProductGallery"
 import {Image} from "../../components/DeviceImage"
 import {Dialog as Alert} from "../../components/Dialogs"
@@ -339,7 +338,7 @@ export default function CreateProduct() {
         <A.View
           layout={LinearTransition.duration(180)}
           style={styles.auctionCard}
-        ><CardBackdrop radius={16} pattern="glass" strength={0.29} />
+        >
           <View style={styles.auctionHead}>
             <View style={styles.auctionIcon}>
               <Ionicons name="hammer" size={17} color="#fff" />

@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import {
@@ -212,7 +211,7 @@ function Cards({ children }: { children: React.ReactNode[] }) {
         scrollEventThrottle={32}
       >
         {children.map((c, i) => (
-          <View style={[s.card, { width: w, marginRight: 12 }]} key={i}><CardBackdrop radius={17} pattern="glass" strength={0.29} />
+          <View style={[s.card, { width: w, marginRight: 12 }]} key={i}>
             {c}
           </View>
         ))}
@@ -298,7 +297,7 @@ function Details({
                   s.card,
                   { width: "78%", alignSelf: "center", elevation: 2 },
                 ]}
-              ><CardBackdrop radius={17} pattern="silk" strength={0.29} />
+              >
                 {r.media && (
                   <MediaPreview
                     uri={r.media}
@@ -323,7 +322,7 @@ function Details({
                   ["Views", r.views],
                   ["Engagement", total],
                 ].map(([name, num]) => (
-                  <View key={name} style={[s.card, { flex: 1 }]}><CardBackdrop radius={17} pattern="orbit" strength={0.29} />
+                  <View key={name} style={[s.card, { flex: 1 }]}>
                     <Text style={s.small}>{name}</Text>
                     <Text style={[s.h, { marginTop: 6 }]}>{num}</Text>
                   </View>
@@ -335,7 +334,7 @@ function Details({
               </Text>
               <Chart r={r} />
               <Text style={s.h}>Where your views came from</Text>
-              <View style={s.card}><CardBackdrop radius={17} pattern="ribbon" strength={0.18} />
+              <View style={s.card}>
                 {!r.views ? (
                   <Text style={s.copy}>No recorded views yet.</Text>
                 ) : (
@@ -379,7 +378,7 @@ function Details({
                 </View>
               ))}
               <Text style={s.h}>Reactions</Text>
-              <View style={[s.card, s.row, { gap: 10 }]}><CardBackdrop radius={17} pattern="glass" strength={0.29} />
+              <View style={[s.card, s.row, { gap: 10 }]}>
                 <Icon name="heart" color={colors.accent} size={26} />
                 <Text style={[s.bold, { flex: 1 }]}>Likes</Text>
                 <Text style={s.bold}>{r.likes}</Text>

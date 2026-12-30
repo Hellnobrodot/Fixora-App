@@ -130,7 +130,7 @@ export function Banner({
         },
       ]}
       onPress={press}
-    ><CardBackdrop radius={14} pattern="ribbon" strength={0.42} />
+    >{image === 0 && <CardBackdrop radius={14} pattern="ribbon" strength={0.42} />}
       <View style={{ flex: 1, gap: 5 }}>
         <Text style={s.bold}>{title}</Text>
         <Text style={s.small}>{copy}</Text>
@@ -223,7 +223,7 @@ export function StudioHome({
       </View>
       {live ? (
         <>
-          <View style={s.card}><CardBackdrop radius={14} pattern="silk" strength={0.29} />
+          <View style={s.card}>
             <StudioArt name="classes" size={185} />
             <Text style={s.title}>Live center</Text>
             <Text style={s.small}>
@@ -243,7 +243,7 @@ export function StudioHome({
                 s.card,
                 { flexDirection: "row", alignItems: "center", gap: 12 },
               ]}
-            ><CardBackdrop radius={14} pattern="orbit" strength={0.29} />
+            >
               <Thumb
                 active
                 item={d.top.find((x: any) => x.media_urls?.length)}
@@ -259,7 +259,7 @@ export function StudioHome({
               <Icon name="chevron-forward" size={17} />
             </Pressable>
           )}
-          <View style={s.card}><CardBackdrop radius={14} pattern="ribbon" strength={0.18} />
+          <View style={s.card}>
             {section("Monetization", "Monetization")}
             <View style={{ flexDirection: "row", gap: 9 }}>
               {[
@@ -346,7 +346,7 @@ export function StudioHome({
             copy="Share your work and see how it performs."
             press={() => open("Promote")}
           />
-          <View style={s.card}><CardBackdrop radius={14} pattern="glass" strength={0.29} />
+          <View style={s.card}>
             {section("Inspiration", "Inspiration")}
             <View style={{ flexDirection: "row", gap: 6 }}>
               {["Topics", "Posts", "Creators"].map((x, i) => (
@@ -417,7 +417,7 @@ export function StudioHome({
             )}
             {!topics.length && <Scene name="posts" />}
           </View>
-          <View style={s.card}><CardBackdrop radius={14} pattern="silk" strength={0.29} />
+          <View style={s.card}>
             <Text style={s.bold}>More tools</Text>
             <View
               style={{
@@ -441,7 +441,7 @@ export function StudioHome({
                   ["lock-closed", "Security", "Security and permissions"],
                 ] as const
               ).map(([icon, t, path]) => (
-                <Pressable key={t} style={s.tool} onPress={() => open(path)}><CardBackdrop radius={10} pattern="orbit" strength={0.29} />
+                <Pressable key={t} style={s.tool} onPress={() => open(path)}>
                   <Icon name={icon} size={17} />
                   <Text numberOfLines={1} adjustsFontSizeToFit style={s.label}>
                     {t}
@@ -450,7 +450,7 @@ export function StudioHome({
               ))}
             </View>
           </View>
-          <View style={s.card}><CardBackdrop radius={14} pattern="ribbon" strength={0.18} />
+          <View style={s.card}>
             {section("Fixora Academy", "/learn")}
             <ScrollView
               horizontal

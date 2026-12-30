@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { View, Text, Dimensions, AppState } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -72,7 +71,7 @@ export function Sponsored() {
                 : "/lesson?id=") + ad.id) as never,
           );
         }}
-      ><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+      >
         {!!ad.cover && (
           <MediaPreview
             uri={ad.cover}

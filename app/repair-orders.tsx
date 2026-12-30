@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { exportReport } from "../components/RepairReport";
 import { Pressable } from "../components/TouchFeedback";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -120,7 +119,7 @@ export default function Repairs() {
           <>
             {!!error && <Text style={ui.meta}>{error}</Text>}
             {!visible.length && (
-              <View style={[ui.card, { alignItems: "center" }]}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+              <View style={[ui.card, { alignItems: "center" }]}>
                 <Scene name="repair" width={140} />
                 <Text style={ui.meta}>
                   {!cached
@@ -144,7 +143,7 @@ export default function Repairs() {
                 other = pro ? r.customer : r.provider,
                 o = r.service_offers;
               return (
-                <View key={r.id} style={ui.card}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
+                <View key={r.id} style={ui.card}>
                   <Pressable
                     style={{ gap: 8 }}
                     onPress={() =>

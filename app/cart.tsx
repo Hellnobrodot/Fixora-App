@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import {useCachedRows} from "../data/screenCache"
 import {Image} from "../components/DeviceImage"
 import { Scene } from "../components/Scene";
@@ -268,7 +267,7 @@ export default function Cart() {
                 </View>
               );
             })}
-            <View style={s.summary}><CardBackdrop radius={22} pattern="glass" strength={0.29} />
+            <View style={s.summary}>
               <View>
                 <Text style={s.summaryLabel}>Subtotal</Text>
                 <Text style={s.summaryValue}>{formatPrice(total)}</Text>

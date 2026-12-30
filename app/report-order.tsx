@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useState, useEffect } from "react";
@@ -61,7 +60,7 @@ export default function Report() {
   return (
     <Page title={done ? "Report submitted" : "Order support"}>
       {cases.map((c) => (
-        <View key={c.id} style={ui.card}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+        <View key={c.id} style={ui.card}>
           <Text style={ui.accent}>
             {c.status} · {new Date(c.created_at).toLocaleDateString()}
           </Text>
@@ -74,7 +73,7 @@ export default function Report() {
         </View>
       ))}
       {!done && (
-        <View style={ui.card}><CardBackdrop radius={20} pattern="silk" strength={0.29} />
+        <View style={ui.card}>
           <Text style={ui.title}>What happened?</Text>
           <View style={ui.wrap}>
             {[

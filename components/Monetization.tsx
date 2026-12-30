@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { useState, useCallback } from "react";
 import { Text, View, StyleSheet, ActivityIndicator, Alert } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -64,7 +63,6 @@ export function Monetization() {
         borderRadius: 16,
       }}
     >
-      <CardBackdrop radius={16} pattern="glass" strength={0.22} />
       <Text
         style={{ fontFamily: "JakartaSemi", color: "#484b54", fontSize: 16 }}
       >
@@ -101,7 +99,7 @@ export function Monetization() {
             )
           }
           style={[s.banner, { backgroundColor: bg }]}
-        ><CardBackdrop radius={15} pattern="ribbon" strength={0.42} />
+        >
           <Text style={[s.label, { flex: 1 }]}>{title}</Text>
           <StudioArt name={name} size={111} />
         </Pressable>

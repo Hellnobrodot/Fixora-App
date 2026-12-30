@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { useState, useCallback } from "react";
 import { Text, View, ScrollView } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -95,7 +94,7 @@ export function CourseCard({
     <Pressable
       onPress={() => router.push(("/lesson?id=" + x.id) as never)}
       style={[ui.card, { width: wide ? 215 : "48.5%", padding: 9, gap: 7, marginBottom: 9, overflow: "hidden" }]}
-    ><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+    >
       <Cover item={x} />
       <Text
         style={{ fontFamily: "JakartaSemi", fontSize: 14, color: "#141414" }}

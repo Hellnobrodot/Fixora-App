@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import {Btn} from "./OrderKit"
 import { Thumb } from "./StudioMedia";
 import { StudioArt } from "./StudioArt";
@@ -106,7 +105,7 @@ export function Promote() {
       key={stage}
       entering={FadeInDown.duration(220)}
       style={s.panel}
-    ><CardBackdrop radius={22} pattern="glass" strength={0.29} />
+    >
       {stage === 0 && (
         <View
           style={{

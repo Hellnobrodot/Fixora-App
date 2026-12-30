@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { Page } from "./OrderKit";
 import { Monetization } from "./Monetization";
 import { MediaPager } from "./MediaPager";
@@ -217,7 +216,7 @@ export function Studio({
     </Pressable>
   );
   const panel = (title: string, body: any) => (
-    <Motion.View entering={FadeInDown.duration(220)} style={s.card}><CardBackdrop radius={14} pattern="glass" strength={0.29} />
+    <Motion.View entering={FadeInDown.duration(220)} style={s.card}>
       <Text style={s.h}>{title}</Text>
       {body}
     </Motion.View>
@@ -277,7 +276,7 @@ export function Studio({
     );
   };
   const summary = (
-    <View style={s.card}><CardBackdrop radius={14} pattern="silk" strength={0.29} />
+    <View style={s.card}>
       <Pressable
         disabled={!home}
         onPress={() => open("Analytics")}
@@ -335,7 +334,6 @@ export function Studio({
                   }
             }
           >
-            {!home && <CardBackdrop radius={10} pattern={i % 2 ? "glass" : "silk"} />}
             <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
               {label}
             </Text>
@@ -437,7 +435,7 @@ export function Studio({
             s.card,
             { alignItems: "center", gap: 12, paddingVertical: 24 },
           ]}
-        ><CardBackdrop radius={14} pattern="orbit" strength={0.29} />
+        >
           <StudioArt name="classes" size={200} />
           <Text style={s.number}>Live analytics</Text>
           <Text style={s.meta}>Review past broadcasts and peak viewers.</Text>
@@ -656,7 +654,7 @@ export function Studio({
             pro={false}
             open={open}
             summary={
-              <View style={s.card}><CardBackdrop radius={14} pattern="ribbon" strength={0.18} />
+              <View style={s.card}>
                 <Text style={s.h}>Analytics</Text>
                 <View
                   style={{

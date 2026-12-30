@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import {useCachedRows} from "../../data/screenCache"
 import {Image} from "../../components/DeviceImage"
 import {Places} from "../../components/Places"
@@ -242,7 +241,7 @@ export default function MatchedRepairers() {
               disabled={Boolean(busyId)}
               onPress={() => submitRequest(item)}
               style={({ pressed }) => [s.repairerCard, pressed && s.pressed]}
-            ><CardBackdrop radius={16} pattern="glass" strength={0.29} />
+            >
               {avatar ? (
                 <Image source={{ uri: avatar }} style={s.profileImage} />
               ) : (

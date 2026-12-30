@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import {ShopMenu} from "../components/ShopMenu"
 import {read,save as snapshot,currentAccount} from "../data/device"
 import {useCachedRows} from "../data/screenCache"
@@ -127,7 +126,7 @@ export default function VendorShop() {
     <View style={{ flex: 1 }}><Text style={styles.productName}>{order.order_number || "Order"}</Text><Text style={styles.copy} numberOfLines={1}>{order.items?.map((item: any) => item.product_name).join(", ") || "Product order"}</Text></View>
     <Text style={styles.orderStatus}>{String(order.status || "new").replace(/_/g, " ")}</Text>
   </Pressable>);
-  const addProductButton = <Pressable onPress={addProduct} style={({ pressed }) => [styles.addProductHero, pressed && styles.pressed]}><CardBackdrop radius={16} pattern="glass" strength={0.14} />
+  const addProductButton = <Pressable onPress={addProduct} style={({ pressed }) => [styles.addProductHero, pressed && styles.pressed]}>
     <View style={styles.addProductIcon}><Ionicons name="add" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={styles.addProductTitle}>Add product</Text><Text style={styles.addProductCopy}>{shop?.id ? "Create a fixed-price or auction listing" : "Save your shop profile to start listing"}</Text></View>
   </Pressable>;
 
@@ -135,14 +134,14 @@ export default function VendorShop() {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={styles.title}>{screenTitle}</Text><ShopMenu/></View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {activeSection === "balance" ? <SellerBalance shop={name || application?.business_name || "Seller"}/> : activeSection === "orders" ? <View style={styles.activitySection}><CardBackdrop radius={17} pattern="silk" strength={0.29} />
+      {activeSection === "balance" ? <SellerBalance shop={name || application?.business_name || "Seller"}/> : activeSection === "orders" ? <View style={styles.activitySection}>
         <View style={styles.activityHeading}><Text style={styles.heading}>Order activity</Text><Text style={styles.copy}>{orderCount} orders</Text></View>
-        <View style={styles.periodGrid}>{[["This week", countOrdersSince(weekStart)], ["This month", countOrdersSince(monthStart)], ["This year", countOrdersSince(yearStart)]].map(([label, value]) => <View key={String(label)} style={styles.periodCard}><CardBackdrop radius={12} pattern="orbit" strength={0.29} /><Text style={styles.periodValue}>{value}</Text><Text style={styles.periodLabel}>{label}</Text></View>)}</View>
+        <View style={styles.periodGrid}>{[["This week", countOrdersSince(weekStart)], ["This month", countOrdersSince(monthStart)], ["This year", countOrdersSince(yearStart)]].map(([label, value]) => <View key={String(label)} style={styles.periodCard}><Text style={styles.periodValue}>{value}</Text><Text style={styles.periodLabel}>{label}</Text></View>)}</View>
         <Text style={styles.sourceNote}>Order source is not stored in the current order data.</Text>
         {orderRows.length ? orderRows : <Text style={styles.empty}>No order activity yet.</Text>}
       </View> : activeSection === "products" ? <>
         {addProductButton}
-        <View style={styles.dashboardGrid}><View style={styles.metricTile}><CardBackdrop radius={16} pattern="ribbon" strength={0.18} /><View style={styles.metricIcon}><Ionicons name="cube-outline" size={17} color={colors.ink} /></View><Text style={styles.metricLabel}>Products</Text><Text style={styles.metricValue}>{products.length}</Text><Text style={styles.metricHint}>{products.filter(item => item.is_active).length} published</Text></View><View style={styles.metricTile}><CardBackdrop radius={16} pattern="glass" strength={0.29} /><View style={styles.metricIcon}><Ionicons name="receipt-outline" size={17} color={colors.ink} /></View><Text style={styles.metricLabel}>Orders</Text><Text style={styles.metricValue}>{orderCount}</Text><Text style={styles.metricHint}>From your listings</Text></View></View>
+        <View style={styles.dashboardGrid}><View style={styles.metricTile}><View style={styles.metricIcon}><Ionicons name="cube-outline" size={17} color={colors.ink} /></View><Text style={styles.metricLabel}>Products</Text><Text style={styles.metricValue}>{products.length}</Text><Text style={styles.metricHint}>{products.filter(item => item.is_active).length} published</Text></View><View style={styles.metricTile}><View style={styles.metricIcon}><Ionicons name="receipt-outline" size={17} color={colors.ink} /></View><Text style={styles.metricLabel}>Orders</Text><Text style={styles.metricValue}>{orderCount}</Text><Text style={styles.metricHint}>From your listings</Text></View></View>
         <View style={styles.sectionHead}><View><Text style={styles.heading}>Your products</Text><Text style={styles.copy}>Manage your marketplace listings.</Text></View><Text style={styles.productCount}>{products.length} total</Text></View>
         {products.map(product => <Pressable key={product.id} onPress={() => router.push(`/product/${product.id}` as never)} style={styles.productRow}>
           {product.image_urls?.[0] ? <Image source={{ uri: product.image_urls[0] }} style={styles.productImage} /> : <View style={[styles.productImage, styles.bannerPlaceholder]}><Ionicons name="cube-outline" size={20} color={colors.muted} /></View>}

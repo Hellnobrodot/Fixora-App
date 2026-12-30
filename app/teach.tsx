@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../components/CardBackdrop";
 import { useEffect, useState } from "react";
 import { Text, TextInput, View, Alert } from "react-native";
 import { useRouter } from "expo-router";
@@ -102,7 +101,7 @@ export default function Teach() {
             : "An approved seller or repairer account is required."}
         </Text>
       ) : (
-        <View style={ui.card}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+        <View style={ui.card}>
           <View style={ui.row}>
             <Btn label="Course" light={scheduled} onPress={() => plan(false)} />
             <Btn label="Class" light={!scheduled} onPress={() => plan(true)} />

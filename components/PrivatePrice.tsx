@@ -1,4 +1,3 @@
-import { CardBackdrop } from "./CardBackdrop";
 import { useCallback, useState } from "react";
 import { View, Text, TextInput, Alert } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -110,7 +109,7 @@ export function PrivatePrice({
         {result.views} views · {result.visitors} visitors · {result.likes} likes
       </Text>
       {result.leads?.map((v: any) => (
-        <View key={v.id} style={[ui.card, { marginTop: 8 }]}><CardBackdrop radius={20} pattern="glass" strength={0.29} />
+        <View key={v.id} style={[ui.card, { marginTop: 8 }]}>
           <Text style={ui.accent}>A shopper returned · {v.visits} views</Text>
           {v.price ? (
             <Text style={ui.meta}>

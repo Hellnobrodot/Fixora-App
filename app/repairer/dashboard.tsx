@@ -1,4 +1,3 @@
-import { CardBackdrop } from "../../components/CardBackdrop";
 import { Logo } from "../../components/DeviceField";
 import { Scene } from "../../components/Scene";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -213,7 +212,7 @@ export default function RepairerDashboard() {
                 " fixed. Show active jobs"
               }
               onPress={() => swipe.move(swipe.items.indexOf("Active"))}
-            ><CardBackdrop radius={21} pattern="glass" strength={0.14} />
+            >
               <View pointerEvents="none" style={styles.art}>
                 <Scene name="repair" width={98} />
               </View>
@@ -238,7 +237,7 @@ export default function RepairerDashboard() {
                 accessibilityRole="button"
                 onPress={() => router.push("/repair-orders?work=1" as never)}
                 style={styles.metric}
-              ><CardBackdrop radius={16} pattern="silk" strength={0.29} />
+              >
                 <Ionicons name="time-outline" size={20} color={blue} />
                 <View style={styles.metricBody}>
                   <Text style={styles.caption}>Pending</Text>
@@ -246,7 +245,7 @@ export default function RepairerDashboard() {
                 </View>
                 <Ionicons name="chevron-forward" size={14} color="#8795AC" />
               </Pressable>
-              <View style={styles.metric}><CardBackdrop radius={16} pattern="orbit" strength={0.29} />
+              <View style={styles.metric}>
                 <Ionicons name="star-outline" size={20} color={blue} />
                 <View style={styles.metricBody}>
                   <Text style={styles.caption}>Rating</Text>
@@ -345,7 +344,7 @@ export default function RepairerDashboard() {
                       onPress={() =>
                         router.push(("/repair-orders?id=" + job.id) as never)
                       }
-                    ><CardBackdrop radius={18} pattern="ribbon" strength={0.18} />
+                    >
                       <View style={styles.thumb}>
                         <Logo
                           label={brand || category || "Device"}
