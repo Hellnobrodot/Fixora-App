@@ -1,0 +1,31 @@
+name: Brelap delivery
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, deliver]
+        default: check
+permissions:
+  contents: read
+concurrency:
+  group: brelap-delivery
+  cancel-in-progress: false
+jobs:
+  delivery:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            supabase/templates
+      - run: python3 scripts/deliver-email.py ${{ inputs.mode == 'check' && '--check' || '' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          BUSINESS_ADDRESS: ${{ vars.BRELAP_BUSINESS_ADDRESS }}

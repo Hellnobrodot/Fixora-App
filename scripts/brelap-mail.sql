@@ -1,0 +1,31 @@
+begin;
+do $$
+declare a uuid; b uuid; j uuid; r public.repair_requests; x private.brelap_mail;
+begin
+ select id into a from public.profiles where username='testeraab92e';
+ select id into b from public.profiles where username='fixora_repair_test';
+ assert a is not null and b is not null;
+ assert not public.valid_listing_details('{"Model":"iPhone 18","Storage":"128GB"}');
+ assert public.valid_listing_details('{"Model":"iPhone 18","Storage":"256GB"}');
+ perform private.enqueue_brelap(a,'request','test-event','/repair');
+ perform private.enqueue_brelap(a,'request','test-event','/repair');
+ assert (select count(*) from private.brelap_mail where member=a and event_key='test-event')=1;
+ insert into public.email_choices(member,promotions) values(a,true) on conflict(member) do update set promotions=true;
+ assert exists(select from private.brelap_mail where member=a and template='welcome');
+ select * into x from private.brelap_mail where member=a and template='welcome';
+ assert public.brelap_email_link(x.id,'open') is null;
+ update private.brelap_mail set lease=gen_random_uuid() where id=x.id;
+ assert public.brelap_email_link(x.id,'open')='/profile';
+ assert public.brelap_email_link(x.id,'unsubscribe')='unsubscribed';
+ assert exists(select from private.brelap_mail where id=x.id and stopped);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.repair_requests(customer_id,repairer_id,issue,device_category) values(a,b,'Battery','Phone') returning id into j;
+ assert exists(select from private.brelap_mail where member=b and event_key=j::text and template='request');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform public.repair_step(j,'accepted');
+ perform public.repair_step(j,'quoted',300);
+ assert exists(select from private.brelap_mail where member=a and event_key like j::text||'%' and template='quote');
+ perform private.mail_due();
+ perform private.claim_mail(false);
+end $$;
+rollback;
