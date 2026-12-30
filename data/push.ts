@@ -1,7 +1,11 @@
+import { compact, enablePreviews } from "./pushPreview";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { NativeModules, Platform } from "react-native";
 import { supabase } from "../supabase";
+import Storage from "@react-native-async-storage/async-storage";
+const registrationKey = "fixora.notification.registration";
+let generation=0;
 let token = "";
 export function nativePush(): typeof import("expo-notifications") | null {
   if (
@@ -13,8 +17,15 @@ export function nativePush(): typeof import("expo-notifications") | null {
   return require("expo-notifications");
 }
 export async function registerPush(uid: string, ask = false) {
+  const start=generation;
   const api = nativePush();
   if (!api) return false;
+  if(compact) api.setNotificationHandler({
+    handleNotification:async n=>{
+      const ring=!!n.request.content.data?.callId;
+      return {shouldShowBanner:ring,shouldShowList:ring,shouldPlaySound:ring,shouldSetBadge:false};
+    }
+  });
   await api.setNotificationChannelAsync("incoming-calls", {
     name: "Incoming calls",
     importance: api.AndroidImportance.MAX,
@@ -22,7 +33,7 @@ export async function registerPush(uid: string, ask = false) {
     vibrationPattern: [0, 600, 250, 600],
   });
   await api.setNotificationChannelAsync("activity", {
-    name: "Fixora activity",
+    name: "Fixora activity", sound:"default",
     importance: api.AndroidImportance.HIGH,
   });
   await Promise.all([
@@ -38,7 +49,10 @@ export async function registerPush(uid: string, ask = false) {
   ]).catch(() => console.warn("Notification actions unavailable"));
   let { granted, status } = await api.getPermissionsAsync();
   if (!granted && (ask || status === "undetermined")) granted = (await api.requestPermissionsAsync()).granted;
-  if (!granted) return false;
+  if (!granted) {
+    await unregisterPush();
+    return false;
+  }
   const value = (
     await api.getExpoPushTokenAsync({
       projectId: Constants.expoConfig?.extra?.eas?.projectId,
@@ -46,20 +60,35 @@ export async function registerPush(uid: string, ask = false) {
   ).data;
   if ((await supabase.auth.getSession()).data.session?.user.id !== uid)
     return false;
-  const { error } = await supabase.rpc("set_fixora_push", {
-    device_token: value,
-    enabled: true,
+  const preview = await enablePreviews(api).catch(()=>false);
+  if ((await supabase.auth.getSession()).data.session?.user.id !== uid) return false;
+  if (start!==generation) return false;
+  const prior=token || await Storage.getItem(registrationKey);
+  if(start!==generation) return false;
+  const { error } = await supabase.rpc("fixora_register_phone", {
+    device_token: value, compact, preview,
   });
   if (error) throw error;
+  if(start!==generation) {
+    await supabase.rpc("set_fixora_push",{device_token:value,enabled:false});
+    return false;
+  }
   token = value;
+  await Storage.setItem(registrationKey, value);
+  if(prior && prior!==value) await supabase.rpc("set_fixora_push",{device_token:prior,enabled:false});
   return true;
 }
 export async function unregisterPush() {
+  generation++;
+  token ||= await Storage.getItem(registrationKey) || "";
   if (token) {
     const { error } = await supabase.rpc("set_fixora_push", {
       device_token: token,
       enabled: false,
     });
-    if (!error) token = "";
+    if (!error) {
+      token = "";
+      await Storage.removeItem(registrationKey);
+    }
   }
 }

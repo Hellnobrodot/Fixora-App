@@ -146,6 +146,7 @@ export function Calls({ children }: React.PropsWithChildren) {
       const action = response.actionIdentifier;
       if (action === "fxAnswer" || action === "fxDecline")
         request({id,accept:action === "fxAnswer"});
+      void api?.dismissNotificationAsync(response.notification.request.identifier).catch(()=>{});
       void api?.clearLastNotificationResponseAsync();
       check();
     };
@@ -208,7 +209,13 @@ export function Calls({ children }: React.PropsWithChildren) {
     return () => {
       clearInterval(poll);
       clearTimeout(timer);
-      if (!outgoing) Vibration.cancel();
+      if (!outgoing) {
+        Vibration.cancel();
+        const api=nativePush();
+        if(api) void api.getPresentedNotificationsAsync().then(list=>Promise.all(list
+          .filter(n=>n.request.content.data?.callId===call.id)
+          .map(n=>api.dismissNotificationAsync(n.request.identifier)))).catch(()=>{});
+      }
     };
   }, [call, outgoing, update, sync]);
   useEffect(() => {

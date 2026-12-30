@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import { Pin } from "lucide-react-native";
 import { usePinChoice, PinnedLine } from "./PinChoice";
 import { useGroupLock } from "./GroupLock";
@@ -119,6 +120,14 @@ function Groups({
   active: boolean;
 }) {
   const [room, setRoom] = useState<Group>();
+  const {group:linkedRoom}=useLocalSearchParams<{group?:string}>();
+  const opened=useRef("");
+  function focusLinked(rows:Group[]) {
+    if(!active || !linkedRoom || opened.current===linkedRoom) return;
+    opened.current=linkedRoom;
+    const item=rows.find(g=>g.id===linkedRoom);
+    if(item && !item.pending) setRoom(item);
+  }
   useEffect(() => {
     if (!active || room || !close) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -131,6 +140,7 @@ function Groups({
     <View style={s.root}>
       <Panel
         key={room?.id || "list"}
+        focusLinked={focusLinked}
         {...{ uid, room, setRoom, close }}
         leave={() => setRoom(undefined)}
       />
@@ -138,6 +148,7 @@ function Groups({
   );
 }
 function Panel({
+  focusLinked,
   uid,
   room,
   close,
@@ -147,6 +158,7 @@ function Panel({
   uid: string;
   room?: Group;
   close?: () => void;
+  focusLinked:(rows:Group[])=>void;
   setRoom: (g: Group) => void;
   leave: () => void;
 }) {
@@ -161,6 +173,7 @@ function Panel({
     return () => sub.remove();
   }, [room, lock.ids, leave]);
   const [groups, setGroups] = useState<Group[]>([]);
+  useEffect(()=>{ if (!room && lock.ready && groups.length) focusLinked(groups.filter(g=>lock.open || !lock.ids.includes(g.id))); },[room,groups,lock.ready,lock.open,lock.ids,focusLinked]);
   const [creating, create] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -189,7 +202,7 @@ function Panel({
         cursor,
       );
       if (token !== generation.current) return;
-      if (!id) setGroups(result);
+      if (!id) { setGroups(result); }
       else {
         const page: Page = result;
         setEpoch(page.version);

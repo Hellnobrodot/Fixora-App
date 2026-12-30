@@ -303,7 +303,8 @@ function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; 
 }
 export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef,direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {stories?:CommunityStory[];seeStory?:(x:CommunityStory)=>void;addStory?:()=>void;groupCount?:number;backRef?:{current:(()=>boolean)|null};direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
   const slide = useRef(new Animated.Value(direct?0:1)).current;
-  const [tab,changeTab]=useState<"Chats"|"Groups"|"Calls"|"Menu">("Chats")
+  const {group:linkedRoom}=useLocalSearchParams<{group?:string}>()
+  const [tab,changeTab]=useState<"Chats"|"Groups"|"Calls"|"Menu">(linkedRoom?"Groups":"Chats")
   const [selected, setSelected] = useState<string | null>(initialSelected);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const user=useAuth().session?.user.id||"";
@@ -675,7 +676,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const [commenterAvatar, setCommenterAvatar] = useState(() => getStoredProfile().avatarUrl || "");
   const chatBack=useRef<(()=>boolean)|null>(null)
   const [messagesOpen, setMessagesOpen] = useState(false);
-  const entry=useLocalSearchParams<{compose?:string;conversation?:string;post?:string}>()
+  const entry=useLocalSearchParams<{compose?:string;conversation?:string;post?:string;group?:string}>()
   const [linkedPost,setLinkedPost]=useState<any>()
   const [excluded,exclude]=useState(new Set<string>())
   useFocusEffect(useCallback(()=>{
@@ -692,6 +693,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
    return()=>{current=false}
   },[entry.post,session?.user.id]))
   const [composeOpen,setComposeOpen]=useState(entry.compose==="1");
+  useEffect(()=>{if(entry.group)setMessagesOpen(true)},[entry.group]);
   useEffect(()=>{if(entry.conversation){setInitialMessageRecipient(entry.conversation);setMessagesOpen(true)}},[entry.conversation]);
   const motion=useComposeMotion();
   const [searchOpen, setSearchOpen] = useState(false);

@@ -12,6 +12,8 @@ export type Notice = {
 export function target(n: Notice) {
   const id = encodeURIComponent(n.entity_id || "");
   switch (n.entity_type) {
+    case "course": return "/lesson?id=" + id;
+    case "service": return "/services-manage?id=" + id;
     case "support_order":
     case "support_repair":
     case "support_delivery":

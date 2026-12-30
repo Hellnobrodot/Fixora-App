@@ -75,12 +75,37 @@ export function Alerts() {
       )
       .subscribe();
     const api = nativePush();
-    void registerPush(uid).catch(() => {});
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempts=0;
+    let running=false;
+    const refreshPhone = async () => {
+      if(!live || !api || running) return;
+      running=true;
+      clearTimeout(retry);
+      try {
+        await registerPush(uid);
+        attempts=0;
+      } catch {
+        if(live && attempts < 4) retry=setTimeout(refreshPhone,5000*2**attempts++);
+      } finally { running=false; }
+    };
+    void refreshPhone();
+    const resume=AppState.addEventListener("change", state=>{
+      if(state==="active") void refreshPhone();
+    });
     let last = "";
     const handle = async (
       r: import("expo-notifications").NotificationResponse | null,
     ) => {
-      const id = r?.notification.request.content.data.notificationId;
+      const payload = r?.notification.request.content.data;
+      if (live && payload?.recipient === uid && typeof payload.room === "string" && /^[0-9a-f-]{36}$/.test(payload.room)) {
+        if(last === r?.notification.request.identifier) return;
+        last = r!.notification.request.identifier;
+        void api?.clearLastNotificationResponseAsync();
+        router.push(("/community?group=" + payload.room) as never);
+        return;
+      }
+      const id = payload?.notificationId;
       if (typeof id !== "string" || id === last) return;
       last = id;
       const { data } = await supabase
@@ -118,7 +143,7 @@ export function Alerts() {
     };
     const taps = api?.addNotificationResponseReceivedListener(handle);
     const refresh = api?.addPushTokenListener(() => {
-      void registerPush(uid).catch(() => {});
+      void refreshPhone();
     });
     if (api)
       void api
@@ -127,6 +152,8 @@ export function Alerts() {
         .catch(() => {});
     return () => {
       live = false;
+      clearTimeout(retry);
+      resume.remove();
       taps?.remove();
       refresh?.remove();
       void supabase.removeChannel(channel);
