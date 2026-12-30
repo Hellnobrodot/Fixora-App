@@ -1,6 +1,7 @@
-import {useCachedRows} from "../../data/screenCache"
-import {Image} from "../../components/DeviceImage"
-import {Places} from "../../components/Places"
+import { workshops } from "../../data/workshops";
+import { useCachedRows } from "../../data/screenCache";
+import { Image } from "../../components/DeviceImage";
+import { Places } from "../../components/Places";
 import { Scene } from "../../components/Scene";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +10,6 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
-
   StyleSheet,
   Text,
   TextInput,
@@ -33,7 +33,25 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [allRepairers, setRepairers,cached,uid] = useCachedRows<any>("repairers");const repairers=allRepairers.filter(r=>uid && (r.user_id||r.profile?.id||r.id)!==uid);
+  const [allRepairers, setRepairers, cached, uid] =
+    useCachedRows<any>("repairers");
+  const [query, search] = useState("");
+  const [problem, describe] = useState("");
+  const [selected, pick] = useState("");
+  const repairers = [...allRepairers, ...workshops(uid)]
+    .filter((r: any) =>
+      [
+        r.business_name,
+        r.profile?.full_name,
+        r.service_area,
+        r.services,
+        r.description,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    )
+    .filter((r) => uid && (r.user_id || r.profile?.id || r.id) !== uid);
   const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -85,7 +103,7 @@ export default function MatchedRepairers() {
       setError("Choose a different repairer for this request.");
       return;
     }
-    setBusyId(repairerId);
+    setBusyId(String(repairer.listing || repairerId));
     setError("");
     try {
       const request = await createRepairRequest({
@@ -93,15 +111,22 @@ export default function MatchedRepairers() {
         device_category: String(category || "Phone"),
         device_brand: String(brand || "Other"),
         device_model: String(model || "Not specified"),
-        issue: String(issue || "Device repair"),
-        issue_details: String(issueDetails || "").trim() || undefined,
+        issue: String(issue || problem.trim() || "Device repair"),
+        issue_details:
+          [
+            repairer.listing &&
+              repairer.business_name + " · " + repairer.service_area,
+            issueDetails,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined,
         address: address.trim() || undefined,
       });
       router.replace({
         pathname: "/repair/confirmation",
         params: {
           requestId: String(request.id),
-          issue: String(issue || "Device repair"),
+          issue: String(issue || problem.trim() || "Device repair"),
           repairer:
             repairer.business_name ||
             repairer.profile?.full_name ||
@@ -129,7 +154,7 @@ export default function MatchedRepairers() {
         <View style={s.topBar}>
           <IconButton name="chevron-back" onPress={() => router.back()} />
           <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "800" }}>
-            Approved repairers
+            Find a repairer
           </Text>
           <View style={s.spacer} />
         </View>
@@ -159,7 +184,7 @@ export default function MatchedRepairers() {
               marginTop: 5,
             }}
           >
-            Choose a listed repairer to submit your request.
+            Select a workshop, then send your request for a quote.
           </Text>
         </View>
         <Text
@@ -171,9 +196,10 @@ export default function MatchedRepairers() {
             marginBottom: 7,
           }}
         >
-          Repair location (optional)
+          Your area (optional)
         </Text>
-<Places select={setAddress}/>        <TextInput
+        <Places select={setAddress} />{" "}
+        <TextInput
           value={address}
           onChangeText={setAddress}
           placeholder="Area or address"
@@ -198,34 +224,34 @@ export default function MatchedRepairers() {
             {error}
           </Text>
         )}
-        {!loading && !error && repairers.length === 0 && (
-          <View
-            style={{
-              alignItems: "center",
-              padding: 20,
-              marginTop: 18,
-              borderRadius: 18,
-              backgroundColor: colors.soft,
-            }}
-          >
-            <Scene name="repair" />
-            <Text style={s.resultsTitle}>No approved repairers available</Text>
-            <Text
-              style={{
-                fontFamily: "JakartaSemi",
-                color: colors.muted,
-                fontSize: 14,
-                lineHeight: 21,
-                marginTop: 5,
-              }}
-            >
-              There are no approved repairer profiles to show right now.
-            </Text>
-          </View>
+        {!issue && (
+          <TextInput
+            style={field}
+            value={problem}
+            onChangeText={describe}
+            placeholder="What needs fixing?"
+            maxLength={180}
+          />
+        )}
+        <TextInput
+          style={field}
+          placeholder="Search area, region, service or name"
+          value={query}
+          onChangeText={search}
+        />
+        <Text style={[s.resultsTitle, { marginTop: 18 }]}>
+          {repairers.length} workshops
+        </Text>
+        {!loading && !repairers.length && (
+          <Text style={s.area}>Try another town or service.</Text>
         )}
         {repairers.map((item, index) => {
           const id = String(
-            item.user_id || item.profile?.id || item.id || index,
+            item.listing ||
+              item.user_id ||
+              item.profile?.id ||
+              item.id ||
+              index,
           );
           const name =
             item.business_name ||
@@ -239,8 +265,16 @@ export default function MatchedRepairers() {
             <Pressable
               key={id}
               disabled={Boolean(busyId)}
-              onPress={() => submitRequest(item)}
-              style={({ pressed }) => [s.repairerCard, pressed && s.pressed]}
+              onPress={() => (selected === id ? submitRequest(item) : pick(id))}
+              style={({ pressed }) => [
+                s.repairerCard,
+                selected === id && {
+                  borderWidth: 1,
+                  borderColor: colors.blue,
+                  backgroundColor: "#eff6ff",
+                },
+                pressed && s.pressed,
+              ]}
             >
               {avatar ? (
                 <Image source={{ uri: avatar }} style={s.profileImage} />
@@ -267,6 +301,11 @@ export default function MatchedRepairers() {
                     item.profile?.location ||
                     "Location not listed"}
                 </Text>
+                <Text style={s.area}>
+                  {Array.isArray(item.services)
+                    ? item.services.join(" · ")
+                    : item.services}
+                </Text>
                 <View style={s.metaRow}>
                   {Number.isFinite(rating) && rating > 0 ? (
                     <Text style={s.rating}>★ {rating.toFixed(1)}</Text>
@@ -280,7 +319,9 @@ export default function MatchedRepairers() {
                 <Text style={s.price}>
                   {busyId === id
                     ? "Submitting request…"
-                    : "Request this repairer"}
+                    : selected === id
+                      ? "Send request"
+                      : "Select workshop"}
                 </Text>
               </View>
             </Pressable>
@@ -330,3 +371,13 @@ const s = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
 });
+
+const field = {
+  backgroundColor: "#f3f6fb",
+  padding: 14,
+  borderRadius: 16,
+  fontSize: 16,
+  fontFamily: "JakartaSemi",
+  color: "#14243d",
+  marginTop: 12,
+};

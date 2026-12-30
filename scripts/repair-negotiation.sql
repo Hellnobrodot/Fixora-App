@@ -1,0 +1,34 @@
+begin;
+do $$
+declare a uuid:='50e26b2b-b052-4c6b-aba3-f96a90bad228'; b uuid:='b606a4f6-c9df-4e10-b1d6-b3c415c77875'; j uuid; r public.repair_requests;
+begin
+perform set_config('request.jwt.claim.sub',a::text,true);
+execute 'set local role authenticated';
+insert into public.repair_requests(customer_id,repairer_id,issue,device_category) values(a,b,'Battery','Phone') returning id into j;
+perform set_config('request.jwt.claim.sub',b::text,true);
+begin perform public.repair_step(j,'rejected');raise exception 'missing reason allowed' using errcode='22000';exception when raise_exception then null;end;
+perform public.repair_step(j,'accepted');
+r:=public.repair_step(j,'quoted',210,'Workshop A');
+assert r.workshop is null;
+perform set_config('request.jwt.claim.sub',a::text,true);
+perform public.repair_step(j,'counter',160);
+perform set_config('request.jwt.claim.sub',b::text,true);
+assert exists(select from public.notifications where entity_id=j and message like 'New customer offer%');
+perform public.repair_step(j,'quoted',190);
+perform set_config('request.jwt.claim.sub',a::text,true);
+perform public.repair_step(j,'counter',180);
+perform set_config('request.jwt.claim.sub',b::text,true);
+r:=public.repair_step(j,'approved');
+assert r.quoted_amount=180 and r.workshop='Workshop A';
+perform set_config('request.jwt.claim.sub',a::text,true);
+perform public.repair_step(j,'handover',null,'Bus');
+perform set_config('request.jwt.claim.sub',b::text,true);
+assert exists(select from public.notifications where entity_id=j and message like '%by bus');
+perform public.repair_step(j,'received');
+perform public.repair_step(j,'in_progress');
+perform public.repair_step(j,'ready');
+perform set_config('request.jwt.claim.sub',a::text,true);
+perform public.repair_step(j,'completed');
+insert into public.repair_reviews(repair_request_id,customer_id,repairer_id,rating,review) values(j,a,b,5,'Thanks');
+end $$;
+rollback;

@@ -27,6 +27,7 @@ export default function Repairs() {
     "repair-orders:" + (id || work || "customer"),
   );
   const [filter, select] = useState(work ? "Pending" : "All"),
+    [location, setLocation] = useState(""),
     [price, amount] = useState(""),
     [note, reason] = useState(""),
     [busy, wait] = useState(false),
@@ -39,7 +40,7 @@ export default function Repairs() {
         let q = supabase
           .from("repair_requests")
           .select(
-            "*,service_offers(low,high),customer:profiles!customer_id(username),provider:profiles!repairer_id(username)",
+            "*,repair_reviews(rating,review),service_offers(low,high),customer:profiles!customer_id(username,full_name),provider:profiles!repairer_id(username,full_name)",
           )
           .order("created_at", { ascending: false });
         const { data, error } = await (id
@@ -66,12 +67,30 @@ export default function Repairs() {
     try {
       const { data, error } = await supabase.rpc("repair_step", {
         job: id,
-        next_state: next,
-        amount: next === "quoted" ? Number(price) : null,
-        explanation: note,
+        next_state: ["Bus", "Rider"].includes(next) ? "handover" : next,
+        amount:
+          next === "approved"
+            ? Number(
+                rows[0]?.repairer_id === uid
+                  ? rows[0]?.counter_amount
+                  : rows[0]?.quoted_amount,
+              )
+            : ["quoted", "counter"].includes(next)
+              ? Number(price)
+              : null,
+        explanation:
+          next === "quoted"
+            ? location
+            : ["Bus", "Rider"].includes(next)
+              ? next
+              : ["rejected", "not_fixed"].includes(next)
+                ? note
+                : null,
       });
       if (error) throw error;
       set((old) => old.map((r) => ({ ...r, ...data })));
+      amount("");
+      reason("");
       Vibration.vibrate(16);
     } catch (e: any) {
       Dialog.alert("Could not update repair", e.message);
@@ -151,8 +170,16 @@ export default function Repairs() {
                     }
                   >
                     <Text style={ui.accent}>
-                      {s === "completed" ? "Fixed · Completed" : steps[s]} ·{" "}
-                      {new Date(r.created_at).toLocaleDateString()}
+                      {r.counter_amount
+                        ? "Offer pending"
+                        : s === "handover" &&
+                            r.dispatch &&
+                            r.dispatch !== "In person"
+                          ? "On the way · " + r.dispatch
+                          : s === "completed"
+                            ? "Fixed · Completed"
+                            : steps[s]}{" "}
+                      · {new Date(r.created_at).toLocaleDateString()}
                     </Text>
                     <Text style={ui.title}>
                       {r.device_brand} {r.device_model}
@@ -164,6 +191,19 @@ export default function Repairs() {
                       <Text style={ui.title}>
                         Quote · {r.currency} {r.quoted_amount}
                       </Text>
+                    )}
+                    {!!r.counter_amount && (
+                      <Text style={ui.accent}>
+                        Customer offer · GH₵ {r.counter_amount}
+                      </Text>
+                    )}
+                    {!!r.workshop && (
+                      <Text selectable style={ui.meta}>
+                        Workshop · {r.workshop}
+                      </Text>
+                    )}
+                    {!!r.dispatch && (
+                      <Text style={ui.meta}>Handover · {r.dispatch}</Text>
                     )}
                     {!!r.reason && (
                       <Text style={ui.meta}>Reason · {r.reason}</Text>
@@ -192,8 +232,8 @@ export default function Repairs() {
                               light
                               label={
                                 (pro ? "Customer" : "Provider") +
-                                " · @" +
-                                other.username
+                                " · " +
+                                (other.full_name || other.username)
                               }
                               onPress={() =>
                                 router.push(("/profile/" + peer) as never)
@@ -203,36 +243,87 @@ export default function Repairs() {
                           {pro && bucket(s) === "Pending" && (
                             <>
                               {action("accepted", "Accept request")}
-                              {action("rejected", "Decline request", true)}
-                            </>
-                          )}
-                          {pro && ["accepted", "diagnosing"].includes(s) && (
-                            <>
-                              {!!o?.low && (
-                                <Btn
-                                  light
-                                  label={
-                                    "Use listed price · GH₵ " +
-                                    o.low +
-                                    (o.high ? " – " + o.high : "")
-                                  }
-                                  onPress={() => amount(String(o.low))}
-                                />
-                              )}
                               <TextInput
                                 style={ui.field}
-                                placeholder="Repair price in GH₵"
-                                keyboardType="decimal-pad"
-                                value={price}
-                                onChangeText={amount}
+                                placeholder="Reason if declining"
+                                maxLength={500}
+                                value={note}
+                                onChangeText={reason}
                               />
-                              {action("quoted", "Send quote")}
                               {action("rejected", "Decline request", true)}
                             </>
                           )}
-                          {!pro &&
-                            s === "quoted" &&
-                            action("approved", "Approve quote")}
+                          {pro &&
+                            (["accepted", "diagnosing"].includes(s) ||
+                              !!r.counter_amount) && (
+                              <>
+                                {!!o?.low && (
+                                  <Btn
+                                    light
+                                    label={
+                                      "Use listed price · GH₵ " +
+                                      o.low +
+                                      (o.high ? " – " + o.high : "")
+                                    }
+                                    onPress={() => amount(String(o.low))}
+                                  />
+                                )}
+                                <TextInput
+                                  style={ui.field}
+                                  placeholder="Repair price in GH₵"
+                                  keyboardType="decimal-pad"
+                                  value={price}
+                                  onChangeText={amount}
+                                />
+                                {!!r.counter_amount &&
+                                  action(
+                                    "approved",
+                                    "Accept GH₵ " + r.counter_amount,
+                                  )}
+                                <TextInput
+                                  style={ui.field}
+                                  placeholder="Workshop address or GhanaPost GPS"
+                                  value={location}
+                                  onChangeText={setLocation}
+                                  maxLength={250}
+                                />
+                                <Text style={ui.meta}>
+                                  Shared when you agree on a price. Leave blank
+                                  to use your service area.
+                                </Text>
+                                {action(
+                                  "quoted",
+                                  r.counter_amount
+                                    ? "Send revised quote"
+                                    : "Send quote",
+                                )}
+                                <TextInput
+                                  style={ui.field}
+                                  placeholder="Reason if declining"
+                                  maxLength={500}
+                                  value={note}
+                                  onChangeText={reason}
+                                />
+                                {action("rejected", "Decline request", true)}
+                              </>
+                            )}
+                          {!pro && s === "quoted" && (
+                            <>
+                              {action("approved", "Approve quote")}
+                              {!r.counter_amount && (
+                                <>
+                                  <TextInput
+                                    style={ui.field}
+                                    placeholder="Your best offer in GH₵"
+                                    keyboardType="decimal-pad"
+                                    value={price}
+                                    onChangeText={amount}
+                                  />
+                                  {action("counter", "Make an offer", true)}
+                                </>
+                              )}
+                            </>
+                          )}
                           {!pro && s === "approved" && (
                             <>
                               <Text style={ui.title}>
@@ -246,6 +337,8 @@ export default function Repairs() {
                                   )
                                 }
                               />
+                              {action("Bus", "Sent by bus", true)}
+                              {action("Rider", "Sent with a rider", true)}
                               {action("handover", "Hand over in person", true)}
                             </>
                           )}
@@ -318,6 +411,15 @@ export default function Repairs() {
                           )}
                         </>
                       )}
+                      {!pro &&
+                        s === "completed" &&
+                        (r.repair_reviews?.length ? (
+                          <Text style={ui.accent}>
+                            Thank you · {r.repair_reviews[0].rating}/5
+                          </Text>
+                        ) : (
+                          <Feedback row={r} />
+                        ))}
                       <Help id={r.id} kind="repair" />
                     </>
                   )}
@@ -328,5 +430,61 @@ export default function Repairs() {
         );
       }}
     </Page>
+  );
+}
+
+function Feedback({ row }: { row: any }) {
+  const [rating, rate] = useState(0),
+    [review, write] = useState(""),
+    [busy, wait] = useState(false),
+    [sent, done] = useState(false);
+  if (sent) return <Text style={ui.accent}>Thanks for your feedback</Text>;
+  return (
+    <>
+      <Text style={ui.title}>How was your repair?</Text>
+      <View style={{ flexDirection: "row" }}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <Pressable
+            key={i}
+            accessibilityLabel={i + " stars"}
+            onPress={() => rate(i)}
+          >
+            <Text
+              style={{
+                fontSize: 32,
+                paddingHorizontal: 5,
+                color: i <= rating ? "#2563eb" : "#c6cfdf",
+              }}
+            >
+              ★
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput
+        style={ui.field}
+        value={review}
+        onChangeText={write}
+        maxLength={500}
+        placeholder="Leave a note or say thanks"
+      />
+      <Btn
+        label="Send feedback"
+        disabled={busy || !rating}
+        onPress={async () => {
+          wait(true);
+          const { error } = await supabase.from("repair_reviews").insert({
+            repair_request_id: row.id,
+            customer_id: row.customer_id,
+            repairer_id: row.repairer_id,
+            rating,
+            review: review.trim(),
+          });
+          wait(false);
+          if (error) Dialog.alert("Could not send feedback", error.message);
+          else done(true);
+        }}
+      />
+    </>
   );
 }

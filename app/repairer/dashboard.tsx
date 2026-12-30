@@ -1,5 +1,5 @@
 import { Logo } from "../../components/DeviceField";
-import { Scene } from "../../components/Scene";
+import { BlurView } from "expo-blur";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -41,9 +41,9 @@ const menuItems = [
   {
     label: "Analytics",
     path: "/business?tab=Repairs",
-    icon: "stats-chart-outline",
+    icon: "stats-chart",
   },
-  { label: "Services", path: "/services-manage", icon: "construct-outline" },
+  { label: "Services", path: "/services-manage", icon: "construct" },
 ] as const;
 
 type DashboardData = {
@@ -165,7 +165,13 @@ export default function RepairerDashboard() {
           accessibilityLabel="Close menu"
           onPress={close}
           style={styles.scrim}
-        />
+        >
+          <BlurView
+            intensity={22}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        </Pressable>
         <View
           style={[
             styles.menu,
@@ -202,62 +208,92 @@ export default function RepairerDashboard() {
             entering={FadeInDown.duration(250)}
             style={styles.summary}
           >
-            <Pressable
-              style={styles.hero}
-              accessibilityRole="button"
-              accessibilityLabel={
-                working.length +
-                " active jobs, " +
-                fixed +
-                " fixed. Show active jobs"
-              }
-              onPress={() => swipe.move(swipe.items.indexOf("Active"))}
-            >
-              <View pointerEvents="none" style={styles.art}>
-                <Scene name="repair" width={98} />
-              </View>
-              <Text style={styles.heroLabel}>Active jobs</Text>
-              <Text style={styles.count}>{working.length}</Text>
-              <Text style={styles.progressText}>
-                {fixed} of {working.length} fixed
-              </Text>
-              <View style={styles.track}>
-                <View
+            {[
+              {
+                label: "Requests",
+                value: waiting.length,
+                target: "New",
+                icon: "mail" as const,
+              },
+              {
+                label: "Active",
+                value: working.length,
+                target: "Active",
+                icon: "construct" as const,
+              },
+              {
+                label: "Returned",
+                value: done.length,
+                target: "Done",
+                icon: "checkmark-circle" as const,
+              },
+            ].map(({ label, value, target, icon }) => (
+              <Pressable
+                key={target}
+                accessibilityRole="button"
+                onPress={() => swipe.move(swipe.items.indexOf(target))}
+                style={[
+                  styles.tile,
+                  filter === target && { backgroundColor: "#102950" },
+                ]}
+              >
+                <Ionicons
+                  name={icon}
+                  size={20}
+                  color={filter === target ? "white" : blue}
+                />
+                <Text
                   style={[
-                    styles.fill,
+                    styles.count,
                     {
-                      width: `${(100 * fixed) / Math.max(working.length, 1)}%`,
+                      fontSize: 24,
+                      color: filter === target ? "white" : "#102950",
                     },
                   ]}
-                />
-              </View>
-            </Pressable>
-            <View style={styles.metrics}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push("/repair-orders?work=1" as never)}
-                style={styles.metric}
-              >
-                <Ionicons name="time-outline" size={20} color={blue} />
-                <View style={styles.metricBody}>
-                  <Text style={styles.caption}>Pending</Text>
-                  <Text style={styles.value}>{waiting.length}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={14} color="#8795AC" />
+                >
+                  {value}
+                </Text>
+                <Text
+                  style={[
+                    styles.caption,
+                    {
+                      fontFamily: "JakartaSemi",
+                      fontSize: 13,
+                      color: filter === target ? "#e4efff" : "#354969",
+                    },
+                  ]}
+                >
+                  {label}
+                </Text>
               </Pressable>
-              <View style={styles.metric}>
-                <Ionicons name="star-outline" size={20} color={blue} />
-                <View style={styles.metricBody}>
-                  <Text style={styles.caption}>Rating</Text>
-                  <Text numberOfLines={1} style={styles.value}>
-                    {data?.reviewCount ? data.averageRating.toFixed(1) : "—"}
-                    {!!data?.reviewCount && (
-                      <Text style={styles.caption}> ({data.reviewCount})</Text>
-                    )}
-                  </Text>
-                </View>
-              </View>
-            </View>
+            ))}
+          </Animated.View>
+          <Animated.View
+            entering={FadeInDown.duration(230)}
+            style={{
+              marginHorizontal: 16,
+              marginTop: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Pressable style={{ flex: 1 }} onPress={() => swipe.move(2)}>
+              <Text style={styles.bold}>
+                {
+                  working.filter((j) =>
+                    ["delivery", "handover"].includes(j.status),
+                  ).length
+                }{" "}
+                inbound · {fixed} ready for collection
+              </Text>
+            </Pressable>
+            <Ionicons name="star" size={16} color={blue} />
+            <Text style={styles.bold}>
+              {data?.reviewCount
+                ? data.averageRating.toFixed(1) + " (" + data.reviewCount + ")"
+                : "Unrated"}
+            </Text>
           </Animated.View>
           <View style={styles.tabs}>
             {swipe.items.map((label, i) => {
@@ -304,10 +340,15 @@ export default function RepairerDashboard() {
                 </Text>
               }
               renderItem={({ item: job, index }) => {
-                const [stage, next] = steps[job.status] ?? [
-                  repairStatus[job.status] || job.status,
-                  "View details",
-                ];
+                const [stage, next] = job.counter_amount
+                  ? ["New offer", "Review GH₵ " + job.counter_amount]
+                  : job.status === "handover" &&
+                      ["Bus", "Rider"].includes(job.dispatch)
+                    ? ["On the way", job.dispatch + " · Confirm receipt"]
+                    : (steps[job.status] ?? [
+                        repairStatus[job.status] || job.status,
+                        "View details",
+                      ]);
                 const model = job.device_model?.trim();
                 const brand = job.device_brand?.trim();
                 const title =
@@ -438,46 +479,18 @@ const styles = StyleSheet.create({
     marginTop: 8,
     gap: 10,
   },
-  hero: {
-    flex: 1.55,
-    backgroundColor: "#0B2047",
-    borderRadius: 21,
-    padding: 15,
-    overflow: "hidden",
-    justifyContent: "space-between",
-  },
-  art: { position: "absolute", right: -4, top: 6, opacity: 0.65 },
-  heroLabel: { fontFamily: "JakartaBold", fontSize: 14, color: "#EFF5FF" },
-  count: { fontFamily: "JakartaBold", fontSize: 35, color: "white" },
-  progressText: {
-    fontFamily: "Jakarta",
-    fontSize: 12,
-    color: "#D0E1FF",
-    marginTop: 6,
-  },
-  track: {
-    height: 5,
-    borderRadius: 4,
-    backgroundColor: "#334C78",
-    marginTop: 8,
-    overflow: "hidden",
-  },
-  fill: { height: 5, backgroundColor: "#81B8FF", borderRadius: 4 },
-  metrics: { flex: 1, gap: 8 },
-  metric: {
+  tile: {
     flex: 1,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 14,
+    borderRadius: 18,
     backgroundColor: "white",
     borderWidth: 1,
     borderColor: "#E6EBF3",
-    borderRadius: 16,
-    flexDirection: "row",
-    gap: 7,
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
   },
-  metricBody: { flex: 1 },
-  caption: { fontFamily: "Jakarta", fontSize: 12, color: "#566780" },
+  count: { fontFamily: "JakartaBold" },
+  caption: { fontFamily: "Jakarta", fontSize: 14, color: "#566780" },
   value: { fontFamily: "JakartaBold", fontSize: 18, color: "#112446" },
   tabs: {
     flexDirection: "row",
@@ -536,7 +549,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 9,
   },
-  next: { flex: 1, fontFamily: "JakartaBold", fontSize: 12, color: blue },
+  next: { flex: 1, fontFamily: "JakartaBold", fontSize: 14, color: blue },
   date: { fontFamily: "Jakarta", fontSize: 11, color: "#68768C" },
   empty: {
     textAlign: "center",

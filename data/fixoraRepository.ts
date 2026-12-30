@@ -357,7 +357,7 @@ export function subscribeRepairRequest(id: string, onChange: (row: any) => void)
 }
 
 function isApprovedRepairer(row: any) {
-  const status = String(row.approval_status || row.application_status || row.status || "").toLowerCase();
+  const status = String(row.approval_status || row.application_status || row.verification_status || row.status || "").toLowerCase();
   return row.is_approved === true || row.approved === true || status === "approved" ||
     row.profile?.is_verified === true;
 }
