@@ -14,3 +14,9 @@ The six account emails are Supabase Auth templates. Confirmation and recovery us
 Only send to opted-in subscribers. Map {{unsubscribe_url}} to the provider’s per-recipient unsubscribe link and {{company_address}} to your business address. Set {{repair_url}} , {{shop_url}} or {{academy_url}} to a working HTTPS destination. Use the provider’s unsubscribe headers and suppression list. Never send unresolved placeholders. The PDF uses sample codes and inactive links.
 
 Photography is served remotely from Pexels and Unsplash. Keep all links intact or move images to a public HTTPS host. Email clients may hide background photography. Test the confirmation link and code on separate signups since both use the same one-time verification.
+
+## Activity and milestone emails
+
+events.json maps each event file to its subject. These 24 templates are separate from the six Supabase Auth slots. Render them on a trusted server with a validated HTTPS action_url for the exact record and a preferences_url. For promotional content supply unsubscribe_url and company_address and require active consent. Keep the one-time milestones idempotent by member and event. Only send first-purchase after verified payment, first-job after acceptance, and first-fix after a successful repair. Monetization eligibility is not a payment or a payout guarantee. No automatic delivery is enabled by these files.
+
+GIFs are hosted under art/ in the public repository. Clients with animations disabled display the first frame. The self-contained HTML gallery uses sample codes and disabled links. To rebuild artwork from the repository root, download lottie-web 5.12.2 as /tmp/lottie.js, install Chromium, Playwright and FFmpeg, then run python design/mail/render.py and python design/mail/templates.py. The workshop sheet and spark animation are assets/service-scenes.png and assets/workbench-sparks.json.
