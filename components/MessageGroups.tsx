@@ -142,6 +142,7 @@ function Groups({
     <View style={s.root}>
       <Panel
         key={room?.id || "list"}
+        active={active}
         focusLinked={focusLinked}
         {...{ uid, room, setRoom, close }}
         leave={() => setRoom(undefined)}
@@ -150,6 +151,7 @@ function Groups({
   );
 }
 function Panel({
+  active,
   focusLinked,
   uid,
   room,
@@ -160,6 +162,7 @@ function Panel({
   uid: string;
   room?: Group;
   close?: () => void;
+  active:boolean;
   focusLinked:(rows:Group[])=>void;
   setRoom: (g: Group) => void;
   leave: () => void;
@@ -273,7 +276,8 @@ function Panel({
     }
   }
   useEffect(() => {
-    refresh();
+    if(!active)return
+    if(AppState.currentState==="active")void refresh();
     const timer = setInterval(() => {
       if (
         AppState.currentState === "active" &&
@@ -286,7 +290,7 @@ function Panel({
       clearInterval(timer);
       generation.current++;
     };
-  }, [id]);
+  }, [id,active]);
   async function run(action: string, g = room, body = "") {
     if (writing.current) return;
     writing.current = true;

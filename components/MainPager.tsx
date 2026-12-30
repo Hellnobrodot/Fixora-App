@@ -71,7 +71,7 @@ import { getProfile as getStoredProfile, subscribeProfile } from "../data/profil
 import {
   createPost, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
   followingIds, feedPage, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
-  listMyVendorApplications, listProducts, listRepairers, listStories, recordPostView,
+  listMyVendorApplications, listProducts, productCache, listRepairers, listStories, recordPostView,
   subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
 } from "../data/fixoraRepository";
@@ -175,7 +175,11 @@ function HomePage({ onScroll }: PageProps) {
   const { session } = useAuth();
   const { width } = useWindowDimensions();
 
-  const [products, setProducts] = useState<any[]>([]);
+  function homeRows(productRows:any[]){
+        const seen=new Set();const ranked=(productRows as any[]).filter(p=>p.stock_quantity!==0&&p.seller_id!==session?.user.id).sort((a,b)=>Number(a.name.startsWith("Test ·"))-Number(b.name.startsWith("Test ·"))||Number(b.bid_count||0)-Number(a.bid_count||0));
+ const varied=ranked.filter(p=>!seen.has(p.category)&&seen.add(p.category));const chosen=new Set(varied);return [...varied,...ranked.filter(p=>!chosen.has(p))];
+  }
+  const [products, setProducts] = useState<any[]>(()=>homeRows(productCache));
   const [avatarUrl, setAvatarUrl] = useState(() => getStoredProfile().avatarUrl);
   const [unread, setUnread] = useState(()=>read<number>("unread-home-activity")||0)
   useFocusEffect(useCallback(()=>{
@@ -188,7 +192,7 @@ function HomePage({ onScroll }: PageProps) {
     };
     void refresh()
     const channel=supabase.channel("home-bell-"+uid).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},()=>void refresh()).subscribe()
-    const poll=setInterval(refresh,30000);return ()=>{active=false;clearInterval(poll);void supabase.removeChannel(channel)}
+    const poll=setInterval(()=>{if(AppState.currentState==="active")void refresh()},30000);return ()=>{active=false;clearInterval(poll);void supabase.removeChannel(channel)}
   },[session?.user.id]))
   const smallTileWidth = Math.floor((width - 36 - 16) / 3);
   useEffect(() => {
@@ -211,8 +215,7 @@ function HomePage({ onScroll }: PageProps) {
       .then(productRows => {
         if (!active) return;
 
-        const seen=new Set();const ranked=(productRows as any[]).filter(p=>p.stock_quantity!==0&&p.seller_id!==session?.user.id).sort((a,b)=>Number(a.name.startsWith("Test ·"))-Number(b.name.startsWith("Test ·"))||Number(b.bid_count||0)-Number(a.bid_count||0));
- const varied=ranked.filter(p=>!seen.has(p.category)&&seen.add(p.category));setProducts([...varied,...ranked.filter(p=>!varied.includes(p))]);
+        setProducts(homeRows(productRows))
       })
       .catch(error => console.warn("Home listings unavailable:", error instanceof Error ? error.message : error));
     return () => { active = false; };
@@ -752,7 +755,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     let live=true
     const refresh=async()=>{const {data}=await supabase.rpc("fixora_groups",{action:"badge"});if(live&&typeof data==="number")setGroupCount(data)}
     void refresh()
-    const t=setInterval(refresh,messagesOpen?8000:20000)
+    const t=setInterval(()=>{if(AppState.currentState==="active")void refresh()},messagesOpen?8000:20000)
     return ()=>{live=false;clearInterval(t)}
   },[communityIsActive,session?.user.id,messagesOpen]);
   const [initialMessageRecipient, setInitialMessageRecipient] = useState<string | null>(null);

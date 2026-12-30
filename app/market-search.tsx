@@ -1,6 +1,6 @@
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { moveRange } from "../data/listingDetails";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -24,13 +24,20 @@ import * as Location from "expo-location";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Pressable } from "../components/TouchFeedback";
 import { listMyCart } from "../data/fixoraRepository";
-import {catalog,cachedCatalog} from "../data/catalog"
+import { catalog, cachedCatalog } from "../data/catalog";
 import { read, save } from "../data/device";
 import { WatchButton } from "../components/Watching";
 import { LiveRooms } from "../components/LiveRooms";
 import { Art } from "../components/ServiceArt";
 import { rankAreas } from "../data/repairDistance";
-import { results, sortOptions, Filters } from "../data/marketSearch";
+import {
+  facetCounts,
+  rangeCount,
+  matching,
+  results,
+  sortOptions,
+  Filters,
+} from "../data/marketSearch";
 const blue = "#1760ed";
 function Icon({
   name,
@@ -114,8 +121,11 @@ export default function Market() {
       let active = true;
       async function refresh() {
         try {
-          const next=await catalog()
-          if(active){set(next);warn("")}
+          const next = await catalog();
+          if (active) {
+            set(next);
+            warn("");
+          }
         } catch {
           if (active && !cachedCatalog().length)
             warn("Couldn’t load listings. Reopen search to try again.");
@@ -168,10 +178,17 @@ export default function Market() {
     drawer(name === "Filter");
     pick(name);
   }
-  const values = (k: string) =>
-    k === "Sort"
-      ? sortOptions
-      : [...new Set<string>(rows.map((x) => x.fields[k]).filter(Boolean))];
+  const values = useMemo(() => {
+    const options = new Map<string, Set<string>>();
+    for (const x of rows)
+      for (const k in x.fields) {
+        if (!x.fields[k]) continue;
+        if (!options.has(k)) options.set(k, new Set());
+        options.get(k)!.add(x.fields[k]);
+      }
+    return (k: string) =>
+      k === "Sort" ? sortOptions : Array.from(options.get(k) || []);
+  }, [rows]);
   const keys = [
     "Sort",
     "Price",
@@ -186,15 +203,26 @@ export default function Market() {
     "Location",
     "Delivery",
   ].filter((k) => k === "Price" || values(k).length);
-  const data = results(rows, q, filters),
-    preview = results(rows, q, draft);
+  const data = useMemo(() => results(rows, q, filters), [rows, q, filters]);
   const [min = "", max = ""] = draft.Price || [];
-  const prices = results(rows, q, { ...draft, Price: [] })
-    .map((x) => x.price)
-    .filter((x) => x != null);
-  const ceiling = Math.max(1, ...prices),
-    bins = Array<number>(24).fill(0);
-  prices.forEach((x) => bins[Math.min(23, Math.floor((24 * x) / ceiling))]++);
+  const { Price: ignored, ...rest } = draft;
+  const facets = JSON.stringify(rest);
+  const { candidates, ceiling, bins } = useMemo(() => {
+    const candidates = panel ? matching(rows, q, rest) : [];
+    const prices = candidates.map((x) => x.price).filter((x) => x != null);
+    const ceiling = Math.max(1, ...prices),
+      bins = Array<number>(24).fill(0);
+    prices.forEach((x) => bins[Math.min(23, Math.floor((24 * x) / ceiling))]++);
+    return { candidates, ceiling, bins };
+  }, [rows, q, facets, panel]);
+  const previewCount = useMemo(
+    () => rangeCount(candidates, min, max),
+    [candidates, min, max],
+  );
+  const counts = useMemo(
+    () => facetCounts(rows, q, draft, panel),
+    [rows, q, draft, panel],
+  );
   const range = (a: string, b: string) => change({ ...draft, Price: [a, b] });
   const [width, measure] = useState(1);
   const drag = useRef({ which: 0, start: [0, 1] as [number, number] });
@@ -682,9 +710,7 @@ export default function Market() {
                 />
                 <Text style={[s.text, { flex: 1 }]}>{v}</Text>
                 {panel !== "Sort" && (
-                  <Text style={s.meta}>
-                    {results(rows, q, { ...draft, [panel]: [v] }).length}
-                  </Text>
+                  <Text style={s.meta}>{counts.get(v) ?? 0}</Text>
                 )}
               </Pressable>
             ))
@@ -705,7 +731,7 @@ export default function Market() {
             <Text style={[s.text, { color: "white", textAlign: "center" }]}>
               {max && Number(min) > Number(max)
                 ? "Check price range"
-                : "Show " + preview.length + " results"}
+                : "Show " + previewCount + " results"}
             </Text>
           </Pressable>
         </Composer>

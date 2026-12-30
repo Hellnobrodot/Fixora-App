@@ -1,11 +1,25 @@
 import { listProducts, productCache } from "./fixoraRepository";
 import { listing } from "./marketSearch";
 import { supabase } from "../supabase";
-import { save, currentAccount, read } from "./device";
+import { save, currentAccount, read, onAccount } from "./device";
+let hot: any[] | undefined;
+let loading: Promise<any[]> | undefined;
+onAccount(() => {
+  hot = undefined;
+  loading = undefined;
+});
 export function cachedCatalog() {
-  return read<any[]>("catalog-v1") || [];
+  return (hot ??= read<any[]>("catalog-v1") || []);
 }
-export async function catalog(warm = false) {
+export function catalog(warm = false) {
+  if (loading) return loading;
+  const task = loadCatalog(warm).finally(() => {
+    if (loading === task) loading = undefined;
+  });
+  loading = task;
+  return task;
+}
+async function loadCatalog(warm: boolean) {
   const uid = currentAccount();
   const [products, offers, blocks] = await Promise.all([
     warm && productCache.length ? productCache : listProducts(),
@@ -31,6 +45,9 @@ export async function catalog(warm = false) {
   const rows = items.map((x) =>
     listing(x, byId.get(x.owner_id || x.seller_id)),
   );
-  if (uid === currentAccount()) save("catalog-v1", rows, uid);
+  if (uid === currentAccount()) {
+    hot = rows;
+    save("catalog-v1", rows, uid);
+  }
   return rows;
 }

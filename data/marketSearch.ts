@@ -84,22 +84,25 @@ export function listing(x: any, owner: any) {
   };
 }
 export type Filters = Record<string, string[]>;
-export function results(rows: any[], query: string, f: Filters) {
+export function matching(rows: any[], query: string, f: Filters) {
   const [low, high] = f.Price || [],
-    sort = f.Sort?.[0],
     q = query.toLowerCase().trim();
-  const valid = rows.filter(
+  const terms = q.split(/\s+/);
+  const fields = Object.keys(f).filter(
+    (k) => k !== "Price" && k !== "Sort" && f[k].length,
+  );
+  return rows.filter(
     (x) =>
-      q.split(/\s+/).every((w) => x.search.includes(w)) &&
+      terms.every((w) => x.search.includes(w)) &&
       (!low || (x.price != null && x.price >= Number(low))) &&
       (!high || (x.price != null && x.price <= Number(high))) &&
-      Object.keys(f).every(
-        (k) =>
-          ["Price", "Sort"].includes(k) ||
-          !f[k].length ||
-          f[k].includes(x.fields[k]),
-      ),
+      fields.every((k) => f[k].includes(x.fields[k])),
   );
+}
+export function results(rows: any[], query: string, f: Filters) {
+  const valid = matching(rows, query, f),
+    sort = f.Sort?.[0],
+    q = query.toLowerCase().trim();
   const score = (x: any) =>
     sort === sortOptions[1]
       ? (x.price ?? Infinity)
@@ -119,4 +122,28 @@ export function results(rows: any[], query: string, f: Filters) {
                   ? 1
                   : 2;
   return valid.sort((a, b) => score(a) - score(b));
+}
+
+export function facetCounts(
+  rows: any[],
+  query: string,
+  draft: Filters,
+  panel: string,
+) {
+  const counts = new Map<string, number>();
+  if (!panel || ["Filter", "Sort", "Price"].includes(panel)) return counts;
+  for (const row of matching(rows, query, { ...draft, [panel]: [] })) {
+    const value = row.fields[panel];
+    if (value) counts.set(value, (counts.get(value) || 0) + 1);
+  }
+  return counts;
+}
+export function rangeCount(rows: any[], min: string, max: string) {
+  if (!min && !max) return rows.length;
+  const low = min ? Number(min) : -Infinity,
+    high = max ? Number(max) : Infinity;
+  let count = 0;
+  for (const row of rows)
+    if (row.price != null && row.price >= low && row.price <= high) count++;
+  return count;
 }

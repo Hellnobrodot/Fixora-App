@@ -35,7 +35,16 @@ export function storedStories(profileId?:string){
  return list.filter(s=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))
 }
 
-export async function listProducts(category?: string) {
+let inFlightProducts:Promise<any[]>|undefined
+onAccount(()=>{inFlightProducts=undefined})
+export function listProducts(category?:string){
+  if(category)return fetchProducts(category)
+  if(inFlightProducts)return inFlightProducts
+  const request=fetchProducts().finally(()=>{if(inFlightProducts===request)inFlightProducts=undefined})
+  inFlightProducts=request
+  return request
+}
+async function fetchProducts(category?: string) {
   const uid=currentAccount()
   requireSupabaseConfig();
   let query = supabase.from("products").select("*").eq("is_active", true).order("created_at", { ascending: false });
@@ -43,7 +52,10 @@ export async function listProducts(category?: string) {
   const { data, error } = await query;
   const products = fail(error, data) as any[];
   const sellerIds = [...new Set(products.map(product => product.seller_id).filter(Boolean))];
-  if (!sellerIds.length) return products;
+  if (!sellerIds.length) {
+    if(!category&&currentAccount()===uid){productCache=products;save("products",products,uid)}
+    return products
+  }
   const [{ data: sellers, error: sellerError }, { data: shops, error: shopError }] = await Promise.all([
     supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id", sellerIds),
     supabase.from("shop_profiles").select("*").in("user_id", sellerIds),
@@ -52,7 +64,7 @@ export async function listProducts(category?: string) {
   const sellersById = new Map((sellers || []).map(seller => [seller.id, seller]));
   const shopsByOwner = new Map((shops || []).map(shop => [shop.user_id, shop]));
   const enriched=products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
-  if(!category){productCache=enriched;save("products",enriched,uid)}
+  if(!category&&currentAccount()===uid){productCache=enriched;save("products",enriched,uid)}
   return enriched;
 }
 

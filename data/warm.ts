@@ -23,7 +23,7 @@ export async function warm(uid: string) {
   if (
     !uid ||
     busy ||
-    Date.now() - (read<number>("warm-time") || 0) < 4 * 3600000
+    Date.now() - (read<number>("warm-time") || 0) < 12 * 3600000
   )
     return;
   busy = true;
@@ -180,7 +180,7 @@ export async function warm(uid: string) {
     );
     const urls = [
       ...new Set(
-        [...covers.slice(0, 8), ...portraits.slice(0, 6)].filter(
+        [...covers.slice(0, 3), ...portraits.slice(0, 2)].filter(
           (x) =>
             typeof x === "string" &&
             /^https:.*\.(png|jpe?g|webp)(\?|$)/i.test(x),
