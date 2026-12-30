@@ -215,7 +215,7 @@ export default function Settings() {
           disabled={pending || settingsLoading}
           icon="location-outline"
           label="Nearby recommendations"
-          meta="Prioritize repairers near your profile location"
+          meta="Use your phone location to show nearby repairers"
           value={toggles.location}
           onPress={() => setToggle("location")}
         />

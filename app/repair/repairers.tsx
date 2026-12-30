@@ -1,20 +1,18 @@
+import { WorkshopSearch } from "../../components/WorkshopSearch";
+import { defaultsUrl } from "../../components/identity";
+import { Logo } from "../../components/DeviceField";
+import { areaPoint, rankAreas } from "../../data/repairDistance";
+import type { Point } from "../../components/geography";
+import * as Location from "expo-location";
 import { workshops } from "../../data/workshops";
 import { useCachedRows } from "../../data/screenCache";
 import { Image } from "../../components/DeviceImage";
 import { Places } from "../../components/Places";
-import { Scene } from "../../components/Scene";
-import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../../constants/theme";
 import { IconButton } from "../../components/IconButton";
 import {
@@ -33,12 +31,17 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [allRepairers, setRepairers, cached, uid] =
+  const [allRepairers, setRepairers, , uid] =
     useCachedRows<any>("repairers");
   const [query, search] = useState("");
   const [problem, describe] = useState("");
   const [selected, pick] = useState("");
-  const repairers = [...allRepairers, ...workshops(uid)]
+  const [gps, setGPS] = useState<Point>(),
+    [chosen, choose] = useState<Point>(),
+    [profileArea, setArea] = useState<Point>();
+  const [address, setAddress] = useState("");
+  const origin = chosen || areaPoint(address) || gps || profileArea;
+  const repairers = rankAreas([...allRepairers, ...workshops(uid)], origin)
     .filter((r: any) =>
       [
         r.business_name,
@@ -52,45 +55,62 @@ export default function MatchedRepairers() {
         .includes(query.trim().toLowerCase()),
     )
     .filter((r) => uid && (r.user_id || r.profile?.id || r.id) !== uid);
-  const [loading, setLoading] = useState(!cached);
-  const [busyId, setBusyId] = useState("");
-  const [error, setError] = useState("");
-  const [address, setAddress] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(""),
+    [error, setError] = useState("");
   useEffect(() => {
+    if (!uid) {
+      setLoading(false);
+      return;
+    }
     let active = true;
-    listRepairers()
-      .then(async (rows) => {
-        const prefs = await getMySettings().catch(() => null);
-        if (prefs?.nearby_recommendations) {
-          const me = await getCurrentProfile().catch(() => null);
-          const area = me?.location?.split(",")[0].trim().toLowerCase();
-          if (area) {
-            const match = (r: any) =>
-              Number(
-                String(r.service_area || r.profile?.location || "")
-                  .toLowerCase()
-                  .includes(area),
-              );
-            rows.sort((a, b) => match(b) - match(a));
-          }
-        }
-        if (active) setRepairers(rows as any[]);
+    setLoading(true);
+    setGPS(undefined);
+    setArea(undefined);
+    async function locate() {
+      const prefs = await getMySettings();
+      if (!active || prefs?.nearby_recommendations === false) return;
+      void getCurrentProfile().then(me=>{if(active)setArea(areaPoint(me?.location||""))}).catch(()=>{});
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (!active) return;
+      if (
+        permission.granted ||
+        (permission.status === "undetermined" &&
+          (await Location.requestForegroundPermissionsAsync()).granted)
+      ) {
+        const last = await Location.getLastKnownPositionAsync({
+          maxAge: 300000,
+          requiredAccuracy: 1000,
+        });
+        const pos =
+          last ||
+          (await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          }));
+        if (active) setGPS(pos.coords);
+        return;
+      }
+    }
+    const delay = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+    const directory = listRepairers()
+      .then((rows) => {
+        if (active) setRepairers(rows);
       })
-      .catch((reason) => {
-        if (active)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Could not load approved repairers.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch(() => {
+        if (active) setError("Could not refresh workshops.");
       });
+    Promise.all([
+      delay(1200),
+      Promise.race([directory, delay(6000)]),
+      Promise.race([locate().catch(() => {}), delay(4800)]),
+    ]).then(() => {
+      if (active) setLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [uid]);
   const submitRequest = async (repairer: any) => {
     const repairerId = String(
       repairer.user_id || repairer.profile?.id || repairer.id || "",
@@ -145,6 +165,13 @@ export default function MatchedRepairers() {
       setBusyId("");
     }
   };
+  if (loading)
+    return (
+      <SafeAreaView style={s.safe}>
+        <IconButton name="chevron-back" onPress={() => router.back()} />
+        <WorkshopSearch />
+      </SafeAreaView>
+    );
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView
@@ -166,11 +193,40 @@ export default function MatchedRepairers() {
             backgroundColor: colors.soft,
           }}
         >
-          <Text style={s.resultsTitle}>
-            {String(issue || "Device repair")} · {String(category || "Phone")}
-            {brand ? " · " + brand : ""}
-            {model ? ` · ${String(model)}` : ""}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.resultsTitle}>
+                {String(issue || "Device repair")} ·{" "}
+                {String(category || "Phone")}
+                {brand ? " · " + brand : ""}
+                {model ? ` · ${String(model)}` : ""}
+              </Text>
+            </View>
+            <View
+              style={{
+                width: 72,
+                height: 82,
+                justifyContent: "center",
+                alignItems: "center",
+                backgroundColor: "white",
+                borderRadius: 16,
+              }}
+            >
+              <View style={{ transform: [{ scale: 1.25 }] }}>
+                <Logo
+                  label={brand || category || "Phone"}
+                  model={
+                    model ||
+                    (/tablet/i.test(category || "")
+                      ? "Tablets"
+                      : /laptop|computer/i.test(category || "")
+                        ? "Computers"
+                        : "Phones")
+                  }
+                />
+              </View>
+            </View>
+          </View>
           {!!issueDetails && (
             <Text style={{ color: colors.ink, fontSize: 14, marginTop: 6 }}>
               {issueDetails}
@@ -198,10 +254,18 @@ export default function MatchedRepairers() {
         >
           Your area (optional)
         </Text>
-        <Places select={setAddress} />{" "}
+        <Places
+          select={(label, p) => {
+            setAddress(label);
+            choose(p);
+          }}
+        />{" "}
         <TextInput
           value={address}
-          onChangeText={setAddress}
+          onChangeText={(value) => {
+            setAddress(value);
+            choose(undefined);
+          }}
           placeholder="Area or address"
           placeholderTextColor={colors.muted}
           style={{
@@ -213,9 +277,6 @@ export default function MatchedRepairers() {
             color: colors.ink,
           }}
         />
-        {loading && (
-          <ActivityIndicator color={colors.blue} style={{ marginTop: 28 }} />
-        )}
         {!!error && (
           <Text
             accessibilityRole="alert"
@@ -241,6 +302,11 @@ export default function MatchedRepairers() {
         />
         <Text style={[s.resultsTitle, { marginTop: 18 }]}>
           {repairers.length} workshops
+        </Text>
+        <Text style={[s.area, { marginVertical: 8 }]}>
+          {origin
+            ? "Closest areas first · Approximate distances"
+            : "Select an area to sort by distance"}
         </Text>
         {!loading && !repairers.length && (
           <Text style={s.area}>Try another town or service.</Text>
@@ -276,22 +342,7 @@ export default function MatchedRepairers() {
                 pressed && s.pressed,
               ]}
             >
-              {avatar ? (
-                <Image source={{ uri: avatar }} style={s.profileImage} />
-              ) : (
-                <View
-                  style={[
-                    s.profileImage,
-                    { alignItems: "center", justifyContent: "center" },
-                  ]}
-                >
-                  <Ionicons
-                    name="construct-outline"
-                    size={22}
-                    color={colors.blue}
-                  />
-                </View>
-              )}
+              <Photo uri={avatar} name={name} index={item.listing || index} />
               <View style={s.repairerCopy}>
                 <Text style={s.repairerName} numberOfLines={1}>
                   {name}
@@ -300,6 +351,13 @@ export default function MatchedRepairers() {
                   {item.service_area ||
                     item.profile?.location ||
                     "Location not listed"}
+                  {item.km != null
+                    ? " · " +
+                      (item.km < 1
+                        ? "<1"
+                        : item.km.toFixed(item.km < 10 ? 1 : 0)) +
+                      " km"
+                    : ""}
                 </Text>
                 <Text style={s.area}>
                   {Array.isArray(item.services)
@@ -345,6 +403,9 @@ const s = StyleSheet.create({
   resultsTitle: { fontSize: 17, fontFamily: "JakartaBold", color: colors.ink },
   repairerCard: {
     paddingVertical: 16,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    marginVertical: 3,
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
@@ -381,3 +442,24 @@ const field = {
   color: "#14243d",
   marginTop: 12,
 };
+
+function Photo({
+  uri,
+  name,
+  index,
+}: {
+  uri?: string;
+  name: string;
+  index: number;
+}) {
+  const [broken, fail] = useState<string>();
+  const fallback = defaultsUrl + "avatar" + (index % 16) + ".jpg";
+  return (
+    <Image
+      accessibilityLabel={name}
+      source={{ uri: uri && broken !== uri ? uri : fallback }}
+      onError={() => fail(uri)}
+      style={s.profileImage}
+    />
+  );
+}

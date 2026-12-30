@@ -16,3 +16,16 @@ test("regional workshop coverage and private routing", () => {
   assert(workshops(b).every((r) => r.user_id === a));
   assert.deepEqual(workshops("another account"), []);
 });
+import {areaPoint,rankAreas} from "../data/repairDistance.ts"
+test("nearest areas include all 51 listings and leave unknown locations last",()=>{
+ const rows=workshops("50e26b2b-b052-4c6b-aba3-f96a90bad228")
+ for(const row of rows)assert.ok(areaPoint(row.service_area))
+ for(const area of ["Madina","Tema","Wa","Kasoa","Tamale","Kaneshie"]){
+ const ranked=rankAreas([{service_area:"Unlisted"},...rows],areaPoint(area))
+ assert.equal(ranked[0].service_area.split(",")[0],area)
+ assert.equal(ranked.at(-1).service_area,"Unlisted")
+ assert(ranked[1].km>0)
+ }
+ assert.equal(rankAreas(rows),rows)
+ assert.equal(rankAreas(rows,{latitude:5.672,longitude:-0.168})[0].service_area,"Madina, Greater Accra")
+})
