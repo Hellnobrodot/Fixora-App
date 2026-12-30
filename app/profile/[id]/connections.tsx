@@ -1,3 +1,4 @@
+import {TrustBadge} from "../../../components/TrustBadge";
 import {read,save as saveSnapshot,currentAccount} from "../../../data/device"
 import {Image} from "../../../components/DeviceImage"
 import {Dialog as Alert} from "../../../components/Dialogs"
@@ -231,13 +232,7 @@ export default function ProfileConnectionsPage() {
                             {name}
                           </Text>
                           {person.is_verified && (
-                            <View style={styles.badge}>
-                              <Ionicons
-                                name="checkmark"
-                                size={10}
-                                color="#fff"
-                              />
-                            </View>
+                            <TrustBadge id={String(person.id)}/>
                           )}
                         </View>
                         {!!handle && (

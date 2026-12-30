@@ -1,5 +1,4 @@
 import { CarouselIndicator } from "./CarouselIndicator";
-import { Paystack } from "./Paystack";
 const art: Record<string, number> = {
   Battery: require("../assets/gifts/Battery.png"),
   Camera: require("../assets/gifts/Camera.png"),
@@ -205,7 +204,7 @@ export function LiveTray({
           <Text style={s.text}>‹ Back to gifts</Text>
         </Pressable>
         <ScrollView style={{ maxHeight: 310 }}>
-          <Paystack live />
+          <Text style={s.text}>Coin purchases are unavailable until store billing is enabled.</Text>
         </ScrollView>
       </View>
     );

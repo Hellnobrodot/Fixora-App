@@ -1,4 +1,3 @@
-import {Paystack} from "../../components/Paystack";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import { useState, useRef } from "react";
@@ -265,31 +264,11 @@ export default function Payments() {
               {first ? "Hello, " + first : "Your wallet"}
             </Text>
             <View style={s.panel}>
-              <View style={s.row}>
-                <Text style={s.sub}>Your balance</Text>
-                <Pressable
-                  accessibilityLabel={hidden ? "Show balance" : "Hide balance"}
-                  hitSlop={12}
-                  onPress={() => hide(!hidden)}
-                >
-                  <Icon name={hidden ? "eye" : "eye-off"} size={21} />
-                </Pressable>
-              </View>
-              <Text style={s.title}>
-                {hidden
-                  ? "••••••"
-                  : (country === "NG"
-                      ? "₦"
-                      : country === "GH" || !country
-                        ? "GH₵"
-                        : market?.currency || "") + " 0.00"}
-              </Text>
-              <Text style={s.sub}>
-                Secure checkout is available on eligible orders once Paystack is connected.
-              </Text>
+              <Text style={s.title}>Pay securely</Text>
+              <Text style={s.sub}>Choose how you want to pay. Enter card details only on Paystack’s checkout page. Brelap receives payment status, reference and amount. We never ask for your PIN or security code in chat.</Text>
               <Button title="Add payment method" onPress={() => go("add")} />
             </View>
-            <Paystack/>
+
             <View style={s.row}>
               <Text style={s.heading}>Payment options</Text>
             </View>

@@ -1,3 +1,4 @@
+import {TrustBadge} from "./TrustBadge";
 import {getOrCreateConversation,sendConversationMessage} from "../data/fixoraRepository";import {BottomSheetTextInput} from "@gorhom/bottom-sheet";
 import {ScrollView as FullRail} from "react-native";
 import {read,save as saveSnapshot,currentAccount} from "../data/device"
@@ -813,9 +814,7 @@ export function PostCard({
                 <View style={styles.nameRow}>
                   <Text style={styles.name}>{name}</Text>
                   {verified && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>✓</Text>
-                    </View>
+                    <TrustBadge id={authorId}/>
                   )}
                 </View>
                 <Text style={styles.handle}>

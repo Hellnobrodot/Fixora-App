@@ -3,7 +3,6 @@ import { Text, View, TextInput, Alert } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Megaphone, Users, CalendarDays, Wallet } from "lucide-react-native";
 import { Page, ui, Btn } from "../components/OrderKit";
-import { Paystack } from "../components/Paystack";
 import { supabase } from "../supabase";
 import { Pressable } from "../components/TouchFeedback";
 import { MediaPreview } from "../components/MediaPreview";
@@ -173,20 +172,8 @@ export default function Boost() {
                 Total · GH₵ {draft.rate * draft.days}
               </Text>
               <Text style={ui.meta}>
-                Starts after verified live payment. Test payments do not run
-                ads. Reach and sales are not guaranteed.
+                Boost purchases are unavailable until store billing is enabled.
               </Text>
-              <Paystack
-                key={draft.id}
-                caption="Boost payment"
-                order={draft.id}
-                total={draft.rate * draft.days}
-                onPaid={() => {
-                  review(null);
-                  pick("");
-                  refresh((v) => v + 1);
-                }}
-              />
               <Btn light label="Change settings" onPress={() => review(null)} />
             </View>
           ) : (

@@ -56,11 +56,11 @@ const pages: Record<string, [string, string[]]> = {
     [],
   ],
   "Privacy policy": [
-    "Your profile, public posts and stories are visible to other members. Messages, orders and repair requests use your account details. Delivery uses the pickup and destination you select. Review permissions in your phone settings.",
+    "Your profile, public posts and stories are visible to other members. Messages, orders and repair requests use your account details. Delivery uses the pickup and destination you select. We store account identifiers, contact preferences, verification documents you submit and reports. Camera, media, microphone and location support uploads, calls and delivery. Brelap uses Supabase for accounts and storage. Push providers process device tokens. When enabled, Sentry processes crash and performance diagnostics. Paystack processes physical checkout. Never share a PIN or card security code.\n\nPrivate chat uses encryption and device storage. Participants can save or report messages. Delivery records can include account IDs and times. Private conversations are not used for AI training. Text you send to Repair Guide is processed separately to answer you. Avoid sensitive details. Review permissions in phone settings.",
     ["Account safety & restrictions","Data & account controls", "Report a problem"],
   ],
   Terms: [
-    "Use accurate information about devices and services. Check the price, condition, delivery terms and seller before placing an order. Keep a record of agreed repairs.",
+    "Use accurate information about devices and services. Check the price, condition, delivery terms and seller before placing an order. Keep a record of agreed repairs. Paystack handles eligible physical orders. Review charges before authorizing. Report disputed orders from the order screen. Sellers must agree to fees and payout timing before settlement. A paid verification badge requires identity review and an active store entitlement. Gold indicates unpaid identity review. Neither guarantees a transaction.",
     ["Community guidelines", "Report a problem"],
   ],
   "Community guidelines": [
@@ -72,7 +72,7 @@ const pages: Record<string, [string, string[]]> = {
     [],
   ],
   "Request deletion": [
-    "Submit a request for review. Your account stays active until the request is processed.",
+    "Deletion is permanent. Export your information first. You can lose posts, purchases, saved items and account access. Other people may retain messages they received. Payment and dispute records may need to be kept for legal reasons.\n\nSupport reviews requests manually. Your account stays active during review. Our target is 30 days, subject to unresolved obligations. To withdraw a pending request, use Withdraw request before processing.",
     [],
   ],
 };
@@ -96,6 +96,11 @@ export default function Controls() {
         wait(true);
         fail("");
         try {
+          if (page === "Request deletion") {
+            const {data,error}=await supabase.rpc("deletion_status");
+            if(error)throw error;
+            if(live)done(Boolean(data));
+          }
           if (page === "Blocked users") {
             const { data, error } = await supabase
               .from("member_blocks")
@@ -156,13 +161,17 @@ export default function Controls() {
         await Share.share({
           message: JSON.stringify({ profile, preferences }, null, 2),
         });
+      } else if(label==="Withdraw request"){
+        const {error}=await supabase.rpc("cancel_deletion");
+        if(error)throw error;
+        done(false);
       } else if (label === "Submit") {
         const deletion = page === "Request deletion";
         const { error } = await supabase.from("member_requests").insert({
           kind: deletion ? "deletion" : "problem",
           details: deletion
             ? "Account deletion requested"
-            : ((post ? "Post " + post + "\n" : "") + details.trim()).slice(
+            : ((post ? "Reported item " + post + "\n" : "") + details.trim()).slice(
                 0,
                 2000,
               ),
@@ -283,7 +292,8 @@ export default function Controls() {
       ))}
       {["Request deletion", "Report a problem"].includes(page) &&
         (sent ? (
-          <Text style={s.body}>Request submitted for review</Text>
+          <View><Text style={s.body}>{page==="Request deletion"?"Deletion requested · Pending review":"Report sent to support"}</Text>
+          {page==="Request deletion"&&<Pressable disabled={busy} style={s.row} onPress={()=>act("Withdraw request")}><Text style={s.link}>Withdraw request</Text></Pressable>}</View>
         ) : (
           <>
             {page === "Report a problem" && (

@@ -21,7 +21,9 @@ def sql(statement):
 
 def message(job):
     key=job['template']
-    if key not in subjects or key in list(subjects)[:6]:raise ValueError('invalid event')
+    staff=key=='staff-response'
+    if not staff and (key not in subjects or key in list(subjects)[:6]):raise ValueError('invalid event')
+    subject='An update from Brelap support' if staff else subjects[key]
     ticket=str(uuid.UUID(job['ticket']))
     link=base+'?ticket='+ticket+'&action='
     values={k:link+'open' for k in ('action_url','repair_url','shop_url','academy_url')}
@@ -37,7 +39,7 @@ def message(job):
     recipient=job['recipient']
     if not re.fullmatch(r"[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+",recipient):raise ValueError('bad address')
     msg=EmailMessage()
-    msg['Subject']=subjects[key]
+    msg['Subject']=subject
     msg['From']='Brelap <'+sender+'>'
     msg['To']=recipient
     msg['Date']=formatdate(localtime=False)
@@ -45,7 +47,7 @@ def message(job):
     if promo:
         msg['List-Unsubscribe']='<'+link+'unsubscribe>'
         msg['List-Unsubscribe-Post']='List-Unsubscribe=One-Click'
-    msg.set_content(subjects[key]+'\n'+link+'open'+'\nEmail preferences: '+link+'settings')
+    msg.set_content(subject+('\n'+job['reference'] if staff else '')+'\n'+link+'open'+'\nEmail preferences: '+link+'settings')
     msg.add_alternative(body,subtype='html')
     return msg
 

@@ -96,6 +96,12 @@ Deno.serve(async (req) => {
         return reply({ error: "Sign in with a verified email." }, 401);
       account = user.id;
       if (input.action === "start") {
+        if (!user.email_confirmed_at || input.coins != null ||
+          typeof input.order !== "string" || !/^[a-f0-9-]{36}$/i.test(input.order))
+          return reply({error:"Only physical orders are supported."}, 400);
+        const physical = await admin.from("orders").select("id").eq("customer_id", account)
+          .eq("status","pending").eq("id",input.order).maybeSingle();
+        if (physical.error || !physical.data) return reply({}, 403);
         if (
           (input.order != null && typeof input.order !== "string") ||
           (input.coins != null && !Number.isSafeInteger(input.coins))

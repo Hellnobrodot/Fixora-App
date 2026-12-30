@@ -9,7 +9,6 @@ import { File, Paths } from "expo-file-system";
 import { Buffer } from "buffer";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { Page, ui, Btn } from "../components/OrderKit";
-import { Paystack } from "../components/Paystack";
 import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 function Player({ uri, id }: { uri: string; id: string }) {
@@ -221,20 +220,7 @@ export default function Lesson() {
                 time
               </Text>
             ) : checkout ? (
-              <>
-                <Text style={ui.meta}>
-                  {demo
-                    ? "Practice lesson · Test checkout only"
-                    : "Payment unlocks access for your account. Scheduled classes open at the time shown."}
-                </Text>
-                <Paystack
-                  caption="Enrollment"
-                  demo={demo}
-                  order={id}
-                  total={Number(info.price)}
-                  onPaid={() => retry((n) => n + 1)}
-                />
-              </>
+              <Text style={ui.accent}>Paid enrollment is unavailable until store billing is enabled. Existing purchases remain accessible.</Text>
             ) : (
               <Btn label="Enroll Now" onPress={() => enroll(true)} />
             )}

@@ -251,6 +251,9 @@ export default function Settings() {
           <InboxPrivacy key={session.user.id} uid={session.user.id} />
         </SettingsGroup>
       )}
+      <SettingsGroup title="Rewards">
+        <SettingRow icon="gift-outline" label="Refer and earn" onPress={()=>router.push("/refer" as never)}/>
+      </SettingsGroup>
       <SettingsGroup title="Privacy & security">
         <SettingRow
           icon="shield-checkmark-outline"

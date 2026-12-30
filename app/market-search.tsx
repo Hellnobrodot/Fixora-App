@@ -545,7 +545,6 @@ export default function Market() {
                           (x.high ? " – " + money(x.high) : "")}
                     </Text>
                     <Text style={s.meta}>
-                      {x.owner?.is_verified ? "✓ " : ""}
                       {x.owner?.full_name}
                     </Text>
                     {!!x.location && (
