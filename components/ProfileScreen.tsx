@@ -1,3 +1,4 @@
+import LottieView from "lottie-react-native"
 import {CourseCard} from "./Academy";
 import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
@@ -192,7 +193,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     updateActivePost();
   }, [layoutIds, tab]);
   if(!isSelf&&session&&boundary!=="ok")return <SafeAreaView style={[s.safe,{padding:24}]}><Pressable onPress={()=>router.back()}><Ionicons name="chevron-back" size={24}/></Pressable><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:14}}>
-{boundary==="mine"||boundary==="other"?<><Scene name="blocked"/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<Scene name="search"/>}</View></SafeAreaView>
+{boundary==="mine"||boundary==="other"?<><LottieView autoPlay loop source={require("../assets/characters/Oops.json")} style={{width:160,height:160}}/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<Scene name="search"/>}</View></SafeAreaView>
   if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 

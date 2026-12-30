@@ -1,3 +1,5 @@
+import {MarketRails} from "./MarketRails"
+import {Unavailable,useInboxControls} from "./InboxControls"
 import {RepairInbox} from "./RepairDecision"
 import { CardBackdrop } from "./CardBackdrop";
 import {Pin} from "lucide-react-native";import {usePinChoice,PinnedLine} from "./PinChoice";
@@ -237,7 +239,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/profile" as never)} style={homeTileStyles.profileButton} accessibilityRole="button" accessibilityLabel="Open profile menu">
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={homeTileStyles.profileImage} /> : <View style={homeTileStyles.profileFallback}><Ionicons name="person-outline" size={18} color={colors.muted} /></View>}
       </Pressable>
-      <View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View>
+      <Pressable onPress={()=>router.push("/market-search" as never)} style={{flex:1,marginHorizontal:10,alignItems:"center",flexDirection:"row",gap:8,minHeight:44,borderRadius:24,paddingHorizontal:14,backgroundColor:"#f3f5fa",borderWidth:1,borderColor:"#c8d0df"}}><Ionicons name="search" size={19}/><Text numberOfLines={1} style={{fontFamily:"JakartaSemi",color:"#424957",fontSize:15}}>Search Fixora</Text></Pressable><View><IconButton name="notifications-outline" onPress={()=>router.push("/notifications")}/>{unread>0&&<View accessible accessibilityLabel={unread+" unread notifications"} pointerEvents="none" style={{position:"absolute",right:-3,top:-2,minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center",backgroundColor:"#ed2338",borderColor:"white",borderWidth:1.5,borderRadius:12}}><Text style={{color:"white",fontSize:11,fontWeight:"800"}}>{badgeLabel(unread)}</Text></View>}</View>
     </View>
     <Pressable style={[homeStyles.hero, homeTileStyles.hero]} onPress={() => router.push("/repair")}><Image source={repairImg} style={homeStyles.heroImage} resizeMode="cover" /><View style={homeStyles.overlay} /><View style={homeStyles.heroCopy}><Text style={homeStyles.heroKicker}>REPAIR, WITHOUT THE RUNAROUND</Text><Text style={homeStyles.heroTitle}>Find a trusted repairer near you.</Text><View style={homeStyles.heroButton}><Text style={homeStyles.heroButtonText}>Start a repair</Text></View></View></Pressable>
     <View style={[homeTileStyles.tileRow, homeTileStyles.firstTileRow]}>{homeCategoryTiles.slice(0, 3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
@@ -246,6 +248,7 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/repair")} style={({ pressed }) => [homeTileStyles.bookTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.bookTitle}>Book a repairer</Text></Pressable>
     </View>
     <View style={homeTileStyles.tileRow}>{homeCategoryTiles.slice(3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
+    <MarketRails/>
     <MarketHighlights rotation={rotation} mixed={[<Suggestions key="pros"/>,...["Suggested for you","Explore the shop","More to consider","You might like","Discover more","More products"].map((title,i)=>pair(i*2,title))]}/></ScrollView>;
 }
 
@@ -375,6 +378,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   }
   const active = conversations.find(item => item.id === selected);
   const callRows=useCallHistory(selected?active?.other_user?.id:undefined,focused&&foreground);
+  const controls=useInboxControls(user,focused&&foreground);const peerId=active?.other_user?.id;const unavailable=controls.blocks[peerId];
   const activeName = plainNotice(active?.other_user?.full_name || active?.other_user?.username, "Conversation");
   const loadConversations = async () => {
     try {
@@ -493,8 +497,8 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         {selected&&!assistantOpen&&<Pressable onPress={() => active?.other_user?.id && onOpenProfile(active.other_user.id)} accessibilityRole="button" accessibilityLabel={"View " + activeName + " profile"}>
             {active?.other_user?.avatar_url ? <Image source={identitySource(active.other_user.avatar_url)} style={{width:42,height:42,borderRadius:21}} /> : <View style={[feedStyles.avatarFallback,{width:42,height:42,borderRadius:21}]}><Ionicons name="person" size={28} color={colors.muted} /></View>}
           </Pressable>}<View style={feedStyles.messageTitleWrap}><Text numberOfLines={1} style={[feedStyles.messageTitle,tab==="Chats"&&!selected&&!assistantOpen&&!newMessageMode&&{color:colors.blue,fontSize:25},selected&&{fontSize:16,fontWeight:"500"}]}>{assistantOpen ? "Fixora Repair Guide" : selected ? activeName : newMessageMode ? "New message" : tab==="Chats"?"Messages":tab}</Text>{assistantOpen?<Text style={feedStyles.messageSubtitle}>Safe device repair advice</Text>:selected&&active?.other_user?.id?<Presence key={active.other_user.id} peer={active.other_user.id}/>:null}</View>
-        {selected&&!assistantOpen&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
-        {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="Start a new message"><Ionicons name="add-circle" size={25} color={colors.ink} /></Pressable>}
+        {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
+        {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => controls.settings(()=>setNewMessageMode(true))} accessibilityRole="button" accessibilityLabel="Chat controls"><Ionicons name="menu" size={25} color={colors.ink} /></Pressable>}
       </View>
   const chats=!assistantOpen&&!selected&&(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
@@ -520,9 +524,9 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
 {pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
             const user = item.other_user;
             const name = user?.full_name || user?.username || "Fixora member";
-            return <Pressable key={item.id} onLongPress={()=>pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+            return <Pressable key={item.id} onLongPress={()=>user?.id?controls.open({peer:user.id,name,pinned:pins.has(item.id),pin:()=>pins.toggle(item.id),profile:()=>onOpenProfile(user.id)}):pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Fixora member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
@@ -530,9 +534,9 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         </>}
       </ScrollView>)
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
-      <ChatDock>{pins.sheet}{msgPins.sheet}
+      <ChatDock>{controls.sheet}{pins.sheet}{msgPins.sheet}
       {(assistantOpen||selected||newMessageMode)&&header(tab)}
-      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}><PinnedLine message={messages.find(m=>m.conversation_id===selected&&msgPins.has(m.id))} onPress={()=>{const m=messages.find(m=>msgPins.has(m.id));if(m)msgPins.choose(m.id)}}/>
+      {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected&&unavailable?<Unavailable mine={unavailable==="mine"} undo={()=>controls.block(peerId)}/>: selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}><PinnedLine message={messages.find(m=>m.conversation_id===selected&&msgPins.has(m.id))} onPress={()=>{const m=messages.find(m=>msgPins.has(m.id));if(m)msgPins.choose(m.id)}}/>
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
         {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
         <Pressable hitSlop={10} onPress={()=>{Keyboard.dismiss();filterChat("")}}><Ionicons name="close" size={21}/></Pressable></View>}

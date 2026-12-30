@@ -61,7 +61,7 @@ async function sync(uid: string, force = false) {
   }
   emit();
 }
-function useWatches(force = false) {
+export function useWatches(force = false) {
   const uid = useAuth().session?.user.id || "";
   useSyncExternalStore(subscribe, () => revision);
   useFocusEffect(
