@@ -61,6 +61,24 @@ def validate():
     business,sender=old
     print('Rendered all 39 non-Auth emails locally.')
 
+def panel_invite(job):
+    email=job['email']
+    if not re.fullmatch(r"[^\s,;<>@]+@[^\s,;<>@]+[.][^\s,;<>@]+",email):raise ValueError('bad address')
+    invitation=str(uuid.UUID(job['activation']))
+    url='https://brelap-operations.minimarigold1024.chatgpt.site'
+    msg=EmailMessage()
+    msg['From']='Brelap Operations <'+sender+'>'
+    msg['To']=email
+    msg['Subject']='Set up your Brelap admin access'
+    msg.set_content(f"Open {url} and choose Activate invitation. Your code is {invitation}. It expires 24 hours after issue. Use a unique password and an authenticator. Do not share the code.")
+    msg.add_alternative(f"""<div style="font:16px Arial;color:#17345b;max-width:500px;padding:32px">
+    <strong style="color:#2067eb">Brelap Operations</strong><h2>Set up staff access</h2>
+    <p>Choose Activate invitation on the admin site. Enter this code within 24 hours of issue.</p>
+    <p style="background:#eef4ff;padding:14px">{invitation}</p>
+    <p><a href="{url}">Open Brelap Operations</a></p>
+    <p>Use a unique password and scan your authenticator code privately. Never forward this message. Ignore it if you did not expect access.</p></div>""",subtype="html")
+    return msg
+
 def main():
     validate()
     if '--local' in sys.argv:return
@@ -75,9 +93,18 @@ def main():
     sql('select private.mail_due()')
     jobs=sql('select * from private.claim_mail('+str(bool(business)).lower()+')')
     print('Claimed',len(jobs),'emails.')
-    if not jobs:return
+    invites=sql("update private.operators set next_attempt=now()+interval '15 minutes' where sent_at is null and activation is not null and scope<>'removed' and expires>now() and next_attempt<=now() returning email,activation")
+    if not jobs and not invites:return
     with smtplib.SMTP_SSL('smtp.gmail.com',465,context=ssl.create_default_context(),timeout=30) as smtp:
         smtp.login(sender,os.environ['SMTP_PASS'].replace(' ',''))
+        for invitation in invites:
+            try:
+                smtp.send_message(panel_invite(invitation))
+            except (smtplib.SMTPRecipientsRefused,ValueError):
+                print('Invitation deferred')
+                continue
+            code=str(uuid.UUID(invitation['activation']))
+            sql(f"update private.operators set sent_at=now() where activation='{code}' returning 1")
         for job in jobs:
             ticket,lease=(str(uuid.UUID(job[k])) for k in ('ticket','lock_id'))
             where=f"id='{ticket}' and lease='{lease}' and sent is null and not stopped"

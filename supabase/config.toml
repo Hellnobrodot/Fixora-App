@@ -16,3 +16,7 @@ verify_jwt = false
 
 [functions.fixora-push]
 verify_jwt = false
+
+# Standalone staff credentials and two-factor sessions, separate from app JWTs.
+[functions.panel]
+verify_jwt = false
