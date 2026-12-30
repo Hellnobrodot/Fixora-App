@@ -1,3 +1,4 @@
+import {StoredMap} from "../data/device"
 import { Page } from "./OrderKit";
 import { Monetization } from "./Monetization";
 import { MediaPager } from "./MediaPager";
@@ -58,7 +59,7 @@ import { Scene } from "./Scene";
 import { LiveRooms } from "./LiveRooms";
 import { colors } from "../constants/theme";
 import { SafeAreaView } from "react-native-safe-area-context";
-const studioCache = new Map<string, any>();
+const studioCache = new StoredMap<any>("studio:");
 const periods = [7, 28, 60, 365];
 const blue = colors.blue;
 export function Studio({
@@ -74,7 +75,7 @@ export function Studio({
     router = useRouter();
   const [days, choose] = useState(initialDays),
     [result, save] = useState<any>(() =>
-      uid && page === "Studio" ? studioCache.get(uid) : null,
+      uid ? studioCache.get(uid+":"+page+":"+days) : null,
     ),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -97,7 +98,9 @@ export function Studio({
         save(undefined);
         return;
       }
-      wait(true);
+      const cached=studioCache.get(uid+":"+page+":"+days)
+      save(cached)
+      wait(!cached);
       fail("");
       async function load() {
         const { data, error } = await supabase.rpc("fixora_studio", { days });
@@ -182,10 +185,7 @@ export function Studio({
             uid,
             days,
           };
-          if (home && uid) {
-            studioCache.clear();
-            studioCache.set(uid, next);
-          }
+          if(uid)studioCache.set(uid+":"+page+":"+days,next)
           save(next);
         }
       }

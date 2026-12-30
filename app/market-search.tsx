@@ -23,14 +23,14 @@ import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import * as Location from "expo-location";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Pressable } from "../components/TouchFeedback";
-import { listProducts, listMyCart } from "../data/fixoraRepository";
-import { supabase } from "../supabase";
+import { listMyCart } from "../data/fixoraRepository";
+import {catalog,cachedCatalog} from "../data/catalog"
 import { read, save } from "../data/device";
 import { WatchButton } from "../components/Watching";
 import { LiveRooms } from "../components/LiveRooms";
 import { Art } from "../components/ServiceArt";
 import { rankAreas } from "../data/repairDistance";
-import { results, listing, sortOptions, Filters } from "../data/marketSearch";
+import { results, sortOptions, Filters } from "../data/marketSearch";
 const blue = "#1760ed";
 function Icon({
   name,
@@ -97,8 +97,8 @@ export default function Market() {
     [savedTab, tab] = useState(false),
     [recent, history] = useState<string[]>(() => read("market-history") || []),
     [saved, store] = useState<string[]>(() => read("market-saved") || []);
-  const [rows, set] = useState<any[]>([]),
-    [busy, load] = useState(true),
+  const [rows, set] = useState<any[]>(cachedCatalog),
+    [busy, load] = useState(!rows.length),
     [error, warn] = useState(""),
     [cart, count] = useState(0),
     [ad, banner] = useState(true),
@@ -114,33 +114,10 @@ export default function Market() {
       let active = true;
       async function refresh() {
         try {
-          const [products, offers, blocks] = await Promise.all([
-            listProducts(),
-            supabase
-              .from("service_offers")
-              .select("*")
-              .order("created_at", { ascending: false }),
-            supabase.rpc("fixora_boundaries"),
-          ]);
-          if (offers.error || blocks.error) throw Error();
-          const hidden = new Set(blocks.data.map((x: any) => x.blocked_id));
-          const items = [...products, ...offers.data].filter(
-            (x) => !hidden.has(x.owner_id || x.seller_id),
-          );
-          const ids = [...new Set(items.map((x) => x.owner_id || x.seller_id))];
-          const owners = await supabase
-            .from("profiles")
-            .select("id,full_name,location,is_verified")
-            .in("id", ids);
-          const byId = new Map(owners.data?.map((x) => [x.id, x]));
-          if (active) {
-            set(
-              items.map((x) => listing(x, byId.get(x.owner_id || x.seller_id))),
-            );
-            warn("");
-          }
+          const next=await catalog()
+          if(active){set(next);warn("")}
         } catch {
-          if (active)
+          if (active && !cachedCatalog().length)
             warn("Couldn’t load listings. Reopen search to try again.");
         } finally {
           if (active) load(false);

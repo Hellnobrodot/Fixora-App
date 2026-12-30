@@ -1,3 +1,4 @@
+import {read as localRead,save as localSave} from "../data/device"
 import { useLocalSearchParams } from "expo-router";
 import { Pin } from "lucide-react-native";
 import { usePinChoice, PinnedLine } from "./PinChoice";
@@ -22,7 +23,7 @@ import {
   BackHandler,
 } from "react-native";
 import { Buffer } from "buffer";
-import { getRandomBytesAsync } from "expo-crypto";
+import {enqueue,queued,listenQueue,discardFailed} from "../data/outbox"
 import { secretbox } from "tweetnacl";
 import { useAuth } from "../data/AuthContext";
 import { supabase } from "../supabase";
@@ -45,6 +46,7 @@ type Post = {
   cipher: string;
   epoch: number;
   body: string;
+  localId?:string;failed?:boolean;
 };
 type Member = { id: string; name: string };
 type Page = { posts: Post[]; version: number; keys: Record<number, string> };
@@ -172,24 +174,31 @@ function Panel({
     });
     return () => sub.remove();
   }, [room, lock.ids, leave]);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<Group[]>(()=>localRead<Group[]>("group-list")||[]);
   useEffect(()=>{ if (!room && lock.ready && groups.length) focusLinked(groups.filter(g=>lock.open || !lock.ids.includes(g.id))); },[room,groups,lock.ready,lock.open,lock.ids,focusLinked]);
   const [creating, create] = useState(false);
-  const [epoch, setEpoch] = useState(0);
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [epoch, setEpoch] = useState(()=>room?localRead<number>("group-version:"+room.id)||0:0);
+  const [posts, setPosts] = useState<Post[]>(()=>room?localRead<Post[]>("room:"+room.id)||[]:[]);
   const newest = useRef<number | undefined>(undefined);
   const [more, setMore] = useState(false);
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!groups.length&&!posts.length);
   const generation = useRef(0),
     writing = useRef(false),
     reading = useRef(false);
-  const key = useRef<{ version: number; secret: string } | null>(null);
+
   const list = useRef<FlatList<Post>>(null);
   const id = room?.id;
+  const [,invalidate]=useState(0)
+  const pending:Post[]=id?queued(uid).filter(m=>m.epoch&&m.conversation_id===id).reverse().map((m,i)=>({localId:m.id,failed:m.failed,author:uid,seq:-1-i,sent:m.created_at,epoch:m.epoch!,body:m.body,cipher:"",name:"You"})):[]
+  useEffect(()=>listenQueue(sent=>{
+    invalidate(x=>x+1)
+    if(sent?.epoch&&sent.conversation_id===id&&sent.sender_id===uid&&!writing.current)void refresh()
+  }),[uid,id])
+  const lastList=useRef(JSON.stringify(groups))
   async function refresh(cursor?: number) {
     const token = ++generation.current;
     reading.current = true;
@@ -202,10 +211,10 @@ function Panel({
         cursor,
       );
       if (token !== generation.current) return;
-      if (!id) { setGroups(result); }
+      if (!id) { setGroups(result); if(JSON.stringify(result)!==lastList.current){lastList.current=JSON.stringify(result);localSave("group-list",result,uid)} }
       else {
         const page: Page = result;
-        setEpoch(page.version);
+        setEpoch(page.version);if(page.version!==epoch&&localRead("group-version:"+id)!==page.version)localSave("group-version:"+id,page.version,uid)
         setPosts((old) =>
           old.some((x) => x.expires && Date.parse(x.expires) <= Date.now())
             ? old.filter(
@@ -221,10 +230,6 @@ function Panel({
           AppState.currentState === "active"
         )
           void rpc("seen", id, undefined, undefined, latest).catch(() => {});
-        key.current = {
-          version: page.version,
-          secret: page.keys[page.version],
-        };
         if (
           !cursor &&
           newest.current &&
@@ -240,6 +245,7 @@ function Panel({
           ...p,
           body: unpack(p, id, page.keys[p.epoch]),
         }));
+        if(!cursor)localSave("room:"+id,next.filter(p=>!p.expires),uid)
         setPosts((old) => {
           if (reset) return next;
           const merged = new Map(old.map((p) => [p.seq, p]));
@@ -254,9 +260,9 @@ function Panel({
         setError(e.message || "Could not refresh");
         if (e.message === "Group unavailable") {
           newest.current = undefined;
-          setPosts([]);
+          setPosts([]);localSave("room:"+id,[],uid)
           leave();
-          key.current = null;
+          localSave("group-version:"+id,0,uid)
         }
       }
     } finally {
@@ -289,27 +295,12 @@ function Panel({
     const token = ++generation.current;
     reading.current = false;
     try {
-      let val: string | undefined, version: number | undefined;
-      if (action === "send") {
-        const current = key.current;
-        if (!current) throw Error("Refresh to send");
-        version = current.version;
-        const nonce = await getRandomBytesAsync(24);
-        const bytes = Buffer.from(JSON.stringify([id, uid, body.trim()]));
-        val = Buffer.concat([
-          nonce,
-          secretbox(bytes, nonce, Buffer.from(current.secret, "base64")),
-        ]).toString("base64");
-      }
       if (token !== generation.current) return;
-      const result = await rpc(action, g?.id, val, version);
+      const result = await rpc(action, g?.id);
       if (token !== generation.current) return;
       if (action === "join" && g && result !== "requested")
         return setRoom({ ...g, pending: false });
       if (result === "requested") setNotice("Request sent to admin");
-      if (action === "send") {
-        list.current?.scrollToOffset({ offset: 0 });
-      }
       await refresh();
       return true;
     } catch (e: any) {
@@ -454,7 +445,7 @@ function Panel({
       close={leave}
       clear={() => {
         newest.current = undefined;
-        setPosts([]);
+        setPosts([]);localSave("room:"+room.id,[],uid)
         refresh();
       }}
       refresh={refresh}
@@ -472,9 +463,9 @@ function Panel({
           />
           <FlatList
             ref={list}
-            inverted={!!posts.length}
-            data={posts}
-            keyExtractor={(p) => String(p.seq)}
+            inverted={!!posts.length||!!pending.length}
+            data={pending.length?[...pending,...posts]:posts}
+            keyExtractor={(p) => p.localId||String(p.seq)}
             keyboardShouldPersistTaps="handled"
             ListFooterComponent={
               more && posts.length ? (
@@ -491,7 +482,7 @@ function Panel({
               const mine = p.author === uid;
               return (
                 <Pressable
-                  onLongPress={() => msg.choose(String(p.seq))}
+                  onLongPress={() => !p.localId&&msg.choose(String(p.seq))}
                   style={[s.bubble, mine && s.mine]}
                 >
                   <Text style={s.meta}>
@@ -499,8 +490,9 @@ function Panel({
                       ? "You"
                       : d.people.find((m: any) => m.id === p.author)?.name ||
                         "Former member"}{" "}
-                    · {new Date(p.sent).toLocaleString()}
+                    · {new Date(p.sent).toLocaleString()}{p.localId&&!p.failed?" · Pending":""}
                   </Text>
+                  {p.localId&&p.failed&&<Pressable onPress={()=>{try{discardFailed(p.localId!)}catch{setNotice("Could not remove message")}}}><Text style={s.meta}>Not sent · Remove</Text></Pressable>}
                   {d.hidden && p.body.startsWith("fxmedia:") ? (
                     <Text>Media hidden</Text>
                   ) : (
@@ -521,7 +513,14 @@ function Panel({
               thread={"g_" + room.id + "_" + epoch}
               user={uid}
               busy={busy}
-              send={async (body) => !!(await run("send", room, body))}
+              send={async body=>{
+                try{
+                  enqueue(uid,room.id,body,epoch)
+                  list.current?.scrollToOffset({offset:0})
+                  setNotice("")
+                  return true
+                }catch{setNotice("Could not save message");return false}
+              }}
             />
           ) : !!d.admin_id && !canSend ? (
             <Text style={s.note}>Only admins can send messages</Text>

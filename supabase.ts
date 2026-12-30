@@ -5,6 +5,7 @@
  */
 import "react-native-url-polyfill/auto";
 import { createClient } from "@supabase/supabase-js";
+import {offlineFetch} from "./data/offlineReads"
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const projectUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ??
@@ -30,6 +31,7 @@ export const supabase = createClient(
   supabaseConfig.url,
   supabaseConfig.publishableKey,
   {
+    global: {fetch: offlineFetch},
     auth: {
       storage: AsyncStorage,
       autoRefreshToken: true,

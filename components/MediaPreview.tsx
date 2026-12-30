@@ -281,7 +281,7 @@ function AutoplayVideoPlayer({
       retried = true;
       timer = setTimeout(() => {
         player
-          .replaceAsync(offlineCopy(uri) || uri)
+          .replaceAsync(offlineCopy(uri) || {uri,useCaching:uri.startsWith("https:")&&!uri.includes(".m3u8")})
           .then(() => {
             if (
               playing &&

@@ -1,3 +1,4 @@
+import {read as localRead,save as localSave} from "../data/device"
 import Storage from "@react-native-async-storage/async-storage";
 import { CreateStory } from "./CreateStory";
 import React, { useState, useEffect, useRef } from "react";
@@ -702,7 +703,7 @@ export function GroupRoom({
   const uid = useAuth().session!.user.id,
     pins = usePins(uid, "group-favourite"),
     dial = useDial();
-  const [d, load] = useState<any>({ ...room, people: [] }),
+  const [d, load] = useState<any>(()=>localRead("room-info:"+room.id)||{ ...room, people: [] }),
     [screen, set] = useState("chat"),
     [tab, pick] = useState("Members"),
     [value, type] = useState(""),
@@ -723,9 +724,22 @@ export function GroupRoom({
     total = people.length || room.size;
   const count = total + (total === 1 ? " member" : " members");
   const info = () => set("info");
-  const details = async () => load(await group("details", id));
+  const previousInfo=useRef(JSON.stringify(d))
+  const details = async () => {
+    const info=await group("details",id)
+    load(info)
+    if(JSON.stringify(info)!==previousInfo.current){
+      previousInfo.current=JSON.stringify(info)
+      localSave("room-info:"+id,info,uid)
+    }
+  }
   useEffect(() => {
-    details().catch(close);
+    details().catch((e)=>{
+      if(/network request failed|failed to fetch|load failed|timeout/i.test(e?.message||""))return
+      localSave("room-info:"+id,null,uid)
+      localSave("room:"+id,[],uid)
+      close()
+    });
     const timer = setInterval(() => details().catch(() => {}), 20000);
     return () => clearInterval(timer);
   }, [id]);
@@ -742,7 +756,11 @@ export function GroupRoom({
     wait(true);
     try {
       const r = await group(action, id, val);
-      if (action === "leave") return close();
+      if (action === "leave"){
+        localSave("room:"+id,[],uid);localSave("room-info:"+id,null,uid)
+        localSave("group-list",(localRead<any[]>("group-list")||[]).filter(g=>g.id!==id),uid)
+        return close()
+      }
       if (action === "link") {
         code(
           (Platform.OS === "android" ? "fixora-standalone" : "fixora") +

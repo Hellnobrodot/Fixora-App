@@ -72,6 +72,7 @@ export function writeBytes(key: string, bytes: Uint8Array, uid = account) {
     tmp.write(out);
     if (f.exists) f.delete();
     tmp.move(f);
+    return true;
   } catch {}
 }
 export function read<T>(key: string): T | undefined {
@@ -84,7 +85,7 @@ export function read<T>(key: string): T | undefined {
 export function save(key: string, value: unknown, uid = account) {
   if (uid && uid === account)
     try {
-      writeBytes(key, Buffer.from(JSON.stringify(value)), uid);
+      return writeBytes(key, Buffer.from(JSON.stringify(value)), uid);
     } catch {}
 }
 export class StoredMap<T> extends Map<string, T> {

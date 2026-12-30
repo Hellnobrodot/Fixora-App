@@ -38,3 +38,8 @@ test("Reject modified ciphertext and mismatched sender or thread",async()=>{
  assert.equal(await decode("one","bob",body),invalid)
  assert.equal(await decode("one","alice",body.slice(0,44)+(body[44]==="a"?"b":"a")+body.slice(45)),invalid)
 })
+test("queued group text retains existing room, sender and body format", async()=>{
+ const bytes=Buffer.from(await chat.encodeGroupBody("room",3,"alice","Hello"),"base64")
+ const plain=require("tweetnacl").secretbox.open(bytes.subarray(24),bytes.subarray(0,24),Buffer.from(secret,"base64"))
+ assert.deepEqual(JSON.parse(Buffer.from(plain).toString()),["room","alice","Hello"])
+})

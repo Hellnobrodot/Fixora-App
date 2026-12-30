@@ -1,3 +1,4 @@
+import {read,save} from "../data/device"
 import { Art, cost } from "./ServiceArt";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useSyncExternalStore, useState } from "react";
@@ -35,7 +36,7 @@ function emit() {
 async function sync(uid: string, force = false) {
   if (uid !== account) {
     account = uid;
-    rows = [];
+    rows = uid?read<Watch[]>("watch-list")||[]:[];
     at = 0;
     version++;
     loading = false;
@@ -56,7 +57,7 @@ async function sync(uid: string, force = false) {
   loading = false;
   failed = !!error;
   if (!error) {
-    rows = data || [];
+    rows = data || [];save("watch-list",rows,uid)
     at = Date.now();
   }
   emit();
@@ -288,7 +289,7 @@ export function Watched() {
           <Pressable onPress={() => router.push("/sign-in")}>
             <Text>Sign in to watch items</Text>
           </Pressable>
-        ) : failed ? (
+        ) : failed && !items.length ? (
           <Pressable onPress={() => void sync(uid, true)}>
             <Text>Couldn’t load items. Tap to retry.</Text>
           </Pressable>

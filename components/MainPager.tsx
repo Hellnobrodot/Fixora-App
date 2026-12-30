@@ -1,3 +1,4 @@
+import {enqueue,listenQueue,queued,retryPending} from "../data/outbox"
 import {rememberStory,useStoryRings} from "../data/storyRings";
 import {parseReply,ReplyPreview} from "./ReplyPreview";
 import {MarketRails} from "./MarketRails"
@@ -71,7 +72,7 @@ import {
   createPost, getCurrentProfile, getMyRepairerProfile, getOrCreateConversation, getPublicMediaUrl,
   followingIds, feedPage, listCommunityFeed, listConversationMessages, listMessageRecipients, listMyConversations,
   listMyVendorApplications, listProducts, listRepairers, listStories, recordPostView,
-  sendConversationMessage, subscribeConversationMessages, subscribeMyConversationMessages,
+  subscribeConversationMessages, subscribeMyConversationMessages,
   uploadMediaFromUri,
 } from "../data/fixoraRepository";
 import { BottomNav, MainRoute, useBottomNavVisibility } from "./BottomNav";
@@ -383,7 +384,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const [recipientSearch, setRecipientSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
+  const sending=false; // Local enqueue is synchronous.
   function selectCached(id:string){
     setMessages((threads.get(user+id)||[]).slice(-40))
     setError("")
@@ -401,7 +402,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
       onUnreadCountChange(rows.reduce((total, item) => total + Number(item.unread_count || 0), 0));
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load messages.");
+      if(!inbox.get(user)?.length)setError("Could not load messages.");
     } finally {
       setLoading(false);
     }
@@ -459,7 +460,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
           await receipt(selected!,last.created_at,true);
           if(live)void loadConversations();
         }
-      }catch(e){if(live)setError("Could not refresh messages.")}
+      }catch(e){if(live&&!threads.get(user+selected!)?.length&&!queued(user).length)setError("Could not refresh messages.")}
     }
     void refresh();
     const unsubscribe=subscribeConversationMessages(selected,refresh);
@@ -489,19 +490,20 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
       setError(reason instanceof Error ? reason.message : "Could not start this conversation.");
     }finally{picking.current=false}
   };
+  const [,bumpQueue]=useState(0)
+  useEffect(()=>listenQueue(sent=>{
+    bumpQueue(v=>v+1)
+    if(sent&&!sent.epoch&&sent.sender_id===user){
+      if(sent.conversation_id===currentThread.current)setMessages(prev=>prev.some(m=>m.id===sent.id)?prev:[...prev,sent])
+      void loadConversations()
+    }
+  }),[user])
+  const outgoing=queued(user).filter(m=>!m.epoch)
+  const visibleMessages=outgoing.length?[...messages,...outgoing.filter(q=>q.conversation_id===selected&&!messages.some(m=>m.id===q.id))]:messages
   const sendMessage = async (body:string) => {
     if(!selected||!body||sending||currentThread.current!==selected)return false;
-    setSending(true);setError("");
-    try{
-      const sent=await sendConversationMessage(selected,body);
-      if(currentThread.current===selected){
-        const cached=threads.get(user+selected)||[];
-        if(!cached.some(m=>m.id===sent.id))threads.set(user+selected,[...cached.slice(-499),{...sent,is_mine:true}]);
-        setMessages(rows=>rows.some(m=>m.id===sent.id)?rows:[...rows,{...sent,is_mine:true}]);
-      }
-      return true;
-    }catch(e){setError(e instanceof Error?e.message:"Could not send message.");return false}
-    finally{setSending(false)}
+    try{setError("");nearBottom.current=true;enqueue(user,selected,body);return true}
+    catch(e){setError(e instanceof Error?e.message:"Could not save message.");return false}
   };
   const inboxSwipe=useSwipe(["Chats","Calls","Groups","Menu"],tab,v=>changeTab(v as typeof tab))
   const [barWidth,measureBar]=useState(0)
@@ -540,7 +542,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             const name = user?.full_name || user?.username || "Brelap member";
             return <Pressable key={item.id} onLongPress={()=>user?.id?controls.open({peer:user.id,name,pinned:pins.has(item.id),pin:()=>pins.toggle(item.id),profile:()=>onOpenProfile(user.id)}):pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
               {user?.avatar_url ? <Image source={{ uri: user.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
-              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Brelap member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(item.last_message?.body):"Message"}</Text></View>
+              <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Brelap member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(outgoing.filter(m=>m.conversation_id===item.id).at(-1)?.body||item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
@@ -560,7 +562,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
             <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Brelap manages the keys.</Text>
           </View>
           {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
-          {timeline(messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40),mode?[]:repairs.items).map((message:any,i,rows) => {
+          {timeline(visibleMessages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40),mode?[]:repairs.items).map((message:any,i,rows) => {
             const separator=(!i||new Date(rows[i-1].created_at).toDateString()!==new Date(message.created_at).toDateString())&&<Text style={{backgroundColor:"white",paddingVertical:6,paddingHorizontal:12,alignSelf:"center",borderRadius:9,fontSize:12,color:"#4d535a",marginVertical:4}}>{dayLabel(message.created_at)}</Text>
             if(message.repair)return <Fragment key={"repair-"+message.repair.id}>{separator}<RepairBubble uid={user} r={message.repair} update={repairs.update}/></Fragment>
             if(message.call)return <Fragment key={'call-'+message.call.id}>{separator}<CallCard user={user} peer={active?.other_user} call={message.call}/></Fragment>
@@ -589,13 +591,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
  }
  if(!storyReply.id)return Alert.alert("Original unavailable")
  router.push(("/community?post="+storyReply.id) as never)
- }:sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
+ }:sticker?()=>showPreview(message.body):undefined} delayLongPress={330} onLongPress={()=>{Keyboard.dismiss();Vibration.vibrate(28);!message.pending&&showMenu(message)}} key={message.id} style={[feedStyles.sentBubble, storyReply && feedStyles.storyReplyMessage, !message.is_mine && feedStyles.receivedBubble,short&&{flexDirection:"row",alignItems:"flex-end",gap:7},(photo||sticker)&&{backgroundColor:"transparent",paddingHorizontal:0,paddingVertical:0}]}>
             {storyReply&&<ReplyPreview reply={storyReply} thread={selected} original={storyReply.kind==="message"?messages.find(m=>m.conversation_id===selected&&m.id===storyReply.id):undefined} owner={message.is_mine?peerId:user} stamp={message.created_at}/>}
             {message.deleted_at?<View style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:2}}>
               <Ionicons name="ban-outline" size={16} color={message.is_mine?"#ffffffbb":"#788493"}/>
               <Text style={{flexShrink:1,fontSize:14,fontStyle:"italic",color:message.is_mine?"#ffffffcc":"#6d7886"}}>{message.body}</Text>
-            </View>:<ContentBoundary label="this message"><ChatContent menu={()=>{Keyboard.dismiss();Vibration.vibrate(28);showMenu(message)}} mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
-            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(photo?{position:"absolute" as const,bottom:7,right:8,backgroundColor:"#0008",borderRadius:10,paddingVertical:2,paddingHorizontal:6}:sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||photo||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
+            </View>:<ContentBoundary label="this message"><ChatContent menu={()=>{Keyboard.dismiss();Vibration.vibrate(28);!message.pending&&showMenu(message)}} mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
+            <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(photo?{position:"absolute" as const,bottom:7,right:8,backgroundColor:"#0008",borderRadius:10,paddingVertical:2,paddingHorizontal:6}:sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||photo||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.failed?<Pressable onPress={()=>{try{retryPending(message.id)}catch{setError("Could not retry message")}}}><Text style={{color:"white",fontSize:12}}>Failed · Retry</Text></Pressable>:message.pending?<Ionicons name="time-outline" size={13} color="white"/>:message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
           </Pressable></Fragment>;
           })}
         </ScrollView>

@@ -51,6 +51,10 @@ async function open(thread: string, bytes: Uint8Array) {
   if (!plain) throw Error("Invalid encrypted message");
   return plain;
 }
+export async function encodeGroupBody(room:string,version:number,user:string,body:string){
+ const payload=Buffer.from(JSON.stringify([room,user,body]))
+ return (await seal("g_"+room+"_"+version,payload)).toString("base64")
+}
 export async function encodeBody(thread: string, sender: string, body: string) {
   return (
     "fx1:" +

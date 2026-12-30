@@ -1,96 +1,76 @@
-import { useState, useEffect, useRef } from "react";
-import { Pressable } from "./TouchFeedback";
+import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Scene } from "./Scene";
 import { supabaseConfig } from "../supabase";
+import { useAuth } from "../data/AuthContext";
+import { flush, queued } from "../data/outbox";
+import { warm } from "../data/warm";
+
 export function Offline() {
-  const [offline, set] = useState(false),
-    [hidden, hide] = useState(false),
-    insets = useSafeAreaInsets(),
-    retry = useRef(() => {});
+  const uid = useAuth().session?.user.id || "";
+  const [offline, set] = useState(false);
+  const insets = useSafeAreaInsets();
   useEffect(() => {
     let active = true,
-      busy = false;
-    async function check() {
-      if (!active || busy || AppState.currentState === "background") return;
+      busy = false,
+      next = 0;
+    async function check(force = false) {
+      if (!active || busy || AppState.currentState !== "active") return;
+      const pending = queued(uid).some((m) => !m.failed);
+      if (!force && !pending && Date.now() < next) return;
       busy = true;
-      const controller = new AbortController(),
-        timer = setTimeout(() => controller.abort(), 8000);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
       try {
         await fetch(supabaseConfig.url + "/auth/v1/health", {
           method: "HEAD",
           signal: controller.signal,
         });
-        if (active) {
-          set(false);
-          hide(false);
-        }
+        if (!active) return;
+        set(false);
+        next = Date.now() + 45000;
+        if (pending) void flush();
+        if (uid) void warm(uid).catch(() => {});
       } catch {
-        if (active) set(true);
+        if (active) {
+          set(true);
+          next = Date.now() + 10000;
+        }
       } finally {
         busy = false;
         clearTimeout(timer);
       }
     }
-    retry.current = check;
-    void check();
-    const timer = setInterval(check, 45000),
-      sub = AppState.addEventListener("change", (s) => {
-        if (s === "active") void check();
-      });
+    const start = setTimeout(() => void check(true), 1200);
+    const timer = setInterval(() => void check(), 5000);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void check(true);
+    });
     return () => {
       active = false;
-      sub.remove();
+      clearTimeout(start);
       clearInterval(timer);
+      sub.remove();
     };
-  }, []);
+  }, [uid]);
   if (!offline) return null;
   return (
     <View
+      pointerEvents="none"
       style={{
         position: "absolute",
-        top: insets.top + 6,
-        left: 16,
-        right: 16,
-        padding: 14,
-        borderRadius: 18,
-        backgroundColor: "white",
+        alignSelf: "center",
+        top: Math.max(0, insets.top - 20),
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        backgroundColor: "#202935",
         elevation: 8,
         zIndex: 120,
       }}
     >
-      {!hidden && <Scene name="offline" width={145} />}
-      <Pressable onPress={() => hide(!hidden)}>
-        <Text style={{ fontFamily: "JakartaBold", textAlign: "center" }}>
-          Can’t connect to Brelap
-        </Text>
-      </Pressable>
-      {!hidden && (
-        <>
-          <Text style={{ textAlign: "center", marginVertical: 8 }}>
-            Check Wi-Fi or mobile data and try again.
-          </Text>
-          <View
-            style={{ flexDirection: "row", justifyContent: "space-around" }}
-          >
-            <Pressable onPress={() => hide(true)}>
-              <Text style={{ padding: 10 }}>Minimize</Text>
-            </Pressable>
-            <Pressable onPress={() => retry.current()}>
-              <Text
-                style={{
-                  padding: 10,
-                  fontFamily: "JakartaBold",
-                  color: "#2D7FF9",
-                }}
-              >
-                Retry
-              </Text>
-            </Pressable>
-          </View>
-        </>
-      )}
+      <Text style={{ fontFamily: "JakartaSemi", fontSize: 11, color: "white" }}>
+        Offline
+      </Text>
     </View>
   );
 }
