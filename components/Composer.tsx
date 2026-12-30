@@ -32,7 +32,8 @@ export function KeyboardDock({ children, ...props }: ViewProps) {
             hide || !coords
               ? undefined
               : Platform.OS === "android"
-                ? coords.screenY || Dimensions.get("window").height - coords.height
+                ? coords.screenY ||
+                  Dimensions.get("window").height - coords.height
                 : coords.screenY;
           Animated.timing(pad, {
             toValue: top ? Math.max(0, y + h - top) : 0,
@@ -79,12 +80,14 @@ export function Composer({
   compact = false,
   comments = false,
   fit = false,
+  handleOnly = false,
 }: {
   close: () => void;
   children: React.ReactNode;
   compact?: boolean;
   comments?: boolean;
   fit?: boolean;
+  handleOnly?: boolean;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -97,9 +100,11 @@ export function Composer({
               snapPoints={
                 fit ? undefined : compact ? ["42%", "78%"] : ["78%", "97%"]
               }
-              animateOnMount={false} index={0}
+              animateOnMount={false}
+              index={0}
               enableDynamicSizing={fit}
               maxDynamicContentSize={height - insets.top - 40}
+              enableContentPanningGesture={!handleOnly}
               enablePanDownToClose
               onClose={close}
               enableBlurKeyboardOnGesture

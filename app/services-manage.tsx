@@ -1,3 +1,4 @@
+import { ListingDetails, Details, ListingSummary } from "../components/ListingDetails";
 import { Pressable, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { WatchButton } from "../components/Watching";
@@ -16,6 +17,7 @@ import { supabase } from "../supabase";
 import { Dialog } from "../components/Dialogs";
 import { useAuth } from "../data/AuthContext";
 export default function Services() {
+  const [specs, setSpecs] = useState<Details>({});
   const { id } = useLocalSearchParams<{ id?: string }>(),
     router = useRouter(),
     uid = useAuth().session?.user.id;
@@ -119,6 +121,7 @@ export default function Services() {
       const { error } = await supabase.from("service_offers").insert({
         title: name,
         details: info.trim(),
+        listing_details: specs,
         image: url,
         low: min ? +min : null,
         starting: !!min && starting,
@@ -126,6 +129,7 @@ export default function Services() {
       if (error) throw error;
       update((x) => x + 1);
       pick("");
+      setSpecs({});
       attach(undefined);
       type("");
       low("");
@@ -158,6 +162,7 @@ export default function Services() {
           <Art cover title={offer.title} image={offer.image} />
           <Text style={ui.title}>{offer.title}</Text>
           <Text style={ui.accent}>{cost(offer)}</Text>
+          <ListingSummary details={offer.listing_details}/>
           <WatchButton service={offer.id} owner={offer.owner_id} />
           {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
           {uid && uid === offer.owner_id && (
@@ -269,6 +274,7 @@ export default function Services() {
                     )}
                   />
                 )}
+                <ListingDetails value={specs} set={setSpecs} service />
                 <Art cover title={name} image={image?.uri} />
                 <View style={ui.wrap}>
                   <Btn

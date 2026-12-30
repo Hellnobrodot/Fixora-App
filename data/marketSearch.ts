@@ -12,7 +12,12 @@ export function listing(x: any, owner: any) {
     details = x.details || x.description || "",
     body = title + " " + details;
   const attr = (re: RegExp) => body.match(re)?.[0] || "";
-  const location = owner?.location || x.shop_profile?.location || "";
+  const detailsMap = x.listing_details || {};
+  const location =
+    detailsMap.Location?.trim() ||
+    owner?.location ||
+    x.shop_profile?.location ||
+    "";
   const price = service
     ? x.low
     : x.auction_enabled && x.current_bid
@@ -46,6 +51,24 @@ export function listing(x: any, owner: any) {
       /\b(free delivery|pickup|delivery available|collection only)\b/i,
     ),
   };
+  for (const k of [
+    "Condition",
+    "Network",
+    "Storage",
+    "Category",
+    "Model",
+    "Brand",
+    "Delivery",
+  ]) {
+    const t = detailsMap[k]?.trim();
+    if (t)
+      fields[k] =
+        k === "Storage"
+          ? t.replace(/\s/g, "").toUpperCase()
+          : k === "Condition"
+            ? t.toLowerCase()
+            : t;
+  }
   return {
     ...x,
     title,

@@ -1,5 +1,7 @@
-import {InboxPrivacy} from "../../components/InboxControls";
-import * as Updates from "expo-updates";import {Alert as UpdateAlert} from "react-native";
+import { supabase } from "../../supabase";
+import { InboxPrivacy } from "../../components/InboxControls";
+import * as Updates from "expo-updates";
+import { Alert as UpdateAlert } from "react-native";
 import { Dialog as Alert } from "../../components/Dialogs";
 import Storage from "@react-native-async-storage/async-storage";
 import { soundKey } from "../../data/chatSound";
@@ -22,6 +24,37 @@ type ToggleKey = "push" | "tips" | "location" | "activity" | "messages";
 export default function Settings() {
   const router = useRouter();
   const { session, signOut } = useAuth();
+  const [mail, setMail] = useState<{ updates: boolean; promotions: boolean }>(),
+    [savingMail, busyMail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setMail(undefined);
+    if (session)
+      supabase
+        .from("email_choices")
+        .select("updates,promotions")
+        .eq("member", session.user.id)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (active && !error)
+            setMail(data || { updates: true, promotions: false });
+        });
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+  async function toggleMail(key: "updates" | "promotions") {
+    if (!session || !mail || savingMail) return;
+    busyMail(true);
+    const { data, error } = await supabase
+      .from("email_choices")
+      .upsert({ member: session.user.id, [key]: !mail[key] })
+      .select("updates,promotions")
+      .single();
+    busyMail(false);
+    if (error) Alert.alert("Could not update email preferences", error.message);
+    else setMail(data);
+  }
   const [confirm, showConfirm] = useState(false);
   const [sound, setSound] = useState(true);
   const key = soundKey(session?.user.id || "");
@@ -151,6 +184,22 @@ export default function Settings() {
           onPress={() => prefs("In-app alerts")}
         />
         <ToggleRow
+          icon="mail"
+          label="Email updates"
+          meta="Orders, repairs and courses. Security and payment notices stay on."
+          value={!!mail?.updates}
+          disabled={!mail || savingMail}
+          onPress={() => toggleMail("updates")}
+        />
+        <ToggleRow
+          icon="megaphone"
+          label="Brelap newsletters"
+          meta="Tips, milestones and saved price alerts by email. Unsubscribe anytime."
+          value={!!mail?.promotions}
+          disabled={!mail || savingMail}
+          onPress={() => toggleMail("promotions")}
+        />
+        <ToggleRow
           icon="volume-medium"
           label="Message sent sound"
           meta="Play a soft pop after sending a message on this device."
@@ -197,7 +246,11 @@ export default function Settings() {
           onPress={() => setToggle("activity")}
         />
       </SettingsGroup>
-      {session&&<SettingsGroup title="Messages and calls"><InboxPrivacy key={session.user.id} uid={session.user.id}/></SettingsGroup>}
+      {session && (
+        <SettingsGroup title="Messages and calls">
+          <InboxPrivacy key={session.user.id} uid={session.user.id} />
+        </SettingsGroup>
+      )}
       <SettingsGroup title="Privacy & security">
         <SettingRow
           icon="shield-checkmark-outline"
@@ -287,7 +340,11 @@ export default function Settings() {
           label="Terms"
           onPress={() => open("Terms")}
         />
-        <SettingRow icon="shield-checkmark-outline" label="Account safety & restrictions" onPress={()=>router.push("/profile/safety" as never)}/>
+        <SettingRow
+          icon="shield-checkmark-outline"
+          label="Account safety & restrictions"
+          onPress={() => router.push("/profile/safety" as never)}
+        />
         <SettingRow
           icon="eye-outline"
           label="Privacy policy"
@@ -304,13 +361,35 @@ export default function Settings() {
           onPress={() => open("Report a problem")}
         />
       </SettingsGroup>
-      <SettingRow icon="refresh-outline" label={"Check for updates · "+(Updates.updateId?.slice(0,8)||"Built-in")} onPress={async()=>{
-try{if(!Updates.isEnabled)return UpdateAlert.alert("Updates unavailable in this build")
-const check=await Updates.checkForUpdateAsync()
-if(!check.isAvailable)return UpdateAlert.alert("Your build is up to date")
-await Updates.fetchUpdateAsync()
-UpdateAlert.alert("Update ready","Restart Brelap to apply changes.",[{text:"Later"},{text:"Restart",onPress:()=>void Updates.reloadAsync()}])
-}catch{UpdateAlert.alert("Could not check for updates","Check your connection and try again.")}}}/>
+      <SettingRow
+        icon="refresh-outline"
+        label={
+          "Check for updates · " + (Updates.updateId?.slice(0, 8) || "Built-in")
+        }
+        onPress={async () => {
+          try {
+            if (!Updates.isEnabled)
+              return UpdateAlert.alert("Updates unavailable in this build");
+            const check = await Updates.checkForUpdateAsync();
+            if (!check.isAvailable)
+              return UpdateAlert.alert("Your build is up to date");
+            await Updates.fetchUpdateAsync();
+            UpdateAlert.alert(
+              "Update ready",
+              "Restart Brelap to apply changes.",
+              [
+                { text: "Later" },
+                { text: "Restart", onPress: () => void Updates.reloadAsync() },
+              ],
+            );
+          } catch {
+            UpdateAlert.alert(
+              "Could not check for updates",
+              "Check your connection and try again.",
+            );
+          }
+        }}
+      />
       {settingsLoading && (
         <Text style={s.meta}>Loading saved preferences…</Text>
       )}

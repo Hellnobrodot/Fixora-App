@@ -16,5 +16,5 @@ Deno.serve(async req=>{
  if(!dest)return bad()
  if(dest==="unsubscribed")return new Response("Unsubscribed from Brelap newsletters.",{headers})
  if(!/^\/[a-zA-Z0-9/?=_&-]+$/.test(dest)||dest.startsWith("//"))return bad()
- return new Response(null,{status:302,headers:{...headers,Location:"fixora-standalone://"+dest}})
+ return new Response(null,{status:302,headers:{...headers,Location:"fixora-standalone://"+(dest==="/profile/controls"?"/profile/controls?page=Login%20devices%20%2F%20active%20sessions":dest)}})
 })

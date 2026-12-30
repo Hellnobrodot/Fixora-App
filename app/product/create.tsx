@@ -1,6 +1,7 @@
-import {ProductGallery} from "../../components/ProductGallery"
-import {Image} from "../../components/DeviceImage"
-import {Dialog as Alert} from "../../components/Dialogs"
+import { ListingDetails, Details } from "../../components/ListingDetails";
+import { ProductGallery } from "../../components/ProductGallery";
+import { Image } from "../../components/DeviceImage";
+import { Dialog as Alert } from "../../components/Dialogs";
 import { DeviceField } from "../../components/DeviceField";
 import A, {
   FadeInDown,
@@ -15,8 +16,6 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView } from "../../components/TouchFeedback";
 import {
   ActivityIndicator,
-
-
   StyleSheet,
   Text,
   TextInput,
@@ -39,6 +38,7 @@ import {
 } from "../../constants/productCatalog";
 
 export default function CreateProduct() {
+  const [specs, setSpecs] = useState<Details>({});
   const router = useRouter();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const editId = typeof edit === "string" ? edit : "";
@@ -85,6 +85,7 @@ export default function CreateProduct() {
               .startsWith(value.toLowerCase() + " "),
         );
         setCategory(nextCategory);
+        setSpecs(product.listing_details || {});
         setBrand(matchingBrand || "Other");
         setModel(
           matchingBrand
@@ -203,6 +204,13 @@ export default function CreateProduct() {
       );
       const input = {
         name: title,
+        brand,
+        listing_details: {
+          ...specs,
+          Model: model,
+          Brand: brand,
+          Category: category,
+        },
         price: Number(price),
         description: description.trim(),
         category,
@@ -277,6 +285,7 @@ export default function CreateProduct() {
               setCategory(value);
               setBrand(getProductCatalogBrands(value)[0] || "");
               setModel("");
+              setSpecs((x) => ({ ...x, Network: "", Storage: "" }));
             }
           }}
         />
@@ -289,6 +298,7 @@ export default function CreateProduct() {
             if (brand !== v) {
               setBrand(v);
               setModel("");
+              setSpecs((x) => ({ ...x, Network: "", Storage: "" }));
             }
           }}
         />
@@ -301,7 +311,10 @@ export default function CreateProduct() {
             .filter((n) => !n.startsWith("Other"))}
           images={Object.fromEntries(models.map((m) => [m.name, m.image]))}
           value={model}
-          select={setModel}
+          select={(v) => {
+            setModel(v);
+            setSpecs((x) => ({ ...x, Storage: "" }));
+          }}
           custom
         />
         <View style={styles.titlePreview}>
@@ -312,6 +325,13 @@ export default function CreateProduct() {
             </Text>
           </View>
         </View>
+        <ListingDetails
+          value={specs}
+          set={setSpecs}
+          category={category}
+          model={model}
+          auction={isAuction}
+        />
         {!isAuction && (
           <>
             <Text style={styles.label}>Units in stock</Text>
@@ -407,8 +427,17 @@ export default function CreateProduct() {
           </View>
           <Text style={styles.count}>{assets.length}/4</Text>
         </View>
-        <View>{assets.length>0&&<ProductGallery key={assets.map(x=>x.uri).join('|')} photos={assets.map(x=>x.uri)} cover={i=>setAssets(old=>[old[i],...old.filter((_,n)=>n!==i)])}/>}
-<Pressable
+        <View>
+          {assets.length > 0 && (
+            <ProductGallery
+              key={assets.map((x) => x.uri).join("|")}
+              photos={assets.map((x) => x.uri)}
+              cover={(i) =>
+                setAssets((old) => [old[i], ...old.filter((_, n) => n !== i)])
+              }
+            />
+          )}
+          <Pressable
             onPress={() => void choosePhotos()}
             style={styles.addPhoto}
           >

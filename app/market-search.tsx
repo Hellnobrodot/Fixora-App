@@ -1,3 +1,5 @@
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { moveRange } from "../data/listingDetails";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
@@ -14,7 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams,useRouter, useFocusEffect } from "expo-router";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Composer } from "../components/Composer";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
@@ -51,10 +53,12 @@ function Icon({
   );
 }
 function Chip({
+  filter,
   name,
   on,
   active = false,
 }: {
+  filter?: boolean;
   name: string;
   on: () => void;
   active?: boolean;
@@ -64,10 +68,21 @@ function Chip({
       onPress={on}
       style={[
         s.chip,
+        { flexDirection: "row", alignItems: "center", gap: 6 },
         active && { borderColor: blue, backgroundColor: "#eaf2ff" },
       ]}
     >
+      {filter && name === "Filter" && (
+        <Ionicons name="options-outline" size={18} />
+      )}
       <Text style={[s.text, active && { color: blue }]}>{name}</Text>
+      {filter && name !== "Filter" && (
+        <Ionicons
+          name="chevron-down"
+          size={17}
+          color={active ? blue : "#131a24"}
+        />
+      )}
     </Pressable>
   );
 }
@@ -76,8 +91,8 @@ const money = (x: number) =>
 export default function Market() {
   const router = useRouter(),
     field = useRef<TextInput>(null);
-  const initial=useLocalSearchParams<{q?:string}>();
-  const [q, type] = useState(typeof initial.q==="string"?initial.q:""),
+  const initial = useLocalSearchParams<{ q?: string }>();
+  const [q, type] = useState(typeof initial.q === "string" ? initial.q : ""),
     [editing, edit] = useState(true),
     [savedTab, tab] = useState(false),
     [recent, history] = useState<string[]>(() => read("market-history") || []),
@@ -205,17 +220,27 @@ export default function Market() {
   prices.forEach((x) => bins[Math.min(23, Math.floor((24 * x) / ceiling))]++);
   const range = (a: string, b: string) => change({ ...draft, Price: [a, b] });
   const [width, measure] = useState(1);
+  const drag = useRef({ which: 0, start: [0, 1] as [number, number] });
   function at(x: number) {
-    const n = Math.round(Math.min(1, Math.max(0, x / width)) * ceiling);
-    if (Math.abs(n - Number(min)) < Math.abs(n - Number(max || ceiling)))
-      range(String(n), max);
-    else range(min, String(n));
+    const { start, which } = drag.current;
+    const [lo, hi] = moveRange(start, which, x, width, ceiling);
+    change((prev) => ({ ...prev, Price: [String(lo), String(hi)] }));
   }
-  const slide = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onPanResponderGrant: (e) => at(e.nativeEvent.locationX),
-    onPanResponderMove: (e) => at(e.nativeEvent.locationX),
-  });
+  const slide = Gesture.Pan()
+    .minDistance(0)
+    .runOnJS(true)
+    .onStart((e) => {
+      const lo = Number(min),
+        hi = Number(max || ceiling),
+        n = (e.x / width) * ceiling;
+      drag.current = {
+        start: [lo, hi],
+        which:
+          Math.abs(n - lo) < Math.abs(n - hi) || (lo === hi && n < lo) ? 0 : 1,
+      };
+      at(e.x);
+    })
+    .onUpdate((e) => at(e.x));
   const swipe = (close: () => void, horizontal: boolean) =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) =>
@@ -388,11 +413,8 @@ export default function Market() {
               {["Filter", ...keys].map((k) => (
                 <Chip
                   key={k}
-                  name={
-                    (k === "Filter" ? "☷ " : "") +
-                    k +
-                    (k === "Filter" ? "" : " ⌄")
-                  }
+                  filter
+                  name={k}
                   active={!!filters[k]?.length}
                   on={() => open(k)}
                 />
@@ -538,7 +560,7 @@ export default function Market() {
         </>
       )}
       {!!panel && (
-        <Composer close={cancel} fit>
+        <Composer close={cancel} fit handleOnly={panel === "Price"}>
           <View style={[s.row, { paddingVertical: 9 }]}>
             <Icon
               name={side && panel !== "Filter" ? "arrow-back" : "close"}
@@ -612,55 +634,58 @@ export default function Market() {
                 ))}
               </View>
               <Text style={s.heading}>Available inventory</Text>
-              <View
-                onLayout={(e) => measure(e.nativeEvent.layout.width)}
-                {...slide.panHandlers}
-                style={{ paddingVertical: 18 }}
-              >
+              <GestureDetector gesture={slide}>
                 <View
-                  pointerEvents="none"
-                  style={{
-                    height: 105,
-                    borderBottomWidth: 3,
-                    borderColor: blue,
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "flex-end",
-                  }}
+                  collapsable={false}
+                  onLayout={(e) => measure(e.nativeEvent.layout.width)}
+
+                  style={{ paddingVertical: 18 }}
                 >
-                  {bins.map((n, i) => (
-                    <View
-                      key={i}
-                      style={{
-                        width: 5,
-                        height: 3 + (92 * n) / Math.max(...bins, 1),
-                        backgroundColor:
-                          ((i + 1) * ceiling) / 24 < Number(min) ||
-                          (i * ceiling) / 24 > Number(max || ceiling)
-                            ? "#bbc0ca"
-                            : blue,
-                        borderRadius: 4,
-                      }}
-                    />
-                  ))}
-                  {[min || "0", max || String(ceiling)].map((v, i) => (
-                    <View
-                      key={i}
-                      style={{
-                        position: "absolute",
-                        left: Math.min(1, Number(v) / ceiling) * width - 11,
-                        bottom: -13,
-                        width: 23,
-                        height: 23,
-                        borderRadius: 12,
-                        backgroundColor: "white",
-                        borderColor: blue,
-                        borderWidth: 3,
-                      }}
-                    />
-                  ))}
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      height: 105,
+                      borderBottomWidth: 3,
+                      borderColor: blue,
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "flex-end",
+                    }}
+                  >
+                    {bins.map((n, i) => (
+                      <View
+                        key={i}
+                        style={{
+                          width: 5,
+                          height: 3 + (92 * n) / Math.max(...bins, 1),
+                          backgroundColor:
+                            ((i + 1) * ceiling) / 24 < Number(min) ||
+                            (i * ceiling) / 24 > Number(max || ceiling)
+                              ? "#bbc0ca"
+                              : blue,
+                          borderRadius: 4,
+                        }}
+                      />
+                    ))}
+                    {[min || "0", max || String(ceiling)].map((v, i) => (
+                      <View
+                        key={i}
+                        style={{
+                          position: "absolute",
+                          left: Math.min(1, Number(v) / ceiling) * width - 11,
+                          bottom: -13,
+                          width: 23,
+                          height: 23,
+                          borderRadius: 12,
+                          backgroundColor: "white",
+                          borderColor: blue,
+                          borderWidth: 3,
+                        }}
+                      />
+                    ))}
+                  </View>
                 </View>
-              </View>
+              </GestureDetector>
             </>
           ) : (
             values(panel).map((v) => (
