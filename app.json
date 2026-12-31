@@ -17,6 +17,7 @@
         }
       ],
       "./plugins/withAndroidArm64",
+      "./plugins/withGradleProjectName",
       "@config-plugins/react-native-webrtc"
     ],
     "ios": {
