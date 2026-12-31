@@ -38,6 +38,11 @@ function places() {
     ...require("../assets/ghana-places.json"),
   ]);
 }
+export function areaSuggestions(query: string) {
+  if (!query.trim()) return [];
+  const rows = find(query.trim());
+  return [...new Set(rows.sort((a,b)=>Number(b[1]==="GH")-Number(a[1]==="GH")).map(row=>row[0]))];
+}
 function find(q: string) {
   if (!q) return nations;
   catalog ??= [...nations, ...places()].map((row) => ({

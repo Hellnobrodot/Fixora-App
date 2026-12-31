@@ -42,3 +42,34 @@ test("selected values override loose text", () => {
     1,
   );
 });
+import { sellerAreas } from "../data/listingDetails.ts";
+test("only exact models receive confirmed capacities", () => {
+  assert.deepEqual(storageChoices("Test · iPad Mini 2021 Starlight"), [
+    "64GB",
+    "256GB",
+  ]);
+  assert.deepEqual(storageChoices("Apple iPhone 18 Pro Max (US)"), [
+    "256GB",
+    "512GB",
+    "1TB",
+    "2TB",
+  ]);
+  for (const name of ["iPhone 18", "Pixel 7 series", "constructor", "Other"])
+    assert.deepEqual(storageChoices(name), []);
+  assert.deepEqual(storageChoices("Google Pixel 7a"), ["128GB"]);
+  assert.deepEqual(storageChoices("Samsung Galaxy S24+"), ["256GB", "512GB"]);
+  assert.deepEqual(storageChoices("iPhone 14 Plus"), [
+    "128GB",
+    "256GB",
+    "512GB",
+  ]);
+});
+test("usual towns first, address lines excluded", () => {
+  assert.deepEqual(
+    sellerAreas(
+      ["Accra", "Tema", "tema", "22 Lake Road", "Beach Street"],
+      ["Madina, Ghana", "Accra"],
+    ),
+    ["Tema", "Accra", "Madina"],
+  );
+});

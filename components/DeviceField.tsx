@@ -228,6 +228,8 @@ export function DeviceField({
   select,
   brand,
   images = {},
+  icon,
+  clearable=false,
   custom = false,
 }: {
   title: string;
@@ -236,6 +238,8 @@ export function DeviceField({
   select: (v: string) => void;
   brand?: string;
   images?: Record<string, string | undefined>;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  clearable?:boolean;
   custom?: boolean;
 }) {
   const [open, show] = useState(false),
@@ -258,11 +262,11 @@ export function DeviceField({
         }}
         style={s.trigger}
       >
-        <Logo
+        {icon ? <MaterialCommunityIcons name={icon} size={25}/> : <Logo
           label={brand || value || title}
           model={value}
           image={images[value]}
-        />
+        />}
         <Text style={s.label}>{value || "Choose " + title.toLowerCase()}</Text>
         <ChevronDown size={19} />
       </Pressable>
@@ -304,6 +308,7 @@ export function DeviceField({
               No matches. Try another name.
             </Text>
           )}
+          {clearable && !!value && <Pressable style={s.row} onPress={()=>choose("")}><Text style={{color:colors.blue}}>Clear selection</Text></Pressable>}
           {rows.map((v) => (
             <Pressable
               key={v}
@@ -313,7 +318,7 @@ export function DeviceField({
               onPress={() => choose(v)}
             >
               <View style={{ width: 50, alignItems: "center" }}>
-                <Logo label={brand || v} model={v} image={images[v]} />
+                {icon?<MaterialCommunityIcons name={icon} size={24}/>:<Logo label={brand || v} model={v} image={images[v]} />}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.label, { flex: undefined }]}>{v}</Text>

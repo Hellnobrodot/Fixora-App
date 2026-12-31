@@ -24,47 +24,139 @@ export const delivery = [
   "Free delivery",
   "Pickup and delivery",
 ];
+// https://support.apple.com/en-gb/108044 and https://support.apple.com/en-us/111886
+// https://support.google.com/pixelphone/answer/7158570 and Samsung Galaxy S launch specifications.
+const capacities: Record<string, string[]> = {
+  "iphone duo": ["256GB", "512GB", "1TB", "2TB"],
+  "iphone 18 pro max": ["256GB", "512GB", "1TB", "2TB"],
+  "iphone 18 pro": ["256GB", "512GB", "1TB", "2TB"],
+  "iphone 17e": ["256GB", "512GB"],
+  "iphone 17 pro max": ["256GB", "512GB", "1TB", "2TB"],
+  "iphone 17 pro": ["256GB", "512GB", "1TB"],
+  "iphone 17": ["256GB", "512GB"],
+  "iphone air": ["256GB", "512GB", "1TB"],
+  "iphone 16e": ["128GB", "256GB", "512GB"],
+  "iphone 16 pro max": ["256GB", "512GB", "1TB"],
+  "iphone 16 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 16 plus": ["128GB", "256GB", "512GB"],
+  "iphone 16": ["128GB", "256GB", "512GB"],
+  "iphone 15 pro max": ["256GB", "512GB", "1TB"],
+  "iphone 15 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 15 plus": ["128GB", "256GB", "512GB"],
+  "iphone 15": ["128GB", "256GB", "512GB"],
+  "iphone 14 pro max": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 14 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 14 plus": ["128GB", "256GB", "512GB"],
+  "iphone 14": ["128GB", "256GB", "512GB"],
+  "iphone se (3rd generation)": ["64GB", "128GB", "256GB"],
+  "iphone 13 pro max": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 13 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "iphone 13": ["128GB", "256GB", "512GB"],
+  "iphone 13 mini": ["128GB", "256GB", "512GB"],
+  "iphone 12 pro max": ["128GB", "256GB", "512GB"],
+  "iphone 12 pro": ["128GB", "256GB", "512GB"],
+  "iphone 12": ["64GB", "128GB", "256GB"],
+  "iphone 12 mini": ["64GB", "128GB", "256GB"],
+  "iphone se (2nd generation)": ["64GB", "128GB", "256GB"],
+  "iphone 11 pro": ["64GB", "256GB", "512GB"],
+  "iphone 11 pro max": ["64GB", "256GB", "512GB"],
+  "iphone 11": ["64GB", "128GB", "256GB"],
+  "iphone xs": ["64GB", "256GB", "512GB"],
+  "iphone xs max": ["64GB", "256GB", "512GB"],
+  "iphone xr": ["64GB", "128GB", "256GB"],
+  "iphone x": ["64GB", "256GB"],
+  "iphone 8": ["64GB", "128GB", "256GB"],
+  "iphone 8 plus": ["64GB", "128GB", "256GB"],
+  "iphone 7": ["32GB", "128GB", "256GB"],
+  "iphone 7 plus": ["32GB", "128GB", "256GB"],
+  "iphone se (1st generation)": ["16GB", "32GB", "64GB", "128GB"],
+  "iphone 6s": ["16GB", "32GB", "64GB", "128GB"],
+  "iphone 6s plus": ["16GB", "32GB", "64GB", "128GB"],
+  "iphone 6": ["16GB", "32GB", "64GB", "128GB"],
+  "iphone 6 plus": ["16GB", "64GB", "128GB"],
+  "iphone 5s": ["16GB", "32GB", "64GB"],
+  "iphone 5c": ["8GB", "16GB", "32GB"],
+  "iphone 5": ["16GB", "32GB", "64GB"],
+  "iphone 4s": ["8GB", "16GB", "32GB", "64GB"],
+  "iphone 4": ["8GB", "16GB", "32GB"],
+  "iphone 3gs": ["8GB", "16GB", "32GB"],
+  "iphone 3g": ["8GB", "16GB"],
+  "iphone 2g": ["4GB", "8GB", "16GB"],
+  "pixel 11 pro fold": ["256GB", "512GB", "1TB"],
+  "pixel 10a": ["128GB", "256GB"],
+  "pixel 10 pro fold": ["256GB", "512GB", "1TB"],
+  "pixel 10 pro xl": ["256GB", "512GB", "1TB"],
+  "pixel 10 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "pixel 10": ["128GB", "256GB"],
+  "pixel 9a": ["128GB", "256GB"],
+  "pixel 9 pro fold": ["256GB", "512GB"],
+  "pixel 9 pro xl": ["128GB", "256GB", "512GB", "1TB"],
+  "pixel 9 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "pixel 9": ["128GB", "256GB"],
+  "pixel 8a": ["128GB", "256GB"],
+  "pixel 8 pro": ["128GB", "256GB", "512GB", "1TB"],
+  "pixel 8": ["128GB", "256GB"],
+  "pixel 7a": ["128GB"],
+  "pixel 7 pro": ["128GB", "256GB", "512GB"],
+  "pixel 7": ["128GB", "256GB"],
+  "pixel 6a": ["128GB"],
+  "pixel 6 pro": ["128GB", "256GB", "512GB"],
+  "pixel 6": ["128GB", "256GB"],
+  "ipad mini 2021": ["64GB", "256GB"],
+  "galaxy s21": ["128GB", "256GB"],
+  "galaxy s21+": ["128GB", "256GB"],
+  "galaxy s22": ["128GB", "256GB"],
+  "galaxy s22+": ["128GB", "256GB"],
+  "galaxy s22 ultra": ["128GB", "256GB", "512GB", "1TB"],
+  "galaxy s23": ["128GB", "256GB"],
+  "galaxy s23+": ["256GB", "512GB"],
+  "galaxy s23 ultra": ["256GB", "512GB", "1TB"],
+  "galaxy s24": ["128GB", "256GB"],
+  "galaxy s24+": ["256GB", "512GB"],
+  "galaxy s24 ultra": ["256GB", "512GB", "1TB"],
+  "galaxy s25": ["128GB", "256GB", "512GB"],
+  "galaxy s25+": ["256GB", "512GB"],
+  "galaxy s25 ultra": ["256GB", "512GB", "1TB"],
+};
 export function storageChoices(model: string) {
-  const name = model
-    .trim()
+  const key = model
     .toLowerCase()
-    .replace(/^apple /, "")
-    .replace(/ \(us\)$/, "");
-  const groups: [RegExp, number[]][] = [
-    [/^iphone (18( pro| pro max| duo)?|17e?)$/, [256, 512]],
-    [/^iphone (17 pro max)$/, [256, 512, 1024, 2048]],
-    [/^iphone (air|17 pro|1[56] pro max)$/, [256, 512, 1024]],
-    [/^iphone 1[3-6] pro( max)?$/, [128, 256, 512, 1024]],
-    [/^iphone 1[3-6](e| plus| mini)?$/, [128, 256, 512]],
-    [/^iphone (7|7 plus)$/, [32, 128, 256]],
-    [/^iphone (6s|6s plus|6|6 plus)$/, [16, 32, 64, 128]],
-    [/^iphone (5s|5)$/, [16, 32, 64]],
-    [/^iphone 5c$/, [8, 16, 32]],
-    [/^iphone 4s$/, [8, 16, 32, 64]],
-    [/^iphone (4|3gs)$/, [8, 16, 32]],
-    [/^iphone 3g$/, [8, 16]],
-    [/^iphone 12 pro( max)?$/, [128, 256, 512]],
-    [/^iphone 11 pro( max)?$/, [64, 256, 512]],
-    [/^iphone (11|12|12 mini|xr)$/, [64, 128, 256]],
-    [/^iphone (xs|xs max)$/, [64, 256, 512]],
-    [/^iphone 8( plus)?$/, [64, 128, 256]],
-    [/^pixel 9 pro fold$/, [256, 512]],
-    [/^iphone x$/, [64, 256]],
-    [/^galaxy s2[345] ultra$/, [256, 512, 1024]],
-    [/^galaxy s2[345](\+| plus)$/, [256, 512]],
-    [/^galaxy s25$/, [128, 256, 512]],
-    [/^galaxy s22 ultra$/, [128, 256, 512, 1024]],
-    [/^galaxy s2[12](\+)?$/, [128, 256]],
-    [/^pixel (7 pro)$/, [128, 256, 512]],
-    [/^pixel (8 pro|9 pro|9 pro xl)$/, [128, 256, 512, 1024]],
-    [/^galaxy s2[34]$/, [128, 256]],
-    [/^pixel (7|8|8a|9)$/, [128, 256]],
-  ];
-  return (
-    groups
-      .find(([pattern]) => pattern.test(name))?.[1]
-      .map((n) => (n >= 1024 ? n / 1024 + "TB" : n + "GB")) || []
-  );
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^(apple|samsung|google) /, "")
+    .replace(/ \(us\)$/, "")
+    .replace(/ plus$/, "+")
+    .replace(/^iphone (\d+)\+$/, "iphone $1 plus")
+    .replace(/^iphone 18 duo$/, "iphone duo")
+    .replace(
+      /^(?:.* · )?ipad mini (?:2021|6|6th generation)(?: starlight| pink| purple| space gray)?$/,
+      "ipad mini 2021",
+    );
+  return Object.hasOwn(capacities, key) ? [...capacities[key]] : [];
+}
+export function sellerAreas(history: unknown[], defaults: unknown[]) {
+  const counts = new Map<string, number>(),
+    names = new Map<string, string>();
+  for (const [items, weight] of [
+    [history, 1],
+    [defaults, 0],
+  ] as const) {
+    for (const raw of items) {
+      if (typeof raw !== "string") continue;
+      const name = raw.split(",")[0].trim().replace(/\s+/g, " "),
+        key = name.toLowerCase();
+      if (
+        !/^[\p{L}][\p{L} .’'-]{1,59}$/u.test(name) ||
+        /\b(street|road|lane|avenue|house|apt|block|building|st|rd|flat|box)\b/i.test(
+          name,
+        )
+      )
+        continue;
+      if (!names.has(key)) names.set(key, name);
+      counts.set(key, (counts.get(key) || 0) + weight);
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([k]) => names.get(k)!);
 }
 export function moveRange(
   start: [number, number],

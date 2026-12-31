@@ -33,7 +33,7 @@ import {
 } from "../../data/fixoraRepository";
 import {
   getProductCatalogBrands,
-  getProductCatalogModels,
+  getListingModels,
   productCatalogCategories,
 } from "../../constants/productCatalog";
 
@@ -86,11 +86,11 @@ export default function CreateProduct() {
         );
         setCategory(nextCategory);
         setSpecs(product.listing_details || {});
-        setBrand(matchingBrand || "Other");
-        setModel(
+        setBrand(product.listing_details?.Brand || matchingBrand || "Other");
+        setModel(product.listing_details?.Model || (
           matchingBrand
             ? String(product.name).slice(matchingBrand.length).trim()
-            : String(product.name || ""),
+            : String(product.name || "")),
         );
         setStock(String(product.stock_quantity ?? 0));
         setAuctionDays(product.auction_duration_days || 3);
@@ -136,7 +136,7 @@ export default function CreateProduct() {
   }, [editId]);
 
   const brands = getProductCatalogBrands(category);
-  const models = getProductCatalogModels(category, brand);
+  const models = getListingModels(category, brand);
   const title =
     brand === "Other" ? model : [brand, model].filter(Boolean).join(" ");
 
@@ -313,7 +313,7 @@ export default function CreateProduct() {
           value={model}
           select={(v) => {
             setModel(v);
-            setSpecs((x) => ({ ...x, Storage: "" }));
+            setSpecs((x) => ({ ...x, Network: "", Storage: "" }));
           }}
           custom
         />
