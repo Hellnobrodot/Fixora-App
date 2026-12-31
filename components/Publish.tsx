@@ -1,3 +1,4 @@
+import {Switch} from "./GlassSwitch";
 import { generatedMetadata } from "../data/provenance";
 import { File as LocalAsset } from "expo-file-system";
 import { Buffer } from "buffer";
@@ -15,7 +16,7 @@ import {
   TextInput,
   Modal,
   StyleSheet,
-  Switch,
+
   Keyboard,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";

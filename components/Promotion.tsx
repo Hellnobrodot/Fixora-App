@@ -1,3 +1,5 @@
+import {Switch} from "./GlassSwitch";
+import {PlacementPreview} from "./PlacementPreview"
 import { Image, Animated } from "react-native";
 import { colors } from "../constants/theme";
 import {
@@ -36,7 +38,7 @@ import {
   TextInput,
   FlatList,
   Alert,
-  Switch,
+
 } from "react-native";
 import {
   SafeAreaView,
@@ -751,6 +753,7 @@ export function Promotion({
           </Pressable>
         </ScrollView>
       )}
+      <PlacementPreview items={selected} goal={goal}/>
     </View>
   );
   const prices = (

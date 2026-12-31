@@ -14,7 +14,7 @@ function fixture(row: Candidate) {
 
 // Rank fixed windows so loading another page never moves already displayed posts.
 // Raw client counters and verification badges are deliberately not ranking inputs.
-export function forYou<T extends Candidate>(rows: T[], following: ReadonlySet<string> | null, now = Date.now()): T[] {
+export function forYou<T extends Candidate>(rows: T[], following: ReadonlySet<string> | null, now = Date.now(), prefs?:{stem:boolean;topics:string[];discovery:number}): T[] {
   const result: T[] = [];
   const seen = new Set<string>();
   const copies = new Set<string>();
@@ -31,7 +31,8 @@ export function forYou<T extends Candidate>(rows: T[], following: ReadonlySet<st
       const trusted = typeof signal === "number" && Number.isFinite(signal) ? Math.max(-8, Math.min(32, signal)) : 0;
       const affinity = following?.has(row.author_id || "") ? 6 : 0;
       const seenCost = row.liked_by_me || row.saved_by_me || row.reposted_by_me ? 4 : 0;
-      const score = trusted + affinity - seenCost - (duplicate ? 22 : 0) - 10 * Math.log2(1 + Math.max(0, age) / 12);
+      const topic=prefs?.topics.some(t=>text.includes(t.toLowerCase())) || (prefs?.stem&&/\b(science|tech|technology|engineering|maths?|physics|robotics|coding)\b/.test(text));
+      const score = trusted + ((prefs?.discovery||0)>now?0:affinity) + (topic?8:0) - seenCost - (duplicate ? 22 : 0) - 10 * Math.log2(1 + Math.max(0, age) / 12);
       return [{ row, score }];
     });
     while (pool.length) {

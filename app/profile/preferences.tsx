@@ -1,6 +1,7 @@
+import {Switch} from "../../components/GlassSwitch";
 import { FilledIcon } from "../../components/FilledIcon";
 import { StudioArt } from "../../components/StudioArt";
-import { View, Text, Switch, StyleSheet, Linking, Alert } from "react-native";
+import { View, Text,  StyleSheet, Linking, Alert } from "react-native";
 import { useState, useCallback } from "react";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { ProfileDetailShell } from "../../components/ProfileDetailShell";
@@ -83,7 +84,7 @@ export default function Preferences() {
       <Switch
         accessibilityLabel={title}
         trackColor={{ true: colors.blue }}
-        value={p[k]}
+        value={!!p[k]}
         onValueChange={(v) => changePreference(k, v)}
       />
     </View>
@@ -171,7 +172,7 @@ export default function Preferences() {
                 "Email",
                 session.user.email?.replace(/^(.).+(@.*)$/, "$1••••$2") ||
                   "Unavailable",
-                () => router.push("/profile/edit"),
+                () => controls("Email"),
               )}
               <View style={s.row}>
                 <Text style={s.label}>Phone number</Text>
@@ -187,9 +188,6 @@ export default function Preferences() {
                   {session.user.user_metadata?.country || "Unavailable"}
                 </Text>
               </View>
-              {link("Edit profile", "Name, photo and location", () =>
-                router.push("/profile/edit"),
-              )}
             </>
           )}
           {page === "In-app alerts" && (
@@ -332,7 +330,7 @@ export default function Preferences() {
                 session.user.email_confirmed_at
                   ? "Verified"
                   : "Review your email",
-                () => router.push("/profile/edit"),
+                () => controls("Email"),
               )}
               {link("Authenticator app", info.factors || "Checking…", () =>
                 controls("Two-factor authentication"),

@@ -6,6 +6,7 @@ function refresh() {
 }
 onAccount(refresh);
 const defaults = {
+  words:[] as string[], silenced:{} as Record<string,string>, restricted:false, stem:false, topics:[] as string[], discovery:0,
   autoplay: true,
   preview: true,
   wallpaper: "#f6f1e8",
@@ -51,4 +52,8 @@ export function allowBanner(type: string, entity?: string) {
   const hour = new Date().getHours();
   if (p.quiet && (hour >= 22 || hour < 7)) return false;
   return p[k as keyof Prefs] !== false;
+}
+export function visiblePost(row:{author_id?:string,body?:string},p:Prefs){
+ const text=(row.body||"").toLowerCase()
+ return !p.silenced[row.author_id||""]&&!p.words.some(w=>text.includes(w))&&!(p.restricted&&/\b(nsfw|porn|gambling|casino|gore|xxx|betting|explicit)\b/i.test(text))
 }

@@ -1,3 +1,4 @@
+import {Switch} from "../../components/GlassSwitch";
 import { supabase } from "../../supabase";
 import { InboxPrivacy } from "../../components/InboxControls";
 import * as Updates from "expo-updates";
@@ -9,7 +10,7 @@ import { ReelSaving } from "../../components/ReelSaving";
 import { LiveRooms } from "../../components/LiveRooms";
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import { Pressable } from "../../components/TouchFeedback";
-import { Modal, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, StyleSheet,  Text, View } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { colors } from "../../constants/theme";
@@ -257,7 +258,8 @@ export default function Settings() {
       <SettingsGroup title="Privacy & security">
         <SettingRow
           icon="shield-checkmark-outline"
-          label="Security checkup"
+          label="Content preferences" onPress={()=>open("Content preferences")} />
+        <SettingRow icon="shield-outline" label="Security checkup"
           meta="Review your account protection"
           onPress={() => prefs("Security checkup")}
         />
@@ -317,12 +319,6 @@ export default function Settings() {
           onPress={() => router.push("/profile/manage-posts")}
         />
         <SettingRow
-          icon="person-outline"
-          label="Edit profile"
-          meta={session?.user.email}
-          onPress={() => router.push("/profile/edit")}
-        />
-        <SettingRow
           icon="server-outline"
           label="Data & account controls"
           onPress={() => open("Data & account controls")}
@@ -359,7 +355,8 @@ export default function Settings() {
           onPress={() => open("Community guidelines")}
         />
         <SettingRow
-          icon="flag-outline"
+          icon="headset-outline" label="Brelap Support" onPress={()=>router.push("/profile/help")} />
+        <SettingRow icon="flag-outline"
           label="Report a problem"
           onPress={() => open("Report a problem")}
         />

@@ -1,5 +1,4 @@
-import {useCachedRows} from "../data/screenCache";
-import {Btn} from "./OrderKit"
+import { useCachedRows } from "../data/screenCache";
 import { Thumb } from "./StudioMedia";
 import { StudioArt } from "./StudioArt";
 import { FilledIcon } from "./FilledIcon";
@@ -9,18 +8,9 @@ import { Pressable } from "./TouchFeedback";
 import { supabase } from "../supabase";
 import { colors } from "../constants/theme";
 import { useAuth } from "../data/AuthContext";
-import { read, save } from "../data/device";
 import { useRouter } from "expo-router";
 import Motion, { FadeInDown } from "react-native-reanimated";
 import { CheckCircle, ChevronRight, Share2 } from "./StudioIcons";
-type Plan = {
-  id: string;
-  goal: string;
-  copy: string;
-  at: string;
-  views: number;
-  likes: number;
-};
 const goals = ["More post views", "More conversations", "More profile visits"];
 export function Promote() {
   const uid = useAuth().session?.user.id;
@@ -30,7 +20,6 @@ export function Promote() {
     [goal, pick] = useState(goals[0]),
     [stage, go] = useState(0),
     [copy, type] = useState(""),
-    [plans, set] = useState<Plan[]>(() => read<Plan[]>("shares") || []),
     [message, note] = useState("Loading public posts…");
   useEffect(() => {
     if (!uid) return;
@@ -44,7 +33,7 @@ export function Promote() {
       .limit(50)
       .then(({ data, error }) => {
         if (!active) return;
-        if(data && !error)load(data);
+        if (data && !error) load(data);
         note(
           error ? "Unable to load posts" : "Publish a public post to begin.",
         );
@@ -65,20 +54,7 @@ export function Promote() {
         message: copy.trim() + "\nfixora-standalone://" + link,
       });
       if (res.action === Share.sharedAction) {
-        const next = [
-          {
-            id: post.id,
-            goal,
-            copy,
-            at: new Date().toISOString(),
-            views: +post.view_count,
-            likes: +post.like_count,
-          },
-          ...plans,
-        ].slice(0, 50);
-        save("shares", next);
-        set(next);
-        go(4);
+        go(0);
       }
     } catch {
       Alert.alert("Could not open sharing");
@@ -108,17 +84,26 @@ export function Promote() {
       style={s.panel}
     >
       {stage === 0 && (
-        <View
+        <Pressable
+          onPress={() => router.push("/boost" as never)}
           style={{
+            borderRadius: 18,
+            backgroundColor: "#1262ee",
+            padding: 15,
+            flexDirection: "row",
             alignItems: "center",
-            backgroundColor: "#e9f1ff",
-            padding: 16,
-            borderRadius: 15,
           }}
         >
-          <StudioArt name="manage" size={213} />
-          <Btn label="Paid boosts and results" onPress={()=>router.push("/boost" as never)}/>
-        </View>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={{ color: "white", fontSize: 18, fontWeight: "700" }}>
+              Boost your reach
+            </Text>
+            <Text style={{ color: "white", fontSize: 13 }}>
+              Paid boosts and results →
+            </Text>
+          </View>
+          <StudioArt name="shop" size={110} />
+        </Pressable>
       )}
       <Text style={s.title}>
         {
@@ -127,7 +112,6 @@ export function Promote() {
             "Choose a goal",
             "Choose a post",
             "Review and share",
-            "Share history",
           ][stage]
         }
       </Text>
@@ -145,11 +129,6 @@ export function Promote() {
                 "Choose your goal",
                 "Invite people to message you, visit your profile or see your work.",
               ],
-              [
-                "stats-chart",
-                "Track your results",
-                "Compare views and likes in Share history.",
-              ],
             ] as const
           ).map(([icon, title, desc]) => (
             <View key={title} style={s.row}>
@@ -162,7 +141,6 @@ export function Promote() {
           ))}
           <Text style={s.copy}>Free sharing · No paid placement</Text>
           {button("Start", () => go(1))}
-          {button("Share history", () => go(4), true)}
         </>
       )}
       {stage === 1 &&
@@ -208,7 +186,7 @@ export function Promote() {
         ))}
       {stage === 3 && (
         <>
-          <View style={{ height: 186, overflow: "hidden", borderRadius: 16 }}>
+          <View style={{ height: 136, overflow: "hidden", borderRadius: 16 }}>
             <Thumb wide active item={post} />
           </View>
           <Text style={s.text}>{goal}</Text>
@@ -231,56 +209,12 @@ export function Promote() {
           {button("Share for free", share)}
         </>
       )}
-      {stage === 4 && (
-        <>
-          <Text style={s.copy}>
-            On this device · Changes since opening the share sheet include
-            traffic from all sources.
-          </Text>
-          {!plans.length && (
-            <Text style={{ fontFamily: "JakartaSemi" }}>
-              No shares recorded yet.
-            </Text>
-          )}
-          {plans.map((p, i) => {
-            const x = list.find((y) => y.id === p.id);
-            return (
-              <Pressable
-                disabled={!x}
-                key={p.at}
-                onPress={() =>
-                  router.push(("/community?post=" + p.id) as never)
-                }
-                style={s.field}
-              >
-                <Text style={s.text}>{p.goal}</Text>
-                <Text numberOfLines={2}>{p.copy}</Text>
-                <Text style={s.copy}>
-                  {new Date(p.at).toLocaleDateString()} ·{" "}
-                  {x
-                    ? +x.view_count -
-                      p.views +
-                      " new views · " +
-                      (+x.like_count - p.likes) +
-                      " net likes"
-                    : "Post unavailable"}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </>
-      )}
-      {stage > 0 &&
-        button(
-          stage === 4 ? "Back to Promote" : "Back",
-          () => go(stage === 4 ? 0 : stage - 1),
-          true,
-        )}
+      {stage > 0 && button("Back", () => go(stage - 1), true)}
     </Motion.View>
   );
 }
 const s = StyleSheet.create({
-  panel: { backgroundColor: "white", borderRadius: 22, padding: 18, gap: 18 },
+  panel: { backgroundColor: "white", borderRadius: 22, padding: 14, gap: 12 },
   title: { fontFamily: "JakartaBold", fontSize: 21 },
   copy: {
     fontFamily: "JakartaSemi",
@@ -292,7 +226,7 @@ const s = StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: 10,
-    paddingVertical: 12,
+    paddingVertical: 8,
     alignItems: "center",
     justifyContent: "space-between",
   },

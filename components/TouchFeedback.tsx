@@ -2,7 +2,9 @@ import { forwardRef } from "react";
 import {
   Pressable as NativePressable,
   ScrollView as NativeScrollView,
-  StyleSheet, Vibration, Platform,
+  StyleSheet,
+  Vibration,
+  Platform,
   type PressableProps,
   type ScrollViewProps,
   type View,
@@ -18,7 +20,13 @@ export const Pressable = forwardRef<View, PressableProps & { quiet?: boolean }>(
         ref={ref}
         android_ripple={android_ripple}
         unstable_pressDelay={props.unstable_pressDelay ?? 0}
-        onLongPress={props.onLongPress && ((event)=>{if(Platform.OS==="android") Vibration.vibrate(14);props.onLongPress?.(event)})}
+        onLongPress={
+          props.onLongPress &&
+          ((event) => {
+            if (Platform.OS === "android") Vibration.vibrate(14);
+            props.onLongPress?.(event);
+          })
+        }
         style={
           fade
             ? (state) => {
@@ -33,7 +41,15 @@ export const Pressable = forwardRef<View, PressableProps & { quiet?: boolean }>(
                 ) {
                   return resolved;
                 }
-                return [resolved, { opacity: 0.84 }];
+                return [
+                  resolved,
+                  {
+                    opacity: 0.84,
+                    ...(StyleSheet.flatten(resolved)?.transform
+                      ? {}
+                      : { transform: [{ scale: 0.987 }] }),
+                  },
+                ];
               }
             : style
         }

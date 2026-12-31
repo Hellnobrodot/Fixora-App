@@ -1,3 +1,4 @@
+import {Switch} from "./GlassSwitch";
 import * as Picker from "expo-image-picker";
 import {
   uploadMediaFromUri,
@@ -12,7 +13,7 @@ import {
   Text,
   Modal,
   Platform,
-  Switch,
+
   TextInput,
   StyleSheet,
   AppState,

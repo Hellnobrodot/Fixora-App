@@ -1,7 +1,5 @@
 import { FilledIcon } from "../../components/FilledIcon";
 import { Image } from "../../components/DeviceImage";
-import { StudioArt } from "../../components/StudioArt";
-import { Authenticator } from "../../components/Verification";
 import { Dialog as Alert } from "../../components/Dialogs";
 import { useState, useCallback } from "react";
 import { Pressable } from "../../components/TouchFeedback";
@@ -25,31 +23,14 @@ const pages: Record<string, [string, string[]]> = {
   "Privacy center": [
     "Your profile and public posts can be seen by others. Block a member from their profile to stop direct messages and new follows.",
     [
-      "Edit profile",
       "Blocked users",
       "Privacy policy",
       "Data & account controls",
     ],
   ],
-  "Security center": [
-    "Review where you’re signed in and protect access to your account.",
-    [
-      "Login devices / active sessions",
-      "Two-factor authentication",
-      "Reset password",
-    ],
-  ],
-  "Login devices / active sessions": [
-    "Sessions registered for your account. Device names depend on what the app reports.",
-    ["Sign out other devices"],
-  ],
-  "Two-factor authentication": [
-    "Review the verification methods enrolled on your account.",
-    ["Login devices / active sessions"],
-  ],
   "Data & account controls": [
-    "Share a copy of your profile and preferences, edit your information or request account deletion.",
-    ["Share my data", "Edit profile", "Request deletion"],
+    "Share a copy of your profile and preferences or request account deletion.",
+    ["Share my data", "Request deletion"],
   ],
   "Blocked users": [
     "Blocking removes mutual follows. Unblocking lets you interact again without restoring those follows.",
@@ -76,6 +57,8 @@ const pages: Record<string, [string, string[]]> = {
     [],
   ],
 };
+import {SecurityCenter,securityPages} from "../../components/SecurityCenter";
+import {ContentSettings} from "../../components/ContentSettings";
 export default function Controls() {
   const { page, post, targetType, targetId } = useLocalSearchParams<{
       page: string;
@@ -112,16 +95,6 @@ export default function Controls() {
             if (error) throw error;
             if (live) set(data || []);
           }
-          if (page === "Login devices / active sessions") {
-            const { data, error } = await supabase.rpc("fixora_sessions");
-            if (error) throw error;
-            if (live) set(data || []);
-          }
-          if (page === "Two-factor authentication") {
-            const { data, error } = await supabase.auth.mfa.listFactors();
-            if (error) throw error;
-            if (live) set(data.all.filter((f) => f.status === "verified"));
-          }
         } catch (e: any) {
           if (live) fail(e.message);
         } finally {
@@ -147,14 +120,6 @@ export default function Controls() {
           .eq("blocked_id", id);
         if (error) throw error;
         set(rows.filter((r) => r.blocked_id !== id));
-      } else if (label === "Sign out other devices") {
-        const { error } = await supabase.auth.signOut({ scope: "others" });
-        if (error) throw error;
-        set(rows.filter((r) => r.current_device));
-        Alert.alert(
-          "Other sessions signed out",
-          "Access may continue until existing tokens expire.",
-        );
       } else if (label === "Share my data") {
         const [profile, preferences] = await Promise.all([
           getCurrentProfile(),
@@ -182,7 +147,7 @@ export default function Controls() {
         });
         if (error) throw error;
         done(true);
-      } else if(label==="Account safety & restrictions")router.push("/profile/safety" as never);else if (label === "Edit profile") router.push("/profile/edit");
+      } else if(label==="Account safety & restrictions")router.push("/profile/safety" as never);
       else if (label === "Reset password") router.push("/forgot-password");
       else
         router.push({ pathname: "/profile/controls", params: { page: label } });
@@ -192,13 +157,10 @@ export default function Controls() {
       wait(false);
     }
   }
+  if(securityPages.includes(page))return <SecurityCenter page={page}/>;
+  if(page==="Content preferences")return <ContentSettings/>;
   return (
     <ProfileDetailShell title={page} eyebrow="BRELAP" subtitle={copy}>
-      {page === "Security center" && (
-        <View style={{ alignItems: "center" }}>
-          <StudioArt name="alerts" size={184} />
-        </View>
-      )}
       {busy && <ActivityIndicator color={colors.blue} />}
       {!!error && <Text style={s.body}>{error}</Text>}
       {!busy && !error && !rows.length && page === "Blocked users" && (
@@ -226,54 +188,6 @@ export default function Controls() {
             </Pressable>
           </View>
         ))}
-      {page === "Login devices / active sessions" &&
-        [true, false].map((current) => {
-          const group = rows.filter((r) => !!r.current_device === current);
-          if (!group.length) return null;
-          return (
-            <View key={String(current)} style={{ gap: 6, marginBottom: 14 }}>
-              <Text
-                style={{
-                  fontFamily: "JakartaBold",
-                  fontSize: 16,
-                  paddingVertical: 8,
-                }}
-              >
-                {current ? "Current device" : "Other devices"}
-              </Text>
-              {group.map((r, i) => (
-                <View key={i} style={s.row}>
-                  <FilledIcon
-                    name={
-                      /windows|macintosh|linux x/i.test(r.device)
-                        ? "desktop"
-                        : "phone-portrait"
-                    }
-                    size={24}
-                    color={colors.ink}
-                  />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ fontFamily: "JakartaBold", fontSize: 15 }}>
-                      {r.device || "Unknown device"}
-                    </Text>
-                    <Text style={s.small}>
-                      {new Date(r.last_seen).toLocaleString()}
-                    </Text>
-                    <Text style={s.small} selectable>
-                      {r.ip_address || "IP unavailable"}
-                    </Text>
-                  </View>
-                  {current && (
-                    <FilledIcon name="checkmark-circle" color={colors.blue} />
-                  )}
-                </View>
-              ))}
-            </View>
-          );
-        })}
-      {page === "Two-factor authentication" && !busy && !error && (
-        <Authenticator />
-      )}
       {links.map((l) => (
         <Pressable key={l} style={s.row} onPress={() => act(l)}>
           <FilledIcon

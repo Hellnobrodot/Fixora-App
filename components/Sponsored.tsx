@@ -138,7 +138,7 @@ export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
                   : "View details"}
           </Text>
           <Text style={ui.title} numberOfLines={2}>
-            {ad.title}
+            {String(ad.title||"").replace(/^AI generated\s+/i,"AI content · ")}
           </Text>
         </View>
       </Pressable>

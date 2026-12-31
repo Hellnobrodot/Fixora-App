@@ -213,7 +213,9 @@ export function PostCard({
   const [removed, hide] = useState(false),
     [edited, edit] = useState<string>(),
     [expanded, more] = useState(false);
-  const caption = edited ?? text;
+  const rawCaption=edited??text??"";
+  const aiLabel=/^AI generated\r?\n/i.test(rawCaption)
+  const caption=rawCaption.replace(/^AI generated\r?\n/i,"");
   const viewerCarouselUris = fullscreenMedia
     ? imageUris.filter((uri) => isVideoMedia(uri) === fullscreenMedia.isVideo)
     : [];
@@ -819,13 +821,14 @@ export function PostCard({
                   )}
                 </View>
                 <Text style={styles.handle}>
-                  {handle}
+                  {aiLabel&&"AI content · "}{handle}
                   <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
                 </Text>
               </View>
             </Pressable>
             {postId && (
-              <PostOptions
+              <PostOptions authorKey={authorId||undefined}
+              replyPrivately={authorId&&session&&authorId!==session.user.id?()=>{target(null);setCommentsOpen(false);privateOpen(true)}:undefined}
                 id={postId}
                 owner={!!session && session.user.id === authorId}
                 saved={saved}
@@ -1019,7 +1022,7 @@ export function PostCard({
                     {name}
                   </Text>
                   <Text style={styles.mediaViewerMeta} numberOfLines={1}>
-                    {handle}
+                    {aiLabel&&"AI content · "}{handle}
                     <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
                   </Text>
                 </View>
@@ -1119,7 +1122,6 @@ export function PostCard({
           <View style={[styles.commentsSheet, { flex: 1 }]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Comments</Text>
-{authorId&&postId&&session&&authorId!==session.user.id&&<Pressable onPress={()=>{target(null);setCommentsOpen(false);privateOpen(true)}}><Text style={{fontFamily:"JakartaSemi",fontSize:13,color:colors.blue}}>Reply privately</Text></Pressable>}
               <Pressable onPress={() => setCommentsOpen(false)} hitSlop={8}>
                 <Ionicons name="close" size={22} color={colors.ink} />
               </Pressable>

@@ -13,7 +13,7 @@ export function ContentSkeleton({
     let mounted = true;
     const pulse = Animated.loop(
       Animated.sequence(
-        [0.48, 1].map((toValue) =>
+        [0.38, 1].map((toValue) =>
           Animated.timing(opacity, {
             toValue,
             duration: 760,
@@ -23,13 +23,23 @@ export function ContentSkeleton({
         ),
       ),
     );
+    function motion(reduce: boolean) {
+      if (!mounted) return;
+      if (reduce) {
+        pulse.stop();
+        opacity.setValue(1);
+      } else pulse.start();
+    }
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      motion,
+    );
     AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduce) => {
-        if (mounted && !reduce) pulse.start();
-      })
+      .then(motion)
       .catch(() => {});
     return () => {
       mounted = false;
+      sub.remove();
       pulse.stop();
     };
   }, [opacity]);
@@ -60,7 +70,13 @@ export function ContentSkeleton({
       accessible
       accessibilityLabel="Loading content"
       pointerEvents="none"
-      style={{ opacity, width: "100%", padding: 16, gap: 18 }}
+      style={{
+        overflow: "hidden",
+        opacity,
+        width: "100%",
+        padding: 16,
+        gap: 18,
+      }}
     >
       {kind === "detail" && (
         <View
@@ -125,6 +141,25 @@ export function ContentSkeleton({
           )}
         </View>
       ))}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          width: 84,
+          backgroundColor: "rgba(255,255,255,.48)",
+          transform: [
+            {
+              translateX: opacity.interpolate({
+                inputRange: [0.38, 1],
+                outputRange: [-120, 650],
+              }),
+            },
+            { skewX: "-12deg" },
+          ],
+        }}
+      />
     </Animated.View>
   );
 }

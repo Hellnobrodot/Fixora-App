@@ -11,7 +11,7 @@ import {Pin} from "lucide-react-native";import {usePinChoice,PinnedLine} from ".
 import {OrderPager,useSwipe} from "./OrderKit"
 import {useComposeMotion} from "./useComposeMotion"
 import {WatchButton} from "./Watching"
-import {usePreferences} from "../data/localPreferences"
+import {usePreferences,visiblePost} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
 import {Studio} from "./Studio"
 import {TextInput as InboxSearch} from "react-native";
@@ -658,7 +658,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     return () => setRouteFocused(false);
   }, []));
   const [appIsActive, setAppIsActive] = useState(AppState.currentState !== "background");
-  const playFeed=usePreferences().autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
+  const feedPrefs=usePreferences(),playFeed=feedPrefs.autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
   const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
   const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
   const [initialFeed,waitingFeed]=useState(true);
@@ -875,13 +875,13 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     });
     return () => subscription.remove();
   }, [screenFocused, story, messagesOpen, composeOpen, storyPickerOpen, searchOpen]);
-  const recommended = useMemo(() => forYou(feedRows, following), [feedRows, following]);
+  const recommended = useMemo(() => forYou(feedRows.filter(x=>visiblePost(x,feedPrefs)), following,Date.now(),feedPrefs), [feedRows, following,feedPrefs]);
   // A page containing only fixtures cannot generate a scroll event.
   useEffect(() => {
     if (communityIsActive && !offline && !followingOnly && !searchText.trim() &&
         !recommended.length && cursor.current > 0) void loadPage()
   }, [communityIsActive, offline, followingOnly, searchText, recommended, loadPage])
-  const timeline = followingOnly || searchText.trim() ? feedRows : recommended;
+  const timeline = followingOnly || searchText.trim() ? feedRows.filter(x=>visiblePost(x,feedPrefs)) : recommended;
   const linked = entry.post && !timeline.some(row => row.id === entry.post)
     ? (linkedPost?.id===entry.post?linkedPost:feedRows.find(row => row.id === entry.post)) : null;
   const posts = (linked ? [linked, ...timeline] : timeline).filter(p=>!excluded.has(p.author_id)).map(post => ({

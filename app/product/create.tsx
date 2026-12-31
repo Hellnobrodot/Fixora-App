@@ -1,3 +1,4 @@
+import {Switch} from "../../components/GlassSwitch";
 import {getListingModels} from "../../data/listingModels";
 import { ListingDetails, Details } from "../../components/ListingDetails";
 import { ProductGallery } from "../../components/ProductGallery";
@@ -9,7 +10,7 @@ import A, {
   FadeOut,
   LinearTransition,
 } from "react-native-reanimated";
-import { Switch } from "react-native";
+
 import { FilledIcon as Ionicons } from "../../components/FilledIcon";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";

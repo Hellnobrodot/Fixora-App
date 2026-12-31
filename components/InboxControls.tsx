@@ -1,6 +1,7 @@
+import {Switch} from "./GlassSwitch";
 import { Composer } from "./Composer";
 import { useEffect, useState, useRef } from "react";
-import { View, Text, Switch, StyleSheet } from "react-native";
+import { View, Text,  StyleSheet } from "react-native";
 import { Pressable } from "./TouchFeedback";
 import { supabase } from "../supabase";
 import { Ionicons } from "@expo/vector-icons";

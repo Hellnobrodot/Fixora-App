@@ -1,3 +1,4 @@
+import {preferences,changePreference} from "../data/localPreferences"
 import { deleteOwnPost } from "../data/postDeletion";
 import { useCanEdit } from "../data/useCanEdit";
 import { Dialog as Alert } from "./Dialogs";
@@ -49,7 +50,8 @@ export function Option({
     </Pressable>
   );
 }
-export function PostOptions({
+export function PostOptions({authorKey,
+  replyPrivately,
   id,
   owner,
   saved,
@@ -57,6 +59,7 @@ export function PostOptions({
   edit,
   hide,
 }: {
+  authorKey?:string; replyPrivately?: () => void;
   id: string;
   owner: boolean;
   saved: boolean;
@@ -249,6 +252,8 @@ export function PostOptions({
               )}
               {!owner && (
                 <>
+                  {authorKey && replyPrivately && <Option label="Mute account" icon="volume-mute" press={async()=>{close();const {data}=await supabase.from("profiles").select("full_name,username").eq("id",authorKey).maybeSingle();changePreference("silenced",{...preferences().silenced,[authorKey]:data?.full_name||data?.username||"Member "+authorKey.slice(0,6)})}}/>}
+                  {replyPrivately && <Option label="Reply privately" icon="chatbubble" press={()=>{close();requestAnimationFrame(replyPrivately)}}/>}
                   <Option
                     icon="eye-off"
                     label="Hide until refresh"

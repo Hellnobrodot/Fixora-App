@@ -1,7 +1,8 @@
+import {Switch} from "./GlassSwitch";
 import {Dialog as Alert} from "./Dialogs"
 import Store from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import {  Platform, Switch, Text, View } from "react-native";
+import {  Platform,  Text, View } from "react-native";
 import { useAuth } from "../data/AuthContext";
 import type { ImagePickerAsset } from "expo-image-picker";
 const key = (id: string) => "video-export:" + id;

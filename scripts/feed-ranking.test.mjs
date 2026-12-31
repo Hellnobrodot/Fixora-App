@@ -22,3 +22,12 @@ test('author diversity, stable page boundaries and no mutations',()=>{
  assert.deepEqual(rank([...rows,post('new',0,30)]).slice(0,12),rank(rows));
  assert.deepEqual(rows,before);
 });
+test('temporary discovery suppresses affinity until expiry and preserves interests',()=>{
+ const rows=[post('a'),{...post('b',0,2),body:'Robotics'}, {...post('c'),body:'Photography'}];
+ const prefs={stem:false,topics:[],discovery:now+1000};
+ const first=(p,time=now)=>forYou(rows,new Set(['a']),time,p)[0].id;
+ assert.equal(first(prefs),'b');
+ assert.equal(first(prefs,now+1001),'a');
+ assert.equal(first({...prefs,stem:true},now+1001),'b');
+ assert.equal(first({...prefs,topics:['Photography']},now+1001),'c');
+});

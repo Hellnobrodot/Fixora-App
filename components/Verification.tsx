@@ -3,6 +3,8 @@ import {
   Text,
   View,
   Platform,
+  AppState,
+  ActivityIndicator,
   Modal,
   TextInput,
   Pressable,
@@ -55,8 +57,48 @@ export function DeviceCheck() {
   );
   const [verified, set] = useState("");
   const token = session?.access_token;
+  const [checkingSession, cover] = useState(true);
+  const [revoked, block] = useState(false);
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      cover(true);
+      block(false);
+      return;
+    }
+    let alive = true,
+      checking = false;
+    let removed = false;
+    const timerOffline = setTimeout(() => {
+      if (alive && !removed) cover(false);
+    }, 4000);
+    async function check() {
+      if (checking || AppState.currentState === "background") return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc("brelap_active");
+        if (
+          alive &&
+          !error &&
+          data === false &&
+          (await supabase.auth.getSession()).data.session?.access_token ===
+            token &&
+          alive
+        ) {
+          removed = true;
+          block(true);
+          await supabase.auth.signOut({ scope: "local" });
+        }
+      } finally {
+        checking = false;
+        if (alive) cover(false);
+      }
+    }
+    void check();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void check();
+      else if (s === "background") cover(true);
+    });
+    const timer = setInterval(check, 60000);
     const info = Platform.constants as any;
     void supabase
       .rpc("fixora_device", {
@@ -69,7 +111,38 @@ export function DeviceCheck() {
           .join(" "),
       })
       .then(() => {});
+    return () => {
+      alive = false;
+      sub.remove();
+      clearInterval(timer);
+      clearTimeout(timerOffline);
+    };
   }, [token]);
+  if (token && (revoked || checkingSession))
+    return (
+      <Modal visible animationType="none" onRequestClose={() => {}}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16,
+          }}
+        >
+          {revoked ? (
+            <>
+              <Text>Session ended. Sign in again to continue.</Text>
+              <Button
+                title="Sign out"
+                onPress={() => void supabase.auth.signOut({ scope: "local" })}
+              />
+            </>
+          ) : (
+            <ActivityIndicator />
+          )}
+        </View>
+      </Modal>
+    );
   if (!token || !factor || verified === token) return null;
   try {
     if (

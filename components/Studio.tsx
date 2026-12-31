@@ -486,7 +486,6 @@ export function Studio({
           image={3}
           press={() => open("Promote")}
         />
-        {row(CircleUserRound, "Edit profile", "/profile/edit")}
         {row(BarChart3, "Analytics", "Analytics")}
         {pro ? (
           <>
