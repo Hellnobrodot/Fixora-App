@@ -121,7 +121,7 @@ export default function Services() {
       const { error } = await supabase.from("service_offers").insert({
         title: name,
         details: info.trim(),
-        listing_details: specs,
+        listing_details: /^(Factory locked phone|Network unlocking)/i.test(name) ? {...specs,Category:"phones",Network:"Factory locked"} : specs,
         image: url,
         low: min ? +min : null,
         starting: !!min && starting,

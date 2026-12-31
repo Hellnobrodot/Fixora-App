@@ -1,3 +1,7 @@
+import {useFocusEffect} from "expo-router"
+import {AppState} from "react-native"
+import {useCallback} from "react"
+import {supabase} from "../../supabase"
 import {ContentSkeleton} from "../../components/ContentSkeleton";
 import {ListingSummary} from "../../components/ListingDetails"
 import {useAddress} from "../../data/buyerInfo";
@@ -135,6 +139,17 @@ export default function ProductDetails() {
     if(!product||product.id!==id||!session?.user.id)return
     save("recentListings",[product,...(read<Product[]>("recentListings")||[]).filter(x=>x.id!==id)].slice(0,40),session.user.id)
   },[product,id,session?.user.id])
+  useFocusEffect(useCallback(()=>{
+    if(!session?.user.id || product?.id!==id || !id || loading)return
+    let timer:ReturnType<typeof setTimeout>
+    function start(){
+      clearTimeout(timer)
+      if(AppState.currentState==="active")timer=setTimeout(()=>void supabase.rpc("market_interest",{viewed:id,keyword:null,low_price:null,high_price:null}).then(()=>{}),30000)
+    }
+    start()
+    const subscription=AppState.addEventListener("change",start)
+    return ()=>{clearTimeout(timer);subscription.remove()}
+  },[product?.id,id,session?.user.id,loading]))
   const related=productCache.filter(x=>x.id!==id&&x.category===product?.category&&x.stock_quantity!==0).slice(0,8)
   const isAuction = Boolean(
     product?.auction_enabled || product?.listing_type === "auction",

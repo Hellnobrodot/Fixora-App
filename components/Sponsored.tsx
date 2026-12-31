@@ -1,3 +1,4 @@
+import {OrderArrow} from "./OrderArrow"
 import { ChevronDown } from "lucide-react-native";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { View, Text, Dimensions, AppState, Alert } from "react-native";
@@ -128,6 +129,7 @@ export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
           >
             Sponsored · {ad.kind} <ChevronDown size={14} color="#475569" />
           </Text>
+          {ad.kind==="Product" && !["Chat","Profile"].includes(ad.objective) && <OrderArrow color="#1564ed"/>}
           <Text style={ui.accent}>
             {ad.objective === "Chat"
               ? "Send message"
@@ -135,7 +137,7 @@ export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
                 ? "View profile"
                 : ad.kind === "Live"
                   ? "Join Live"
-                  : "View details"}
+                  : ad.kind==="Product"?"Order now":"View details"}
           </Text>
           <Text style={ui.title} numberOfLines={2}>
             {String(ad.title||"").replace(/^AI generated\s+/i,"AI content · ")}

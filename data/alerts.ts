@@ -12,6 +12,7 @@ export type Notice = {
 export function target(n: Notice) {
   const id = encodeURIComponent(n.entity_id || "");
   switch (n.entity_type) {
+    case "listing_expired": return "/vendor-shop?section=products";
     case "course": return "/lesson?id=" + id;
     case "service": return "/services-manage?id=" + id;
     case "support_order":

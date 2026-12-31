@@ -4,14 +4,16 @@ import Svg, { Path } from "react-native-svg";
 import { View } from "react-native";
 import { Image } from "./DeviceImage";
 import { useState } from "react";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-const devices:Record<string,[keyof typeof MaterialCommunityIcons.glyphMap,string]>={
-  "All phone repairs":["cellphone","#1757bc"],
-  "Samsung repairs":["cellphone-screenshot","#163a94"],
-  "Apple repairs":["apple","#252832"],
-  "Laptop repairs":["laptop","#00796d"],
-  "Tablet repairs":["tablet","#793ec2"],
-  "Accessories & setup":["headphones","#b34e12"],
+
+import { Logo } from "./DeviceField";
+const photos: Record<string, number> = {
+  "All phone repairs": require("../assets/devices/phone-product.png"),
+  "Laptop repairs": require("../assets/devices/laptop-product.png"),
+  "Tablet repairs": require("../assets/devices/tablet-product.png"),
+  "Accessories & setup": require("../assets/devices/accessories-product.png"),
+  "MacBook repair": require("../assets/devices/macbook.jpg"),
+  "iPad repair": require("../assets/devices/tablet.jpg"),
+  "Factory locked phone · Carrier unlocking (proof of ownership required)": require("../assets/devices/phone.png"),
 };
 export const templates = [
   "All phone repairs",
@@ -47,7 +49,7 @@ export const templates = [
   "RAM upgrade",
   "Laptop thermal paste replacement",
   "Network fixing",
-  "Network unlocking",
+  "Factory locked phone · Carrier unlocking (proof of ownership required)",
   "SIM reader repair",
   "eSIM setup",
   "Mobile signal diagnostics",
@@ -194,10 +196,72 @@ export function Art({
   const dimensions = cover
     ? { width: "100%" as const, aspectRatio: 1.42, borderRadius: 14 }
     : { width: 68, height: 68, borderRadius: 15 };
-  const device=devices[title];
-  if(device && (!image || failed===image))return <View style={{...dimensions,alignItems:"center",justifyContent:"center",backgroundColor:device[1]+"10"}}>
-    <MaterialCommunityIcons name={device[0]} color={device[1]} size={cover?70:35}/>
-  </View>;
+  if (!image || failed === image) {
+    if (carrier && (logos[carrier] || ["MTN", "Telecel"].includes(carrier))) {
+      const size = cover ? 84 : 40;
+      return (
+        <View
+          style={{
+            ...dimensions,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "white",
+          }}
+        >
+          {logos[carrier] ? (
+            <Svg width={size} height={size} viewBox="0 0 24 24">
+              <Path
+                d={logos[carrier]}
+                fill={
+                  (
+                    {
+                      Orange: "#ff7900",
+                      Verizon: "#e00000",
+                      Airtel: "#e00000",
+                      "AT&T": "#009fdb",
+                      Vodafone: "#e60000",
+                      "T-Mobile": "#e20074",
+                    } as Record<string, string>
+                  )[carrier]
+                }
+              />
+            </Svg>
+          ) : (
+            <NativeImage
+              resizeMode="contain"
+              style={{ width: size, height: size }}
+              source={
+                carrier === "Telecel"
+                  ? require("../assets/payments/telecel.png")
+                  : require("../assets/payments/momo.png")
+              }
+            />
+          )}
+        </View>
+      );
+    }
+    if (photos[title])
+      return (
+        <NativeImage
+          source={photos[title]}
+          style={dimensions}
+          resizeMode="contain"
+        />
+      );
+    if (title === "Samsung repairs" || title === "Apple repairs")
+      return (
+        <View
+          style={{
+            ...dimensions,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "white",
+          }}
+        >
+          <Logo label={title.split(" ")[0]} />
+        </View>
+      );
+  }
   return image && failed !== image ? (
     <Image
       source={{ uri: image }}
@@ -237,53 +301,6 @@ export function Art({
             top: i === 6 ? "36%" : "55%",
           }}
         />
-      )}
-      {(carrier === "Telecel" || carrier === "MTN") && (
-        <NativeImage
-          style={{
-            position: "absolute",
-            bottom: 3,
-            right: 3,
-            width: 32,
-            height: 32,
-            borderRadius: 7,
-          }}
-          source={
-            carrier === "Telecel"
-              ? require("../assets/payments/telecel.png")
-              : require("../assets/payments/momo.png")
-          }
-        />
-      )}
-      {!!logos[carrier] && (
-        <View
-          style={{
-            position: "absolute",
-            right: 3,
-            bottom: 3,
-            padding: 4,
-            borderRadius: 7,
-            backgroundColor: "white",
-          }}
-        >
-          <Svg width={24} height={24} viewBox="0 0 24 24">
-            <Path
-              fill={
-                (
-                  {
-                    Orange: "#ff7900",
-                    Verizon: "#e00000",
-                    Airtel: "#e00000",
-                    "AT&T": "#009fdb",
-                    Vodafone: "#e60000",
-                    "T-Mobile": "#e20074",
-                  } as Record<string, string>
-                )[carrier]
-              }
-              d={logos[carrier]}
-            />
-          </Svg>
-        </View>
       )}
     </View>
   );

@@ -187,15 +187,15 @@ export default function Settings() {
         <ToggleRow
           icon="mail"
           label="Email updates"
-          meta="Orders, repairs and courses. Security and payment notices stay on."
+          meta="Listings, orders, repairs and courses. Security and payment notices stay on."
           value={!!mail?.updates}
           disabled={!mail || savingMail}
           onPress={() => toggleMail("updates")}
         />
         <ToggleRow
           icon="megaphone"
-          label="Brelap newsletters"
-          meta="Tips, milestones and saved price alerts by email. Unsubscribe anytime."
+          label="Newsletters and deal alerts"
+          meta="Email and in-app deals based on recent searches and longer product views. Includes saved price alerts and newsletters."
           value={!!mail?.promotions}
           disabled={!mail || savingMail}
           onPress={() => toggleMail("promotions")}

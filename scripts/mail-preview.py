@@ -28,24 +28,24 @@ for i,k in enumerate(keys,1):
  msg=EmailMessage()
  msg['From']='Brelap <'+sender+'>'
  msg['To']=recipient
- msg['Subject']=f'[TEST {i:02}/45] '+title
+ msg['Subject']=f'[TEST {i:02}/47] '+title
  msg.set_content('Brelap sample only. No account or transaction was changed.')
  msg.add_alternative(h,subtype='html')
  (out/f'{i:02}-{k}.eml').write_bytes(msg.as_bytes())
  messages.append(msg)
-if len(messages)!=45:raise ValueError('Unexpected template count')
+if len(messages)!=47:raise ValueError('Unexpected template count')
 (out/'Brelap.html').write_text('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brelap email previews</title><style>body{font:16px Arial;background:#eef3fa;color:#162844;margin:12px auto;max-width:620px}summary{padding:16px;cursor:pointer;font-weight:bold}details{background:white;margin:6px;border-radius:14px;overflow:hidden}details[open] summary{color:#1253c8}h2,p{padding:0 14px}</style><h2>Brelap</h2><p>Tap a subject to preview. Images require internet access.</p>'''+''.join(pages)+'</html>')
-print('Prepared 45 previews')
+print('Prepared 47 previews')
 if send:
  password=os.environ.get('SMTP_PASS','').replace(' ','')
  if not password:raise SystemExit('Missing SMTP_PASS')
  first=int(os.environ.get('START_AT','1'))
- if not 1<=first<=45:raise SystemExit('Invalid start number')
+ if not 1<=first<=47:raise SystemExit('Invalid start number')
  with smtplib.SMTP_SSL('smtp.gmail.com',465,timeout=40,context=ssl.create_default_context()) as client:
   try:
    client.login(sender,password)
    for i in range(first,46):
     client.send_message(messages[i-1])
     print('SMTP accepted',i,flush=True)
-    if i<45:time.sleep(4)
+    if i<47:time.sleep(4)
   except smtplib.SMTPException as exc:raise SystemExit(type(exc).__name__+' — check sender and Gmail limits')

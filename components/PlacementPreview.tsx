@@ -1,3 +1,4 @@
+import {OrderArrow} from "./OrderArrow"
 import { useState } from "react";
 import { View, Text } from "react-native";
 import { MediaPreview } from "./MediaPreview";
@@ -32,7 +33,7 @@ export function PlacementPreview({
         ? "View profile"
         : item.kind === "Live"
           ? "Join Live"
-          : "View details";
+          : item.kind==="Product"?"Order now":"View details";
   const color = vertical ? "white" : "#14161a";
   return (
     <View style={{ gap: 12, paddingVertical: 14 }}>
@@ -149,6 +150,7 @@ export function PlacementPreview({
               style={{ width: "100%", height: 165 }}
             />
           )}
+          {(vertical || cta==="Order now") && <OrderArrow color={vertical?"white":"#1564ed"}/>}
           <View
             style={{
               alignSelf: vertical ? "center" : market ? "stretch" : "flex-end",

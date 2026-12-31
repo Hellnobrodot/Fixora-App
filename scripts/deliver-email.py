@@ -55,11 +55,11 @@ def validate():
     global business,sender
     old=business,sender
     business,sender='Sample address','sender@example.invalid'
-    assert len(subjects)==45
+    assert len(subjects)==47
     for key in list(subjects)[6:]:
         message(dict(template=key,ticket=str(uuid.uuid4()),amount='GHS 1.00',reference='A&B',recipient='sample@example.invalid')).as_bytes()
     business,sender=old
-    print('Rendered all 39 non-Auth emails locally.')
+    print('Rendered all 41 non-Auth emails locally.')
 
 def panel_invite(job):
     email=job['email']

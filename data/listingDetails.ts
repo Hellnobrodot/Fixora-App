@@ -8,6 +8,7 @@ export const conditions = [
   "For parts or not working",
 ];
 export const networks = [
+  "Factory locked",
   "Factory unlocked",
   "Network unlocked",
   "MTN",

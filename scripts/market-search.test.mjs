@@ -55,3 +55,8 @@ test("price bounds include endpoints and exclude quote-only services", () => {
   );
   assert.equal(results(rows, "", { Type: ["Services"] }).length, 2);
 });
+test("factory locked filter separates devices and services from unlocked phones",()=>{
+ const items=[listing({name:"Factory unlocked iPhone"},{}),listing({name:"iPhone",listing_details:{Network:"Factory locked"}},{}),listing({owner_id:"shop",title:"Factory locked phone · Carrier unlocking"}, {})]
+ assert.deepEqual(results(items,"",{Network:["Factory locked"]}),items.slice(1))
+ assert.deepEqual(results(items,"",{Network:["Factory unlocked"]}),items.slice(0,1))
+})

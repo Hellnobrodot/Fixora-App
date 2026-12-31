@@ -1,14 +1,8 @@
-import {Image} from "../components/DeviceImage"
+import { Image } from "../components/DeviceImage";
 import Storage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { Pressable } from "../components/TouchFeedback";
-import {
-  Text,
-  View,
-
-  StyleSheet,
-  useWindowDimensions,
-} from "react-native";
+import { Text, View, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import A, {
@@ -28,9 +22,33 @@ import { useIsFocused } from "@react-navigation/native";
 import { Redirect, useRouter } from "expo-router";
 import { useAuth } from "../data/AuthContext";
 import { colors } from "../constants/theme";
+// Earlier standalone builds may receive this screen before the native video module.
+let video: typeof import("expo-video") | undefined;
+try {
+  video = require("expo-video");
+} catch {}
+function Intro({ engine }: { engine: typeof import("expo-video") }) {
+  const { useVideoPlayer, VideoView } = engine;
+  const player = useVideoPlayer(
+    require("../assets/Brelap-portrait.mp4"),
+    (p) => {
+      p.muted = true;
+      p.play();
+    },
+  );
+  return (
+    <VideoView
+      player={player}
+      surfaceType="textureView"
+      nativeControls={false}
+      contentFit="contain"
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
 const pages = [
   [
-    require("../assets/boulevard.png"),
+    require("../assets/brelap-icon.png"),
     "Welcome to Brelap",
     "Meet the people who repair, sell and share the tech you use every day.",
   ],
@@ -230,44 +248,15 @@ function Scene({
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, s.cover, style, frame]}
         >
-          <A.View
-            style={[
-              {
-                paddingHorizontal: 34,
-                paddingTop: top + Math.max(16, h * 0.085),
-                zIndex: 1,
-              },
-              copyStyle,
-            ]}
-          >
-            <Text
-              style={[
-                s.title,
-                {
-                  textAlign: "center",
-                  fontSize: Math.min(37, Math.max(24, h * 0.052)),
-                },
-              ]}
-            >
-              {"Welcome to\nBrelap"}
-            </Text>
-            <Text style={[s.copy, { textAlign: "center" }]}>{copy}</Text>
-            <View style={{ height: 30 }} />
-          </A.View>
-          <View
-            style={{
-              flex: 1,
-              justifyContent: "flex-end",
-              backgroundColor: "#B7D5FC",
-            }}
-          >
+          {active && !reduced && video ? (
+            <Intro engine={video} />
+          ) : (
             <Image
               source={art}
-              resizeMode="stretch"
-              fadeDuration={0}
-              style={{ width: "100%", height: "100%", maxHeight: w * 0.94 }}
+              resizeMode="contain"
+              style={{ width: "100%", height: "100%" }}
             />
-          </View>
+          )}
         </A.View>
       ) : (
         <>
@@ -373,21 +362,21 @@ export default function Welcome() {
     });
   useEffect(() => {
     if (touch || reduce || !focused || page === 3) return;
-    const id = setTimeout(() => go(page + 1), page === 0 ? 4200 : 4800);
+    const id = setTimeout(() => go(page + 1), page === 0 ? 6550 : 4800);
     return () => clearTimeout(id);
   }, [page, touch, reduce, focused]);
   const bg = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       p.value,
       [0, 0.38, 1, 2, 3],
-      [colors.blue, "#B7D5FC", colors.blue, colors.blue, colors.blue],
+      [colors.blue, "#1178ff", colors.blue, colors.blue, colors.blue],
     ),
   }));
   const foot = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       p.value,
       [0, 0.48, 1],
-      ["#398EFD", colors.card, colors.card],
+      ["#1178ff", colors.card, colors.card],
     ),
   }));
   if (focused && session) return <Redirect href="/" />;
@@ -445,7 +434,10 @@ export default function Welcome() {
           <Pressable
             key={i}
             accessibilityRole="button"
-            onPress={() => {void Storage.setItem("fixora:onboarded","1").catch(()=>{});router.push(i ? "/sign-up" : "/sign-in")}}
+            onPress={() => {
+              void Storage.setItem("fixora:onboarded", "1").catch(() => {});
+              router.push(i ? "/sign-up" : "/sign-in");
+            }}
             style={({ pressed }) => [
               s.btn,
               {
@@ -475,7 +467,7 @@ export default function Welcome() {
 }
 const s = StyleSheet.create({
   cover: {
-    backgroundColor: "#B7D5FC",
+    backgroundColor: "#1178ff",
     overflow: "hidden",
     borderColor: "#123672",
   },

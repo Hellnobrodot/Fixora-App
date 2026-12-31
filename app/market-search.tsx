@@ -1,3 +1,4 @@
+import {supabase} from "../supabase"
 import {ContentSkeleton} from "../components/ContentSkeleton";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { moveRange } from "../data/listingDetails";
@@ -180,7 +181,7 @@ export default function Market() {
     pick(name);
   }
   const values = useMemo(() => {
-    const options = new Map<string, Set<string>>();
+    const options = new Map<string, Set<string>>([["Network",new Set(["Factory locked","Factory unlocked"])]]);
     for (const x of rows)
       for (const k in x.fields) {
         if (!x.fields[k]) continue;
@@ -204,6 +205,13 @@ export default function Market() {
     "Location",
     "Delivery",
   ].filter((k) => k === "Price" || values(k).length);
+  const keyword=filters.Model?.[0]||q.trim()||filters.Brand?.[0]
+  const floor=Number(filters.Price?.[0])||null, limit=Number(filters.Price?.[1])||null
+  useFocusEffect(useCallback(()=>{
+    if(editing||!keyword||filters.Type?.includes("Services"))return
+    const timer=setTimeout(()=>void supabase.rpc("market_interest",{keyword,low_price:floor,high_price:limit,viewed:null}).then(()=>{}),1300)
+    return ()=>clearTimeout(timer)
+  },[editing,keyword,floor,limit,filters.Type]))
   const data = useMemo(() => results(rows, q, filters), [rows, q, filters]);
   const [min = "", max = ""] = draft.Price || [];
   const { Price: ignored, ...rest } = draft;

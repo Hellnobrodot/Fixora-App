@@ -1,3 +1,4 @@
+import {BlurView} from "expo-blur";
 import {ChartNoAxesCombined} from "./StudioIcons";
 import { useEffect, useCallback, useRef, useState } from "react";
 import { Pressable } from "./TouchFeedback";
@@ -117,7 +118,7 @@ export function BottomNav({
         },
       ]}
     >
-      <View
+      <BlurView experimentalBlurMethod="dimezisBlurView" intensity={58} tint="light"
         style={styles.bar}
         onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         {...swipePanHandlers}
@@ -190,7 +191,7 @@ export function BottomNav({
             </Pressable>
           );
         })}
-      </View>
+      </BlurView>
     </Animated.View>
   );
 }
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
     width: "88%",
     paddingHorizontal: 7,
     borderRadius: 32,
-    backgroundColor: colors.card,
+    overflow:"hidden",borderWidth:1,borderColor:"#ffffffee",backgroundColor:"#ffffffcf",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",

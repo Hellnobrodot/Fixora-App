@@ -37,8 +37,8 @@ export function listing(x: any, owner: any) {
         ).toLowerCase(),
     Category: x.category || (service ? "Services" : ""),
     Network: attr(
-      /\b(factory unlocked|network unlocked|unlocked|MTN|Telecel|AT|T-Mobile|Vodafone)\b/i,
-    ).replace(/^at$/i, (m) => (m === "AT" ? m : "")),
+      /\b(factory locked|carrier locked|factory unlocked|network unlocked|unlocked|MTN|Telecel|AT|T-Mobile|Vodafone)\b/i,
+    ).replace(/^carrier locked$/i,"Factory locked").replace(/^at$/i, (m) => (m === "AT" ? m : "")),
     Storage: attr(/\b\d+\s?(?:gb|tb)\b/i)
       .toUpperCase()
       .replace(/\s/g, ""),
