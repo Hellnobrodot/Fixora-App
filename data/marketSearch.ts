@@ -16,7 +16,7 @@ export function listing(x: any, owner: any) {
   const location =
     detailsMap.Location?.trim() ||
     owner?.location ||
-    x.shop_profile?.location ||
+    x.shop_profile?.operating_area ||
     "";
   const price = service
     ? x.low

@@ -1,8 +1,10 @@
+import {warmRows} from "./screenCache";
 import { AppState, Image } from "react-native";
 import { currentAccount, read, save } from "./device";
 import { supabase } from "../supabase";
 import { catalog } from "./catalog";
 import {
+  getMyProfileStats, cachedCounts,
   listMyCart,
   listMyOrders,
   listRepairers,
@@ -23,17 +25,19 @@ export async function warm(uid: string) {
   if (
     !uid ||
     busy ||
-    Date.now() - (read<number>("warm-time") || 0) < 12 * 3600000
+    Date.now() - (read<number>("warm-time-v2") || 0) < 12 * 3600000
   )
     return;
   busy = true;
   const active = () =>
     currentAccount() === uid && AppState.currentState === "active";
   const put = (name: string, rows: any) => {
-    if (rows) save("screen:" + uid + ":" + name, rows, uid);
+    if (rows) warmRows(uid,name,rows);
   };
   const feed = "public-feed-v2:" + uid;
   const jobs = [
+    async()=>{if(!cachedCounts())await getMyProfileStats()},
+    async()=>{if(!read("ownRow")||!read("my-posts"))await loadProfileFromSupabase()},
     async () => {
       if (!read<any[]>(feed)?.length) {
         const { rows } = await feedPage(0);
@@ -46,7 +50,8 @@ export async function warm(uid: string) {
       }
     },
     async () => {
-      await catalog(true);
+      const items=await catalog(true);
+      put("offers:new",items.filter(x=>x.service).slice(0,8));
     },
     async () => put("repairers", await listRepairers()),
     async () => {
@@ -96,13 +101,14 @@ export async function warm(uid: string) {
       if (Array.isArray(data)) save("group-list", data, uid);
     },
     async () => {
+      if(read("watch-list"))return;
       const { data } = await supabase
         .from("fixora_watches")
         .select(
           "product,service,p:products(id,name,image_urls,price,currency,auction_enabled,auction_ends_at,current_bid,stock_quantity,is_active),o:service_offers(id,title,image,low,high,starting)",
         )
         .order("created_at", { ascending: false });
-      if (data) save("watch-list", data, uid);
+      if (data && !read("watch-list")) save("watch-list", data, uid);
     },
     async () => put("Orders", await listMyOrders()),
     async () => put("cart", await listMyCart()),
@@ -123,9 +129,7 @@ export async function warm(uid: string) {
     async () => put("Posts", await listSavedPosts()),
     async () =>
       put("delivery-inbox", (await supabase.rpc("delivery_inbox")).data),
-    async () => {
-      if (!read("me")) await loadProfileFromSupabase();
-    },
+
     async () => {
       if (!read<string[]>("menu-roles")?.length) return;
       const [facts, interest, products, offers] = await Promise.all([
@@ -140,6 +144,7 @@ export async function warm(uid: string) {
           .order("created_at", { ascending: false }),
         supabase.from("service_offers").select("*").eq("owner_id", uid),
       ]);
+      if (offers.data)put("offers:mine",offers.data);
       if (facts.data && products.data && offers.data)
         put("business-data", [
           {
@@ -151,9 +156,10 @@ export async function warm(uid: string) {
         ]);
     },
     async () => {
-      if (read<string[]>("menu-roles")?.includes("vendor")) {
+      if (read<string[]>("menu-roles")?.some(role=>role==="vendor"||role==="repairer")) {
         const d = await getMyVendorDashboardData();
         put("products", d.products);
+        put("shop:undefined",d.products);
         put("vendor-orders", d.orders);
       }
     },
@@ -161,7 +167,7 @@ export async function warm(uid: string) {
   try {
     const {data:options}=await supabase.rpc("brelap_cache_options")
     if(options?.["Background refresh"]===false){
-      save("warm-time",Date.now(),uid)
+      save("warm-time-v2",Date.now(),uid)
       return
     }
     let failed = 0;
@@ -175,7 +181,7 @@ export async function warm(uid: string) {
       await delay(220);
     }
     if (!active()) return;
-    save("warm-time", Date.now(), uid);
+    save("warm-time-v2", Date.now(), uid);
     if(options?.["Preload covers"]===false)return
     // Warm a few covers through Fresco. Never download unseen videos.
     const covers = (read<any[]>("catalog-v1") || []).map(
@@ -186,7 +192,8 @@ export async function warm(uid: string) {
     );
     const urls = [
       ...new Set(
-        [...covers.slice(0, 3), ...portraits.slice(0, 2)].filter(
+        [read<any>("ownRow")?.avatar_url, read<any>("ownRow")?.cover_image_url,
+          ...covers.slice(0, 4), ...portraits.slice(0, 3)].filter(
           (x) =>
             typeof x === "string" &&
             /^https:.*\.(png|jpe?g|webp)(\?|$)/i.test(x),

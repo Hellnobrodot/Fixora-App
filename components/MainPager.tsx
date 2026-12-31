@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "./ContentSkeleton";
 import {enqueue,listenQueue,queued,retryPending} from "../data/outbox"
 import {rememberStory,useStoryRings} from "../data/storyRings";
 import {parseReply,ReplyPreview} from "./ReplyPreview";
@@ -211,6 +212,7 @@ function HomePage({ onScroll }: PageProps) {
   }, [session?.user.id]);
   useEffect(() => {
     let active = true;
+    setProducts(homeRows(productCache));
     listProducts()
       .then(productRows => {
         if (!active) return;
@@ -354,6 +356,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     onPanResponderRelease:(_,g)=>{if(g.dx>64||g.vx>.65){Keyboard.dismiss();setSelected(null);setNewMessageMode(false);setError("")}}
   })).current
   const prefs=usePreferences();const pins=usePinChoice(user,"chat"),msgPins=usePinChoice(user,"message:"+selected); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
+  useEffect(()=>{setConversations(inbox.get(user)||[])},[user]);
   const [messages,setMessages]=useState<any[]>(()=>(threads.get(user+initialSelected)||[]).slice(-40));
   const [earlier,showEarlier]=useState(false);
   const [loadingOlder,older]=useState(false);
@@ -549,6 +552,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
           })}
+          {loading && !conversations.length && !error && <ContentSkeleton/>}
           {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Brelap member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
         </>}
       </ScrollView>)
@@ -651,6 +655,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const playFeed=usePreferences().autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
   const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
   const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
+  const [initialFeed,waitingFeed]=useState(true);
   const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
   const loadPage=useCallback(async(reset=false)=>{
     if(!reset&&(fetching.current||cursor.current<0))return
@@ -681,7 +686,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       })
       markOffline(false)
     }catch{if(ticket===epoch.current)markOffline(true)}
-    finally{if(ticket===epoch.current)fetching.current=false}
+    finally{if(ticket===epoch.current){fetching.current=false;waitingFeed(false)}}
   },[cacheKey])
   useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.slice(0,200))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
@@ -922,7 +927,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
         <LiveRooms/>
         {storyTiles.map(tile => <ContentBoundary label="this story" key={tile.author_id || tile.id}><StoryTile story={tile} onPress={() => setStory(tile)} /></ContentBoundary>)}
       </ScrollView>
-      {followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
+      {initialFeed && !feedRows.length && <ContentSkeleton kind="cards" count={2}/>}
+      {!initialFeed && followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
         return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
@@ -968,12 +974,16 @@ function ProfilePage({ onScroll }: PageProps) {
       setError("");
       return () => { active = false; };
     }
-    setRoleCheckLoaded(false);
+    const saved=read<any>("ownRow");
+    if(saved?.id===session.user.id)setProfile(saved);
+    const roles=read<Array<"vendor"|"repairer">>("menu-roles");
+    if(roles)setApprovedRoles(roles);
+    setRoleCheckLoaded(!!roles);
     setError("");
     Promise.all([getCurrentProfile().catch(()=>read<any>("ownRow")), listMyVendorApplications(), getMyRepairerProfile().catch(()=>undefined)])
       .then(([currentProfile, applications, repairerProfile]) => {
         if (!active) return;
-        setProfile(currentProfile);
+        if(currentProfile)setProfile(currentProfile);
         const approved = (status: unknown) => String(status || "").toLowerCase() === "approved";
         const applicationRows = applications as any[];
         const vendorApplication = applicationRows.find(row => row.application_type === "vendor");
@@ -988,7 +998,7 @@ function ProfilePage({ onScroll }: PageProps) {
       })
       .catch(reason => {
         if (active) {
-          setError(reason instanceof Error ? reason.message : "Could not load your profile.");
+          if(!roles)setError("Could not refresh your profile.");
           setRoleCheckLoaded(true);
         }
       });

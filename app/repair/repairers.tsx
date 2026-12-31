@@ -33,7 +33,7 @@ export default function MatchedRepairers() {
     brand?: string;
     model?: string;
   }>();
-  const [allRepairers, setRepairers, , uid] = useCachedRows<any>("repairers");
+  const [allRepairers, setRepairers, cached, uid] = useCachedRows<any>("repairers");
   const [query, search] = useState("");
   const [problem, describe] = useState("");
   const [warn, show] = useState(false);
@@ -57,7 +57,7 @@ export default function MatchedRepairers() {
         .includes(query.trim().toLowerCase()),
     )
     .filter((r) => uid && (r.user_id || r.profile?.id || r.id) !== uid);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [busyId, setBusyId] = useState(""),
     [error, setError] = useState("");
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function MatchedRepairers() {
       return;
     }
     let active = true;
-    setLoading(true);
+    setLoading(!cached);
     setGPS(undefined);
     setArea(undefined);
     async function locate() {
@@ -178,7 +178,7 @@ export default function MatchedRepairers() {
       setBusyId("");
     }
   };
-  if (loading)
+  if (loading && !cached)
     return (
       <SafeAreaView style={s.safe}>
         <IconButton name="chevron-back" onPress={() => router.back()} />

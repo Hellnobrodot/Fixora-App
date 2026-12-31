@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../components/ContentSkeleton";
 import {ListingSummary} from "../../components/ListingDetails"
 import {useAddress} from "../../data/buyerInfo";
 import {PrivatePrice} from "../../components/PrivatePrice"
@@ -72,11 +73,16 @@ type Product = {
   stock_quantity?: number | null;
 };
 
+function savedProduct(id?:string){
+ if(!id)return null;
+ return productCache.find(p=>p.id===id) || read<Product[]>("recentListings")?.find(p=>p.id===id) ||
+ read<any[]>("watch-list")?.find(w=>w.product===id)?.p || null;
+}
 export default function ProductDetails() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [product, setProduct] = useState<Product | null>(
-    () => productCache.find((p) => p.id === id) || null,
+    () => savedProduct(id),
   );
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState("");
@@ -102,7 +108,7 @@ export default function ProductDetails() {
       };
     }
     setLoading(true);
-    setProduct(productCache.find((p) => p.id === id) || null);
+    setProduct(savedProduct(id));
     setActionError("");
 
     getProduct(String(id))
@@ -127,9 +133,8 @@ export default function ProductDetails() {
 
   useEffect(()=>{
     if(!product||product.id!==id||!session?.user.id)return
-    const {name,price,currency,image_urls,seller_id}=product
-    save("recentListings",[{id,name,price,currency,image_urls,seller_id},...(read<Product[]>("recentListings")||[]).filter(x=>x.id!==id)].slice(0,40),session.user.id)
-  },[product?.id,id,session?.user.id])
+    save("recentListings",[product,...(read<Product[]>("recentListings")||[]).filter(x=>x.id!==id)].slice(0,40),session.user.id)
+  },[product,id,session?.user.id])
   const related=productCache.filter(x=>x.id!==id&&x.category===product?.category&&x.stock_quantity!==0).slice(0,8)
   const isAuction = Boolean(
     product?.auction_enabled || product?.listing_type === "auction",
@@ -276,7 +281,7 @@ export default function ProductDetails() {
   if (loading && !product)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
-        <ActivityIndicator color={colors.blue} style={{ marginTop: 48 }} />
+        <IconButton name="chevron-back" onPress={() => router.back()} /><ContentSkeleton kind="detail" count={2}/>
       </SafeAreaView>
     );
   if (!product)

@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { moveRange } from "../data/listingDetails";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -483,7 +484,7 @@ export default function Market() {
             }
             ListEmptyComponent={
               busy ? (
-                <ActivityIndicator />
+                <ContentSkeleton kind="rows" count={3}/>
               ) : (
                 <Text style={s.meta}>
                   No matches. Try a different search or reset filters.

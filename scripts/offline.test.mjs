@@ -189,3 +189,148 @@ test("group outbox reuses the request ID on restart and stops on permission chan
   await d.flush();
   assert.equal(attempts.length, 3);
 });
+
+test("offline hearts survive a restart, coalesce and sync only for the right account", async () => {
+  const disk = new Map(),
+    writes = [];
+  let online = false,
+    account = "alice";
+  const supabase = {
+    auth: {
+      getSession: async () => ({
+        data: { session: { user: { id: account } } },
+      }),
+    },
+    from: () => ({
+      async insert(payload) {
+        if (!online) throw Error("offline");
+        writes.push(payload);
+        return { error: null };
+      },
+      delete() {
+        return {
+          eq(k, v) {
+            assert.equal(k, "member");
+            assert.equal(v, "alice");
+            return {
+              async eq(k, v) {
+                writes.push(["remove", k, v]);
+                return { error: null };
+              },
+            };
+          },
+        };
+      },
+    }),
+  };
+  const start = () => boot("watchSync", disk, { "../supabase": { supabase } });
+  const change = {
+    field: "product",
+    id: "phone",
+    wanted: true,
+    row: { product: "phone", service: null, p: { name: "Phone" }, o: null },
+  };
+  let q = start();
+  assert(q.stageWatch("alice", change));
+  await q.flushWatches("alice", () => assert.fail("offline write"));
+  q = start();
+  assert.equal(q.overlayWatches([])[0].p.name, "Phone");
+  q.switchTo("bob");
+  assert.deepEqual(q.overlayWatches([]), []);
+  q.switchTo("alice");
+  online = true;
+  account = "bob";
+  await q.flushWatches("alice", () => assert.fail("wrong account"));
+  assert.equal(q.watchChanges().length, 1);
+  account = "alice";
+  await q.flushWatches("alice", (_, ok) => assert(ok));
+  assert.deepEqual(writes, [{ product: "phone" }]);
+  assert.equal(start().watchChanges().length, 0);
+  q.stageWatch("alice", change);
+  q.stageWatch("alice", { ...change, wanted: false });
+  assert.deepEqual(q.overlayWatches([change.row]), []);
+  await q.flushWatches("alice", (_, ok) => assert(ok));
+  assert.deepEqual(writes[1], ["remove", "product", "phone"]);
+});
+
+test("screens restore after late sign-in and ignore stale background and other account writes", () => {
+  const disk = new Map();
+  let uid, listener;
+  class StoredMap extends Map {
+    constructor(){ super(); }
+    get(key) {
+      return super.get(key) ?? disk.get(key);
+    }
+    set(key, value) {
+      disk.set(key, value);
+      return super.set(key, value);
+    }
+  }
+  const cache = boot("screenCache", disk, {
+    "./device": { StoredMap, currentAccount: () => uid, onAccount: () => {} },
+    "./AuthContext": {
+      useAuth: () => ({ session: uid ? { user: { id: uid } } : null }),
+    },
+    react: {
+      useCallback: (fn) => fn,
+      useSyncExternalStore: (subscribe, get) => {
+        subscribe(() => listener?.());
+        return get();
+      },
+    },
+  });
+  const screen = () => cache.useCachedRows("Orders");
+  assert.equal(screen()[2], false);
+  disk.set("alice:Orders", [{ id: 1 }]);
+  uid = "alice";
+  const [rows, save, cached] = screen();
+  assert(cached);
+  assert.equal(rows[0].id, 1);
+  save((old) => [...old, { id: 2 }]);
+  cache.warmRows(uid, "Orders", []);
+  assert.equal(screen()[0].length, 2);
+  uid = "bob";
+  assert.equal(screen()[2], false);
+  save([]);
+  assert.equal(disk.get("alice:Orders").length, 2);
+  let notified = false;
+  listener = () => {
+    notified = true;
+  };
+  cache.warmRows("bob", "Orders", [{ id: 3 }]);
+  assert(notified);
+  assert.equal(screen()[0][0].id, 3);
+});
+
+test("profile store hydrates when imported after sign-in and keeps data on failed refresh", async () => {
+  const disk = new Map([
+    [
+      "aliceownRow",
+      { id: "alice", avatar_url: "saved.jpg", full_name: "Example" },
+    ],
+    ["alicemy-posts", [{ id: 1 }]],
+  ]);
+  const store = boot("profileStore", disk, {
+    "./device": {
+      currentAccount: () => "alice",
+      onAccount: () => {},
+      read: (k) => disk.get("alice" + k),
+      save: () => {},
+    },
+    "./postDeletion": { onPostDeleted: () => {} },
+    "../supabase": { supabase: { auth: { onAuthStateChange: () => {} } } },
+    "./fixoraRepository": {
+      onOwnProfile: () => {},
+      listMyPosts: async () => {
+        throw Error("offline");
+      },
+      getCurrentProfile: async () => {
+        throw Error("offline");
+      },
+    },
+  });
+  assert.equal(store.getProfile().avatarUrl, "saved.jpg");
+  await assert.rejects(store.loadProfileFromSupabase());
+  assert.equal(store.getProfile().avatarUrl, "saved.jpg");
+  assert.equal(store.getProfilePosts()[0].id, 1);
+});

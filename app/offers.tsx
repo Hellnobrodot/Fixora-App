@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import { useState, useCallback } from "react";
 import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { View, Text, Alert } from "react-native";
@@ -11,7 +12,7 @@ export default function Offers() {
   const [tab, tabSet] = useState(params.tab === "Sent" ? "Sent" : "Received");
   const uid = useAuth().session?.user.id,
     router = useRouter();
-  const [rows, set] = useState<any[]>([]),
+  const [rows, set] = useCachedRows<any>("bids-and-offers"),
     [busy, wait] = useState(false),
     [note, status] = useState("Loading…");
   const load = useCallback(() => {
@@ -31,7 +32,7 @@ export default function Offers() {
           .order("created_at", { ascending: false }),
       ]);
       if (active) {
-        set([...(offers.data || []), ...(bids.data || [])]);
+        if(!offers.error && !bids.error)set([...(offers.data || []), ...(bids.data || [])]);
         status(
           offers.error || bids.error
             ? "Some activity could not load."

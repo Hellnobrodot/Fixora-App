@@ -27,7 +27,7 @@ export async function testSupabaseConnection() {
 }
 
 // Public reads use only tables/view already present in the supplied schema.
-export let productCache:any[]=[];
+export let productCache:any[]=read<any[]>("products")||[];
 onAccount(()=>{productCache=read<any[]>("products")||[]})
 export function storedStories(profileId?:string){
  const all=read<any[]>("stories")||[]
@@ -253,9 +253,16 @@ export async function listProfileConnections(profileId: string, type: "followers
   }),"id");
 }
 
+const ownListeners=new Set<(row:any)=>void>();
+export function onOwnProfile(fn:(row:any)=>void){ownListeners.add(fn)}
 export async function getCurrentProfile() {
   const userId = await currentUserId();
-  const row=await getProfile(userId);if(row)save("ownRow",row,userId);return row;
+  const row=await getProfile(userId);
+  if(row&&userId===currentAccount()){
+    save("ownRow",row,userId);
+    ownListeners.forEach(fn=>fn(row));
+  }
+  return row;
 }
 
 export async function saveProfile(input: {
@@ -423,7 +430,7 @@ export async function getMyShopProfile() {
 }
 
 export async function saveMyShopProfile(input: {
-  shop_name: string; location?: string; description?: string; logo_url?: string; banner_url?: string;
+  shop_name: string; operating_area: string; description?: string; shop_avatar_url?: string; banner_url?: string;
 }) {
   const user_id = await currentUserId();
   const applications = await listMyVendorApplications() as any[];
@@ -431,7 +438,7 @@ export async function saveMyShopProfile(input: {
     String(row.status || row.application_status || row.review_status || "").toLowerCase() === "approved");
   if (!approved) throw new Error("Your vendor application must be approved before setting up a shop.");
   const { data, error } = await supabase.from("shop_profiles").upsert({
-    user_id, ...input, updated_at: new Date().toISOString(),
+    user_id, application_id: approved.id, ...input, updated_at: new Date().toISOString(),
   }, { onConflict: "user_id" }).select().single();
   return fail(error, data);
 }
@@ -505,11 +512,14 @@ export function subscribeProductBids(productId: string, onChange: () => void) {
 
 export async function getMyVendorDashboardData() {
   const seller_id = await currentUserId();
-  const products = await listMyProducts() as any[];
+  const [products,orders]=await Promise.all([listMyProducts(),listVendorOrders()]);
+  return {products,orders,orderCount:orders.length,seller_id};
+}
+export async function listVendorOrders(){
   const {data,error}=await supabase.rpc("fixora_parcels");
   if(error) throw error;
   const orders=(data||[]).map((x:any)=>({...x,id:x.order_id,order_number:x.number,items:x.items.map((i:any)=>({...i,product_name:i.name}))}));
-  return {products,orders,orderCount:orders.length,seller_id};
+  return orders;
 }
 
 export async function setMyProductActive(productId: string, is_active: boolean) {
@@ -572,24 +582,31 @@ export async function listProfileTutorials(userId: string) {
   return fail(error, data);
 }
 
-export async function getMyProfileStats() {
-  const user_id = await currentUserId();
-  const [posts, saved, orders, followers, following] = await Promise.all([
-    supabase.from("posts_feed").select("id", { count: "exact", head: true }).eq("author_id", user_id),
-    supabase.from("saved_posts").select("post_id", { count: "exact", head: true }).eq("user_id", user_id),
-    supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", user_id),
-    supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", user_id),
-    supabase.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", user_id),
-  ]);
-  const error = posts.error || saved.error || orders.error || followers.error || following.error;
-  if (error) throw error;
-  return {
-    posts: posts.count || 0,
-    saved: saved.count || 0,
-    orders: orders.count || 0,
-    followers: followers.count || 0,
-    following: following.count || 0,
-  };
+// Only the profile counters are needed here. An unrelated failed order
+// request must not erase the last known social counts.
+type FollowCounts={ followers:number; following:number };
+export function cachedCounts(){
+  return read<FollowCounts>("follow-counts");
+}
+const pendingCounts = new Map<string,Promise<FollowCounts>>();
+onAccount(()=>pendingCounts.clear());
+export async function getMyProfileStats(){
+  const uid=await currentUserId();
+  const pending=pendingCounts.get(uid);
+  if(pending)return pending;
+  const task=(async()=>{
+    const [followers,following]=await Promise.all([
+      supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",uid),
+      supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",uid),
+    ]);
+    if(followers.error||following.error)throw followers.error||following.error;
+    if(followers.count==null||following.count==null||uid!==currentAccount())throw new Error("Counts unavailable");
+    const result={followers:followers.count,following:following.count};
+    save("follow-counts",result,uid);
+    return result;
+  })();
+  pendingCounts.set(uid,task);
+  try{return await task}finally{if(pendingCounts.get(uid)===task)pendingCounts.delete(uid)}
 }
 
 export async function listSavedPosts() {
@@ -958,6 +975,10 @@ export async function listMyVendorApplications() {
   const user_id = await currentUserId();
   const { data, error } = await supabase.from("vendor_applications").select("*")
     .eq("user_id", user_id).order("created_at", { ascending: false });
+  if(!error && data){
+    const approved=data.find(row=>row.status==="approved"&&["vendor","repairer"].includes(row.application_type));
+    save("seller-summary",approved?{id:approved.id,status:approved.status,application_type:approved.application_type,business_name:approved.business_name,location:approved.location}:null,user_id);
+  }
   return fail(error, data);
 }
 

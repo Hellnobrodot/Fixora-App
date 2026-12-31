@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../components/ContentSkeleton";
 import { RepairDecision } from "../../components/RepairDecision";
 import { Logo } from "../../components/DeviceField";
 import { BlurView } from "expo-blur";
@@ -202,7 +203,7 @@ export default function RepairerDashboard() {
         </Text>
       )}
       {loading ? (
-        <ActivityIndicator color="#111" style={{ marginTop: 32 }} />
+        <ContentSkeleton kind="cards" count={2}/>
       ) : (
         <>
           <Animated.View

@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../components/ContentSkeleton";
 import {Paystack} from "../../components/Paystack";
 import { ShopContact } from "../../components/ShopContact";
 import { Pressable } from "../../components/TouchFeedback";
@@ -102,7 +103,7 @@ export default function Orders() {
           gap: 14,
         }}
       >
-        {loading && <ActivityIndicator />}
+        {loading && <ContentSkeleton kind="rows" count={3}/>}
         {(error || failed) && (
           <Text style={s.meta}>
             Couldn’t refresh all details. Showing saved information.

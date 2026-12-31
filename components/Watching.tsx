@@ -1,4 +1,8 @@
-import {read,save} from "../data/device"
+import {ContentSkeleton} from "./ContentSkeleton";
+import {type Watch,flushWatches,overlayWatches,stageWatch,watchChanges} from "../data/watchSync";
+import {cachedCatalog} from "../data/catalog";
+import {productCache} from "../data/fixoraRepository";
+import {currentAccount,onAccount,read,save} from "../data/device"
 import { Art, cost } from "./ServiceArt";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useSyncExternalStore, useState } from "react";
@@ -13,7 +17,7 @@ import { colors } from "../constants/theme";
 import { Scene } from "./Scene";
 import { Page } from "./OrderKit";
 
-type Watch = { product: string | null; service: string | null; p: any; o: any };
+
 const listeners = new Set<() => void>();
 function subscribe(f: () => void) {
   listeners.add(f);
@@ -28,21 +32,39 @@ let account = "",
   loading = false,
   failed = false,
   revision = 0;
-const pending = new Map<string, boolean>();
+let displayed:Watch[]=[];
+function hydrate(){
+ account=currentAccount();
+ version++;
+ rows=account?read<Watch[]>("watch-list")||[]:[];
+ at=0;loading=false;failed=false;
+ emit();
+}
+onAccount(hydrate);
+hydrate();
+export async function retryWatches(uid:string){
+ if(!uid||uid!==currentAccount()||!watchChanges().length)return;
+ let changed=false;
+ await flushWatches(uid,(edit,ok)=>{
+   changed=true;
+   version++;loading=false;
+   if(ok){
+     rows=rows.filter(w=>w[edit.field]!==edit.id);
+     if(edit.wanted)rows.unshift(edit.row);
+     save("watch-list",rows,uid);
+   }else Alert.alert("Couldn’t update watched items","The listing may no longer be available.");
+   if(edit.field==="product")requestStats(edit.id);
+   emit();
+ });
+ if(changed&&uid===account)void sync(uid,true);
+}
 function emit() {
+  displayed=account?overlayWatches(rows):[];
   revision++;
   listeners.forEach((f) => f());
 }
 async function sync(uid: string, force = false) {
-  if (uid !== account) {
-    account = uid;
-    rows = uid?read<Watch[]>("watch-list")||[]:[];
-    at = 0;
-    version++;
-    loading = false;
-    failed = false;
-    emit();
-  }
+  if(uid!==account)return;
   if (!uid || loading || (!force && Date.now() - at < 30000)) return;
   const check = ++version;
   loading = true;
@@ -70,7 +92,7 @@ export function useWatches(force = false) {
       void sync(uid, force);
     }, [uid, force]),
   );
-  return { uid, items: uid === account ? rows : [] };
+  return { uid, items: uid === account ? displayed : [] };
 }
 type Stat = {
   id: string;
@@ -137,49 +159,21 @@ export function WatchButton({
   const stat = product ? stats.get(product) : undefined;
   const own = !!uid && owner === uid;
   if (!id || (own && !product)) return null;
-  const key = uid + field + id,
-    stored = items.some((x) => x[field] === id),
-    on = pending.get(key) ?? stored;
-  async function toggle() {
-    if (!uid) return router.push("/sign-in");
-    if (pending.has(key)) return;
-    pending.set(key, !on);
-    const delta = on ? -1 : 1;
-    if (stat) stat.likes = Math.max(0, stat.likes + delta);
-    emit();
-    try {
-      const table = supabase.from("fixora_watches");
-      const { error } = on
-        ? await table.delete().eq(field, id!)
-        : await table.insert(product ? { product } : { service: id! });
-      if (error && error.code !== "23505") throw error;
-      if (account === uid) {
-        loading = false;
-        rows = on
-          ? rows.filter((x) => x[field] !== id)
-          : [
-              ...rows,
-              {
-                product: product || null,
-                service: service || null,
-                p: null,
-                o: null,
-              },
-            ];
-        void sync(uid, true);
-        if (product) requestStats(product);
-      }
-    } catch {
-      if (stat) stat.likes = Math.max(0, stat.likes - delta);
-      if (product) requestStats(product);
-      Alert.alert(
-        "Couldn’t update watched items",
-        "Check your connection and make sure the listing is still available.",
-      );
-    } finally {
-      pending.delete(key);
-      emit();
+  const on=items.some(x=>x[field]===id);
+  function toggle(){
+    if(!uid)return router.push("/sign-in");
+    if(!id||own)return;
+    const match=product?productCache.find(x=>x.id===id):undefined;
+    const listing=match||cachedCatalog().find(x=>x.id===id&&!!x.service===!!service)
+      ||(product?read<any[]>("recentListings")?.find(x=>x.id===id):null);
+    const row={product:product||null,service:service||null,p:product?listing:null,o:service?listing:null};
+    if(!stageWatch(uid,{field,id,wanted:!on,row})){
+      Alert.alert("Couldn’t save this change","Check the available storage on this phone.");
+      return;
     }
+    if(stat)stat.likes=Math.max(0,stat.likes+(on?-1:1));
+    emit();
+    void retryWatches(uid);
   }
   return (
     <View
@@ -193,7 +187,7 @@ export function WatchButton({
     >
       {mode !== "tags" && (!own || mode === "heart") && (
         <Pressable
-          disabled={own || pending.has(key)}
+          disabled={own}
           accessibilityLabel={
             own
               ? "Likes"
@@ -294,8 +288,8 @@ export function Watched() {
             <Text>Couldn’t load items. Tap to retry.</Text>
           </Pressable>
         ) : !matches.length ? (
-          loading ? (
-            <ActivityIndicator />
+          loading && !items.length ? (
+            <ContentSkeleton kind="rows" count={3}/>
           ) : (
             <View style={{ alignItems: "center", gap: 10 }}>
               <Scene name="saved" />

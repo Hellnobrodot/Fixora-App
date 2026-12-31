@@ -229,6 +229,7 @@ export function DeviceField({
   brand,
   images = {},
   icon,
+  optionIcons,
   clearable=false,
   custom = false,
 }: {
@@ -238,6 +239,7 @@ export function DeviceField({
   select: (v: string) => void;
   brand?: string;
   images?: Record<string, string | undefined>;
+  optionIcons?: Record<string,keyof typeof MaterialCommunityIcons.glyphMap>;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   clearable?:boolean;
   custom?: boolean;
@@ -262,7 +264,7 @@ export function DeviceField({
         }}
         style={s.trigger}
       >
-        {icon ? <MaterialCommunityIcons name={icon} size={25}/> : <Logo
+        {icon ? <MaterialCommunityIcons name={optionIcons?.[value]??icon} size={25}/> : <Logo
           label={brand || value || title}
           model={value}
           image={images[value]}
@@ -318,7 +320,7 @@ export function DeviceField({
               onPress={() => choose(v)}
             >
               <View style={{ width: 50, alignItems: "center" }}>
-                {icon?<MaterialCommunityIcons name={icon} size={24}/>:<Logo label={brand || v} model={v} image={images[v]} />}
+                {icon?<MaterialCommunityIcons name={optionIcons?.[v]??icon} size={24}/>:<Logo label={brand || v} model={v} image={images[v]} />}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.label, { flex: undefined }]}>{v}</Text>

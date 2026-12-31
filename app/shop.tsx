@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import {WatchButton} from "../components/Watching"
 import {Image} from "../components/DeviceImage"
 import {Scene} from "../components/Scene"
@@ -442,10 +443,7 @@ export default function Shop() {
             return (
               <View key={b.label} style={s.productViewport}>
                 {loading ? (
-                  <ActivityIndicator
-                    color={colors.blue}
-                    style={{ padding: 28 }}
-                  />
+                  <ContentSkeleton kind="grid" count={2}/>
                 ) : loadError && !products.length ? (
                   <Text style={s.emptyText}>{loadError}</Text>
                 ) : (

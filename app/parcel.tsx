@@ -1,3 +1,5 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
+import {useCachedRows} from "../data/screenCache";
 import { ShopContact } from "../components/ShopContact";
 import { ParcelMap } from "../components/ParcelMap";
 import { useParcels } from "../components/DeliveryHub";
@@ -397,12 +399,10 @@ export default function ParcelScreen() {
     }>(),
     router = useRouter(),
     { session } = useAuth();
-  const [rows, set] = useState<Parcel[]>(),
+  const [savedRows, set, cached] = useCachedRows<Parcel>("parcel:"+id),
     [error, fail] = useState(""),
     [revision, bump] = useState(0);
-  useEffect(() => {
-    set(undefined);
-  }, [id, session?.user.id]);
+  const rows=cached?savedRows:undefined;
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -438,7 +438,7 @@ export default function ParcelScreen() {
         <ScrollView
           contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 56 }}
         >
-          {!rows && !error && <ActivityIndicator />}
+          {!rows && !error && <ContentSkeleton kind="cards" count={2}/>}
           {!!error && <Text style={s.text}>{error}</Text>}
           {rows && !rows.some((x) => !parcel || parcel === x.id) && (
             <Text style={s.text}>Package unavailable for this account.</Text>

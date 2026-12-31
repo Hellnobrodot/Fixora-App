@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../components/ContentSkeleton";
 import { supabase } from "../../supabase";
 import { useCallback } from "react";
 import { useCachedRows } from "../../data/screenCache";
@@ -158,7 +159,7 @@ export default function Learning() {
       subtitle="Continue lessons you have started and track real completion from your account."
     >
       {loading && (
-        <ActivityIndicator color={colors.blue} style={{ marginTop: 28 }} />
+        <ContentSkeleton kind="rows" count={3}/>
       )}
       {!!error && (
         <Text accessibilityRole="alert" style={s.error}>

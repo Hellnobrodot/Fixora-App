@@ -6,7 +6,7 @@ import { useWatches, WatchButton } from "./Watching";
 import { Pressable } from "./TouchFeedback";
 import { Art } from "./ServiceArt";
 export function MarketRails() {
-  const [recent, set] = useState<any[]>([]);
+  const [recent, set] = useState<any[]>(()=>read<any[]>("recentListings")||[]);
   const { items } = useWatches();
   const router = useRouter();
   useFocusEffect(

@@ -1,3 +1,5 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
+import {useCachedRows} from "../data/screenCache";
 import {useAddress,saveAddress} from "../data/buyerInfo";
 import {Image} from "../components/DeviceImage"
 import {Safety} from "../components/PurchaseSupport"
@@ -29,7 +31,9 @@ type CartEntry = { product_id: string; id: string; quantity: number; product?: C
 export default function Checkout() {
   const router = useRouter();
   const {value:preference,selected,ready}=usePreference();
-  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [savedCart,setCart,cached,uid]=useCachedRows<CartEntry>("cart");
+  const cart=savedCart;
+  const [confirmedCart,confirmCart]=useState("");
   const [cartLoading, setCartLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
@@ -40,12 +44,14 @@ export default function Checkout() {
 
   useEffect(() => {
     let active = true;
+    confirmCart("");
+    setCartLoading(true);
     listMyCart()
-      .then(rows => { if (active) setCart(rows as CartEntry[]); })
+      .then(rows => { if (active) {setCart(rows as CartEntry[]);confirmCart(uid||"");} })
       .catch(error => { if (active) setCheckoutError(error instanceof Error ? error.message : "Could not load your basket."); })
       .finally(() => { if (active) setCartLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [uid,setCart]);
 
   const itemTotal = cart.reduce((sum, item) => sum + Number(item.product?.price || 0) * item.quantity, 0);
   const currency = cart[0]?.product?.currency || "GHS";
@@ -157,7 +163,7 @@ export default function Checkout() {
         <Text style={styles.itemCount}>{cart.length} {cart.length === 1 ? "item" : "items"}</Text>
       </View>
       <View style={styles.orderCard}>
-        {cartLoading ? <ActivityIndicator color={colors.blue} style={styles.loading} /> : cart.map(item => {
+        {cartLoading && !cached ? <ContentSkeleton count={2}/> : cart.map(item => {
           const product = item.product;
           const image = product?.image_url || product?.image || product?.image_urls?.[0];
           const unitPrice = Number(product?.price || 0);
@@ -189,9 +195,9 @@ export default function Checkout() {
       {!!checkoutError && <Text accessibilityRole="alert" style={styles.error}>{checkoutError}</Text>}
       <Pressable
         testID="confirm-delivery-button"
-        disabled={cartLoading || cart.length === 0 || submitting}
+        disabled={!uid || confirmedCart!==uid || cartLoading || cart.length === 0 || submitting}
         onPress={() => void placeOrder()}
-        style={({ pressed }) => [styles.placeOrderButton, pressed && styles.pressed, (cartLoading || !cart.length || submitting) && styles.disabled]}
+        style={({ pressed }) => [styles.placeOrderButton, pressed && styles.pressed, (!uid || confirmedCart!==uid || cartLoading || !cart.length || submitting) && styles.disabled]}
       >
         {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.placeOrderText}>{preference?"Place order and review payment":"Choose payment preference"}</Text>}
 

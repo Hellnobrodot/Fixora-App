@@ -1,3 +1,4 @@
+import {retryWatches} from "./Watching";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,6 +31,7 @@ export function Offline() {
         set(false);
         next = Date.now() + 45000;
         if (pending) void flush();
+        if(uid)void retryWatches(uid);
         if (uid) void warm(uid).catch(() => {});
       } catch {
         if (active) {

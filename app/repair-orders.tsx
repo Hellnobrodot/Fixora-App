@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import { Gadget, RepairDecision, Evidence } from "../components/RepairDecision";
 import { exportReport } from "../components/RepairReport";
 import { Pressable } from "../components/TouchFeedback";
@@ -138,13 +139,12 @@ export default function Repairs() {
         return (
           <>
             {!!error && <Text style={ui.meta}>{error}</Text>}
-            {!visible.length && (
+            {!cached && !error && <ContentSkeleton kind="cards" count={2}/> }
+            {cached && !visible.length && (
               <View style={[ui.card, { alignItems: "center" }]}>
                 <Scene name="repair" width={140} />
                 <Text style={ui.meta}>
-                  {!cached
-                    ? "Checking requests…"
-                    : id
+                  {id
                       ? "Request unavailable"
                       : "No repairs in this view"}
                 </Text>

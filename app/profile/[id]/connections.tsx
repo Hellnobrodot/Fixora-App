@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../../components/ContentSkeleton";
 import {TrustBadge} from "../../../components/TrustBadge";
 import {read,save as saveSnapshot,currentAccount} from "../../../data/device"
 import {Image} from "../../../components/DeviceImage"
@@ -166,7 +167,7 @@ export default function ProfileConnectionsPage() {
         ))}
       </View>
       {loading ? (
-        <ActivityIndicator color={colors.blue} style={{ marginTop: 35 }} />
+        <ContentSkeleton kind="rows" count={3}/>
       ) : error&&!profile ? (
         <Text style={styles.error}>{error}</Text>
       ) : (

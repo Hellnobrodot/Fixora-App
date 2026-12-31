@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import { Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useState, useEffect } from "react";
@@ -12,7 +13,7 @@ export default function Report() {
     [details, type] = useState(""),
     [solution, want] = useState(""),
     [file, attach] = useState<Picker.ImagePickerAsset>(),
-    [cases, set] = useState<any[]>([]),
+    [cases, set] = useCachedRows<any>("cases:"+kind+":"+id),
     [busy, wait] = useState(false),
     [done, finish] = useState(false);
   useEffect(() => {
@@ -24,7 +25,7 @@ export default function Report() {
       .then(({ data }) => {
         if (data) set(data);
       });
-  }, [id]);
+  }, [id,set]);
   async function submit() {
     wait(true);
     try {

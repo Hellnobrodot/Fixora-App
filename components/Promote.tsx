@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import {Btn} from "./OrderKit"
 import { Thumb } from "./StudioMedia";
 import { StudioArt } from "./StudioArt";
@@ -24,7 +25,7 @@ const goals = ["More post views", "More conversations", "More profile visits"];
 export function Promote() {
   const uid = useAuth().session?.user.id;
   const router = useRouter();
-  const [list, load] = useState<any[]>([]),
+  const [list, load] = useCachedRows<any>("promote-posts"),
     [post, select] = useState<any>(),
     [goal, pick] = useState(goals[0]),
     [stage, go] = useState(0),
@@ -43,7 +44,7 @@ export function Promote() {
       .limit(50)
       .then(({ data, error }) => {
         if (!active) return;
-        load(data || []);
+        if(data && !error)load(data);
         note(
           error ? "Unable to load posts" : "Publish a public post to begin.",
         );

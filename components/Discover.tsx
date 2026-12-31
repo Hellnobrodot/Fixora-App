@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
 import { useState, useCallback } from "react";
@@ -43,7 +44,9 @@ function Heading({ name, close }: { name: string; close: () => void }) {
 export function Suggestions() {
   const router = useRouter(),
     { session } = useAuth(),
-    [list, set] = useState<Awaited<ReturnType<typeof suggestedPros>>>([]),
+    [saved, storeRows] = useCachedRows<Awaited<ReturnType<typeof suggestedPros>>[number]>("suggested-pros"),
+    [guest, showGuest] = useState<Awaited<ReturnType<typeof suggestedPros>>>([]),
+    list=session?saved:guest, set=session?storeRows:showGuest,
     [hidden, hide] = useState(false),
     [busy, lock] = useState(""),
     [following, store] = useState(new Set<string>());
@@ -69,7 +72,7 @@ export function Suggestions() {
           }
         })
         .catch(() => {
-          if (live) set([]);
+          // A temporary connection failure leaves previous suggestions visible.
         });
       return () => {
         live = false;

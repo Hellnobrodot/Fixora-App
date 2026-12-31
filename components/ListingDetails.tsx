@@ -25,6 +25,15 @@ import {
 } from "../constants/productCatalog";
 import { ui } from "./OrderKit";
 export type Details = Record<string, string>;
+const conditionIcons = {
+ "New":"new-box",
+ "Open box":"package-variant",
+ "Excellent - Refurbished":"shield-star-outline",
+ "Very good - Refurbished":"shield-check-outline",
+ "Good - Refurbished":"wrench-check-outline",
+ "Used":"history",
+ "For parts or not working":"cellphone-off"
+} as const;
 const icons = {
   Condition: "tag-check-outline",
   Network: "signal",
@@ -215,6 +224,7 @@ export function ListingDetails({
             value={v[key] || ""}
             items={choices}
             icon={icons[key]}
+            optionIcons={key==="Condition"?conditionIcons:undefined}
             custom={custom}
             clearable
             select={(t) => change(key, t)}

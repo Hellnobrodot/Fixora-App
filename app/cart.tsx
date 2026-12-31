@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import {useCachedRows} from "../data/screenCache"
 import {Image} from "../components/DeviceImage"
 import { Scene } from "../components/Scene";
@@ -148,7 +149,7 @@ export default function Cart() {
         </View>
         {error ? <Text style={s.errorText}>{error}</Text> : null}
         {loading ? (
-          <ActivityIndicator color={colors.blue} style={{ marginTop: 32 }} />
+          <ContentSkeleton kind="rows" count={3}/>
         ) : hasItem ? (
           <Animated.ScrollView keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}

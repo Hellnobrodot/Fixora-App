@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "./ContentSkeleton";
 import {TrustBadge} from "./TrustBadge";
 import {rememberStory,useStoryRings} from "../data/storyRings";
 import LottieView from "lottie-react-native"
@@ -38,7 +39,7 @@ import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
 import { addProfilePost, getProfile, getProfilePosts, loadProfileFromSupabase, ProfilePost, subscribeProfile, subscribeProfilePosts } from "../data/profileStore";
 import { useAuth } from "../data/AuthContext";
-import { getMyProfileStats, getMyRepairerProfile, getPublicProfile, getRepairerProfile, listMyProducts, listMyTutorials, listProfileProducts, listProfileTutorials, listStories, setUserFollow } from "../data/fixoraRepository";
+import { cachedCounts, getMyProfileStats, getMyRepairerProfile, getPublicProfile, getRepairerProfile, listMyProducts, listMyTutorials, listProfileProducts, listProfileTutorials, listStories, setUserFollow } from "../data/fixoraRepository";
 
 const tabs = [
   { label: "Posts", icon: "list-outline" },
@@ -47,7 +48,11 @@ const tabs = [
   { label: "Class", icon: "school-outline" },
 ] as const;
 type Tab = typeof tabs[number]["label"];
-export default function ProfileScreen({ profileId }: { profileId?: string }) {
+export default function ProfileScreen({profileId}:{profileId?:string}){
+  const uid=useAuth().session?.user.id;
+  return <ProfileBody key={(uid||"guest")+":"+(profileId||"")} profileId={profileId}/>;
+}
+function ProfileBody({ profileId }: { profileId?: string }) {
   const router = useRouter();
   const focused = useIsFocused();
   const { session } = useAuth();
@@ -70,7 +75,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
   const record=(id:string)=>{if(!session||!focused||tab!=="Posts"||viewed.current.has(id))return;viewed.current.add(id);void recordPostView(id,"profile").catch(()=>viewed.current.delete(id))}
 
   const [posts, setPosts] = useState<ProfilePost[]>(getProfilePosts());
-  const [stats, setStats] = useState({ followers: 0, following: 0 });
+  const [stats, setStats] = useState<{followers?:number;following?:number}>(()=>cachedCounts()??{});
   const [addingStory,addStory]=useState(false)
   const [watching,watch]=useState(false),[storiesVersion,bumpStories]=useState(0)
   const watchedStory=useStoryRings();
@@ -102,17 +107,18 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     setPublicData((old:any)=>profileCache.get(cacheKey)||null);
     setLoading(true); setError("");
     if (!profileId || profileId === session?.user.id) {
+      const local=cachedCounts(); if(local)setStats(local);
       if (!session) { setLoading(false); return () => { mounted = false; }; }
       Promise.all([
-        loadProfileFromSupabase().catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile."); }),
-        getMyProfileStats().then(value => { if (mounted) setStats(value); }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile statistics."); }),
+        loadProfileFromSupabase().catch(reason => { if (mounted && !getProfile().name) setError("Could not load profile."); }),
+        getMyProfileStats().then(value => { if (mounted) setStats(value); }).catch(reason => { if (mounted && !cachedCounts()) setError("Could not refresh follower counts."); }),
       ]).finally(() => { if (mounted) setLoading(false); });
     } else {
       bound("");getPublicProfile(profileId).then(async value => {if(session&&value){const {data,error}=await supabase.rpc("fixora_boundaries");if(!mounted)return;if(error){bound("error");return}const found=data.filter((x:any)=>x.blocked_id===value.profile.id);bound(found.some((x:any)=>x.mine)?"mine":found.length?"other":"ok")}
         if (!mounted) return;
         if (!value) { setError("This Brelap profile is unavailable."); return; }
         if (value.isSelf) {
-          await loadProfileFromSupabase().catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load profile."); });
+          await loadProfileFromSupabase().catch(reason => { if (mounted && !getProfile().name) setError("Could not load profile."); });
           if (!mounted) return;
           setProfile({ ...getProfile() }); setPosts([...getProfilePosts()]);
           const ownStats = await getMyProfileStats().catch(() => null);
@@ -121,7 +127,7 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
         if(profileCache.size>30)profileCache.clear();
         profileCache.set(cacheKey,value);
         setPublicData(value);
-        setStats({ followers: value.followers || 0, following: value.following || 0 });
+        if(!value.isSelf)setStats({followers:value.followers,following:value.following});
       }).catch(reason => { if (mounted) setError(reason instanceof Error ? reason.message : "Could not load this profile."); })
         .finally(() => { if (mounted) setLoading(false); });
     }
@@ -198,8 +204,8 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
     updateActivePost();
   }, [layoutIds, tab]);
   if(!isSelf&&session&&boundary!=="ok")return <SafeAreaView style={[s.safe,{padding:24}]}><Pressable onPress={()=>router.back()}><Ionicons name="chevron-back" size={24}/></Pressable><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:14}}>
-{boundary==="mine"||boundary==="other"?<><LottieView autoPlay loop source={require("../assets/characters/Oops.json")} style={{width:160,height:160}}/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<Scene name="search"/>}</View></SafeAreaView>
-  if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/></SafeAreaView>;
+{boundary==="mine"||boundary==="other"?<><LottieView autoPlay loop source={require("../assets/characters/Oops.json")} style={{width:160,height:160}}/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<ContentSkeleton kind="profile" count={1}/>}</View></SafeAreaView>
+  if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><ContentSkeleton kind="profile" count={1}/></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 
   const shareProfile = () => {
@@ -235,10 +241,10 @@ export default function ProfileScreen({ profileId }: { profileId?: string }) {
           <InfoRow icon="briefcase-outline" text={displayProfile.company} />
           {(!!displayProfile.location.trim() || !!displayProfile.website.trim()) && <View style={s.infoLine}><InfoRow icon="location-outline" text={displayProfile.location} /><InfoRow icon="link-outline" text={displayProfile.website} linked /></View>}
           {!!displayProfile.joined && <InfoRow icon="calendar-outline" text={displayProfile.joined} />}
-          <View style={s.following}><Pressable onPress={() => openConnections("following")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.following + " following"}><Text style={s.followNumber}>{visibleStats.following}</Text><Text style={s.followLabel}> Following</Text></Pressable><Pressable onPress={() => openConnections("followers")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={visibleStats.followers + " followers"}><Text style={s.followNumber}>{visibleStats.followers}</Text><Text style={s.followLabel}> Followers</Text></Pressable></View>
+          <View style={s.following}><Pressable onPress={() => openConnections("following")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={(visibleStats.following ?? "—") + " following"}><Text style={s.followNumber}>{visibleStats.following ?? "—"}</Text><Text style={s.followLabel}> Following</Text></Pressable><Pressable onPress={() => openConnections("followers")} style={s.connectionStat} accessibilityRole="button" accessibilityLabel={(visibleStats.followers ?? "—") + " followers"}><Text style={s.followNumber}>{visibleStats.followers ?? "—"}</Text><Text style={s.followLabel}> Followers</Text></Pressable></View>
           <View style={s.actions}>{isSelf ? <><Pressable onPress={shareProfile} style={s.secondaryButton}><Text style={s.secondaryText}>Share</Text></Pressable><Pressable onPress={() => router.push("/profile/edit" as never)} style={s.secondaryButton}><Text style={s.secondaryText}>Edit profile</Text></Pressable></> : <><Pressable onPress={openMessage} style={s.secondaryButton}><Text style={s.secondaryText}>Message</Text></Pressable><Pressable onPress={() => void toggleFollow()} style={[s.secondaryButton, s.publicFollow]}><Text style={[s.secondaryText, s.publicFollowText]}>{publicData?.isFollowing ? "Following" : "Follow"}</Text></Pressable></>}</View>
         </View>
-        {loading && !displayProfile.name && <View style={{margin:20,height:94,borderRadius:22,backgroundColor:"#f4f5f7"}}/>}
+        {loading && !displayProfile.name && <ContentSkeleton kind="profile" count={1}/>}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
 {targetProfileId&&<LiveRooms profile={targetProfileId}/>}
@@ -279,11 +285,11 @@ function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, o
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter();
-  const [rows,setRows,cached]=useCachedRows<any>("shop:"+profileId);
+  const [rows,setRows,cached]=useCachedRows<any>("shop:"+(profileId||"undefined"));
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
   useEffect(() => { let mounted = true; (profileId ? listProfileProducts(profileId) : listMyProducts()).then(data => { if (mounted) setRows(data as any[]); }).catch(e => { if (mounted) setError(e instanceof Error ? e.message : "Could not load products."); }).finally(() => { if (mounted) setLoading(false); }); return () => { mounted = false; }; }, [profileId]);
-  return <View style={s.section}>{!profileId&&<Pressable onPress={()=>router.push("/vendor-shop" as never)}><Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my shop</Text></Pressable>}<SectionHead title="Shop" copy="Products from this profile." />{loading && <Text style={s.loading}>Loading products…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <Pressable onPress={()=>router.push(("/product/"+item.id) as never)} key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, {alignItems:"center", justifyContent:"center"}]}><Ionicons name="storefront-outline" size={32} color={colors.muted}/></View>}<View style={s.productBody}>
+  return <View style={s.section}>{!profileId&&<Pressable onPress={()=>router.push("/vendor-shop" as never)}><Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my shop</Text></Pressable>}<SectionHead title="Shop" copy="Products from this profile." />{loading && !cached && <ContentSkeleton count={2}/>}{!!error && <Text style={s.error}>{error}</Text>}{!loading && !error && !rows.length && <><Scene name="shop"/><Text style={s.emptyCopy}>No products listed.</Text></>}<View style={s.shopGrid}>{rows.map(item => <Pressable onPress={()=>router.push(("/product/"+item.id) as never)} key={item.id} style={s.product}>{item.image_urls?.[0] ? <Image source={{ uri: item.image_urls[0] }} style={s.productImage} /> : <View style={[s.productImage, {alignItems:"center", justifyContent:"center"}]}><Ionicons name="storefront-outline" size={32} color={colors.muted}/></View>}<View style={s.productBody}>
     <Text style={s.productTitle} numberOfLines={2}>{item.name}</Text>
     <Text style={[s.productMeta,{flexGrow:1}]}>{item.stock_quantity > 0 ? item.stock_quantity+" in stock" : "Out of stock"}</Text>
     <Text style={s.price}>{item.currency} {item.price}</Text><WatchButton product={item.id} owner={item.seller_id}/>
@@ -301,7 +307,7 @@ function ServicesTab({ profileId }: { profileId?: string }) {
       <Text style={{fontSize:16,color:colors.blue,fontWeight:"700",paddingVertical:14}}>Manage my services</Text>
     </Pressable>}
     <Offers owner={profileId}/>
-  </View>{loading && <Text style={s.loading}>Loading services…</Text>}{!!error && <Text style={s.error}>{error}</Text>}{!!items.length && <ListTab title="Repair specialties" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
+  </View>{loading && !cached && <ContentSkeleton count={2}/>}{!!error && <Text style={s.error}>{error}</Text>}{!!items.length && <ListTab title="Repair specialties" copy={row.description || "Services on this repairer profile."} items={items} />}</>;
 }
 function ClassesTab({ profileId }: { profileId?: string }) {
   const [rows,setRows,cached]=useCachedRows<any>("classes:"+profileId);
@@ -311,7 +317,7 @@ function ClassesTab({ profileId }: { profileId?: string }) {
   const router=useRouter()
  return <View style={s.section}><SectionHead title="Courses and classes" copy="Learn at your own pace or join a scheduled class."/>
  {!profileId&&<Pressable style={s.listItem} onPress={()=>router.push("/learn")}><Text style={s.productTitle}>Open Brelap Academy</Text></Pressable>}
- {loading&&<Text style={s.loading}>Loading courses…</Text>}{!!error&&<Text style={s.error}>{error}</Text>}
+ {loading && !cached && <ContentSkeleton count={2}/>}{!!error&&<Text style={s.error}>{error}</Text>}
  {!loading&&!rows.length&&<Text style={s.sectionCopy}>No courses published yet.</Text>}
  <View style={{flexDirection:"row",flexWrap:"wrap",justifyContent:"space-between",rowGap:8}}>{rows.map(x=><CourseCard key={x.id} item={x}/>)}</View></View>
 }

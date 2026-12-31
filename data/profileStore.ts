@@ -2,7 +2,7 @@ import {onPostDeleted} from "./postDeletion"
 import {read,save,onAccount,currentAccount} from "./device"
 import {supabase} from "../supabase";
 import {
-  createPost, getCurrentProfile, listMyPosts, saveProfile,
+  createPost, onOwnProfile, getCurrentProfile, listMyPosts, saveProfile,
 } from "./fixoraRepository";
 
 export type ProfilePost = {
@@ -31,8 +31,27 @@ supabase.auth.onAuthStateChange((event)=>{
 });
 const listeners = new Set<() => void>();
 
-onAccount(()=>{version++;const own=read<any>("ownRow");profile=read<ProfileData>("me")||(own?fromRow(own):{...blankProfile});posts=read<ProfilePost[]>("my-posts")||[];listeners.forEach(fn=>fn())})
-function notify() {if(currentAccount()&&profile.name){save("me",profile);save("my-posts",posts)}listeners.forEach(listener => listener()); }
+function restore(){
+  version++;
+  const own=read<any>("ownRow");
+  profile=own?fromRow(own):read<ProfileData>("me")||{...blankProfile};
+  posts=read<ProfilePost[]>("my-posts")||[];
+  listeners.forEach(fn=>fn());
+}
+onAccount(restore);
+if(currentAccount())restore();
+onOwnProfile(row=>{
+  if (row.id!==currentAccount())return;
+  profile=fromRow(row);
+  listeners.forEach(fn=>fn());
+});
+function notify() {
+  if(currentAccount()&&(profile.name||profile.handle||profile.avatarUrl)){
+    save("me",profile);
+    save("my-posts",posts);
+  }
+  listeners.forEach(listener => listener());
+}
 function fromRow(row: any): ProfileData {
   return {
     name: row?.full_name || "",
@@ -77,8 +96,7 @@ export async function loadProfileFromSupabase() {
   const pendingPosts = listMyPosts().catch(()=>null);
   const row = await getCurrentProfile();
   if(request!==version)return profile;
-  profile = fromRow(row);
-  notify();
+  if(!row)return profile;
   let rows: any[] = [];
   try {
     const ownRows = await pendingPosts;
@@ -106,8 +124,10 @@ export async function updateProfile(changes: Partial<ProfileData>) {
       cover_image_url: changes.coverImageUrl,
     } : {}),
   });
+  if(row.id!==currentAccount())return profile;
+  version++;
+  save("ownRow",row,row.id);
   profile = fromRow(row);
-
   notify();
   return profile;
 }

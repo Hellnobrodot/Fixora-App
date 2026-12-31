@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../../components/ContentSkeleton";
 import { MediaPreview, isVideoMedia } from "../../components/MediaPreview";
 import { Image } from "../../components/DeviceImage";
 import { useCachedRows } from "../../data/screenCache";
@@ -69,7 +70,7 @@ export default function Saved() {
       subtitle="Posts you saved from the Brelap community."
     >
       {loading && (
-        <ActivityIndicator color={colors.blue} style={{ marginTop: 28 }} />
+        <ContentSkeleton kind="rows" count={3}/>
       )}
       {!!error && (
         <Text accessibilityRole="alert" style={s.error}>

@@ -27,6 +27,7 @@ import { IconButton } from "../../components/IconButton";
 import { colors } from "../../constants/theme";
 import {
   createVendorProduct,
+  getMyShopProfile,
   getPublicMediaUrl,
   listMyProducts,
   updateMyProduct,
@@ -189,6 +190,13 @@ export default function CreateProduct() {
     setSaving(true);
     setError("");
     try {
+      if(!editId && !(await getMyShopProfile())?.id){
+        Alert.alert("Save your shop first","Your listing draft will stay here while you set up your shop.",[
+          {text:"Cancel",style:"cancel"},
+          {text:"Open shop",onPress:()=>router.push("/vendor-shop" as never)}
+        ]);
+        return;
+      }
       const image_urls = await Promise.all(
         assets.map(async (asset, index) => {
           if (/^https?:\/\//i.test(asset.uri)) return asset.uri;

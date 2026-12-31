@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
@@ -345,7 +346,7 @@ export default function Notifications() {
         }
         ListEmptyComponent={
           busy && uid ? (
-            <ActivityIndicator />
+            <ContentSkeleton kind="rows" count={3}/>
           ) : (
             <View style={{ alignItems: "center", padding: 30 }}>
               <Scene name="alerts" />

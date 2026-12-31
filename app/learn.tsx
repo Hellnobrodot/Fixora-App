@@ -1,3 +1,4 @@
+import {ContentSkeleton} from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { View, Text, TextInput, ScrollView, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
@@ -284,11 +285,7 @@ export default function Learn() {
                     : key}
               </Text>
               {error && <Text>Couldn’t refresh the catalogue.</Text>}
-              {!matches.length && (
-                <Text style={ui.meta}>
-                  {ready ? "No matches yet." : "Loading courses…"}
-                </Text>
-              )}
+              {!matches.length && !error && (ready ? <Text style={ui.meta}>No matches yet.</Text> : <ContentSkeleton kind="grid" count={1}/>)}
               <View
                 style={{
                   flexDirection: "row",
