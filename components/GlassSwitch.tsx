@@ -14,7 +14,7 @@ export function Switch(props: SwitchProps) {
     transform: [
       { scaleX: 1 + down.value * 0.065 },
       { scaleY: 1 - down.value * 0.04 },
-    ],
+    ] as const,
   }));
   function press(value: number) {
     if (!reduce && (!props.disabled || value === 0))
