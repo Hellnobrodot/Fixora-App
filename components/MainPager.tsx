@@ -1,4 +1,4 @@
-import {BusinessCards} from "./BusinessCards"
+import {ImageBackground} from "react-native"
 import {ContentSkeleton} from "./ContentSkeleton";
 import {enqueue,listenQueue,queued,retryPending} from "../data/outbox"
 import {rememberStory,useStoryRings} from "../data/storyRings";
@@ -1017,15 +1017,15 @@ function ProfilePage({ onScroll }: PageProps) {
   }), []);
   return <ScrollView contentContainerStyle={profileStyles.content} onScroll={onScroll} scrollEventThrottle={16}>
     <View style={profileStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={profileStyles.title}>Profile</Text><IconButton name="settings-outline" onPress={() => router.push("/profile/settings" as never)} /></View>
-    {approvedRoles.length>0 ? <BusinessCards key={session?.user.id} uid={session?.user.id||""} vendor={approvedRoles.includes("vendor")}/> : <Pressable style={profileStyles.item} onPress={()=>router.push("/membership" as never)}><Text style={profileStyles.itemText}>Get Verified</Text></Pressable>}
-    {approvedRoles.length===0&&<View style={profileStyles.profile}>
-      <Pressable onPress={() => router.push("/profile/me" as never)} style={profileStyles.avatarPressable} accessibilityRole="button" accessibilityLabel="Open your profile">
-        {profile?.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={profileStyles.avatar} /> : <View style={[profileStyles.avatar, profileStyles.avatarFallback]}><Ionicons name="person" size={34} color={colors.muted} /></View>}
-      </Pressable>
-    </View>}
-    <Pressable onPress={() => router.push("/profile/me" as never)} style={profileStyles.viewProfile} accessibilityRole="button">
-      <Text style={profileStyles.viewProfileText}>View profile</Text>
+    <Pressable accessibilityRole="button" onPress={()=>router.push("/profile/me" as never)} style={{flexDirection:"row",alignItems:"center",gap:14,paddingVertical:14}}>
+      {profile?.avatar_url ? <Image source={{uri:profile.avatar_url}} style={{width:58,height:58,borderRadius:29}}/>:<View style={{width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.soft}}><Ionicons name="person" size={25}/></View>}
+      <Text style={{flex:1,fontFamily:"JakartaSemi",fontSize:15,color:colors.ink}}>View profile</Text><Ionicons name="chevron-forward" size={18}/>
     </Pressable>
+    {approvedRoles.length>0?<Pressable accessibilityRole="button" onPress={()=>router.push(("/dashboard?vendor="+(approvedRoles.includes("vendor")?"1":"0")) as never)} style={{marginBottom:12,overflow:"hidden",borderRadius:18,backgroundColor:colors.blue}}>
+      <ImageBackground source={require("../assets/workshop.webp")} style={{height:100}}><View style={{flex:1,flexDirection:"row",alignItems:"center",backgroundColor:"#001d5288",paddingHorizontal:20}}>
+        <Text style={{color:"white",fontSize:18,fontFamily:"JakartaBold",flex:1}}>Dashboard</Text><Ionicons name="arrow-forward-circle" size={30} color="white"/>
+      </View></ImageBackground>
+    </Pressable>:<Pressable style={profileStyles.item} onPress={()=>router.push("/membership" as never)}><Text style={profileStyles.itemText}>Get Verified</Text></Pressable>}
     {!!error && <Text accessibilityRole="alert" style={profileStyles.error}>{error}</Text>}
     {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish courses.</Text></View></Pressable>}
 

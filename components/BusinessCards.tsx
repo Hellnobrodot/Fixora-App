@@ -1,17 +1,8 @@
 import { useEffect, useState } from "react";
 import { Text, View, StyleSheet } from "react-native";
-import {
-  BadgeCheck,
-  ChevronRight,
-  Store,
-  Wallet,
-  Package,
-  Receipt,
-  BriefcaseBusiness,
-  Wrench,
-  ChartNoAxesCombined,
-  GraduationCap,
-} from "lucide-react-native";
+import { BadgeCheck, ChevronRight } from "lucide-react-native";
+import { FilledIcon } from "./FilledIcon";
+import { colors } from "../constants/theme";
 import { useRouter } from "expo-router";
 import A, {
   useAnimatedStyle,
@@ -90,12 +81,12 @@ export function BusinessCards({
       active = false;
     };
   }, [uid]);
-  const icons = [Store, Wallet, Package, Receipt],
-    quick = [BriefcaseBusiness, Wrench, ChartNoAxesCombined, GraduationCap];
+  const icons = ["storefront", "wallet", "cube", "receipt"] as const,
+    quick = ["briefcase", "construct", "stats-chart", "school"] as const;
   return (
     <View
       style={{
-        backgroundColor: "#f0f2fa",
+        backgroundColor: "#f5f6f9",
         padding: 12,
         borderRadius: 26,
         gap: 14,
@@ -120,7 +111,7 @@ export function BusinessCards({
                 {
                   flexBasis: "46%",
                   flexGrow: 1,
-                  backgroundColor: i === 1 ? "#c8d9ff" : "#fafbff",
+                  backgroundColor: i === 1 ? colors.blue : "white",
                 },
               ]}
             >
@@ -133,13 +124,22 @@ export function BusinessCards({
                 }}
               >
                 <View style={s.circle}>
-                  <Icon size={19} color="#183158" />
+                  <FilledIcon name={Icon} size={19} color={colors.ink} />
                 </View>
-                <ChevronRight size={17} color="#516791" />
+                <ChevronRight
+                  size={17}
+                  color={i === 1 ? "white" : colors.ink}
+                />
               </View>
-              <Text style={s.sub}>{label}</Text>
+              <Text style={[s.sub, i === 1 && { color: "white" }]}>
+                {label}
+              </Text>
               {metrics[i] != null ? (
-                <Text numberOfLines={1} adjustsFontSizeToFit style={s.number}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[s.number, i === 1 && { color: "white" }]}
+                >
                   {metrics[i]}
                 </Text>
               ) : (
@@ -179,11 +179,11 @@ export function BusinessCards({
                 alignItems: "center",
                 gap: 6,
                 borderRadius: 16,
-                backgroundColor: i ? "#fafbff" : "#d5e2ff",
+                backgroundColor: "white",
               }}
             >
               <View style={s.circle}>
-                <Icon size={18} color="#183158" />
+                <FilledIcon name={Icon} size={18} color={colors.ink} />
               </View>
               <Text
                 adjustsFontSizeToFit
@@ -211,7 +211,7 @@ export function BusinessCards({
         <Text
           style={[
             s.heading,
-            { textAlign: "center", color: "#155ecb", padding: 6 },
+            { textAlign: "center", color: colors.blue, padding: 6 },
           ]}
         >
           Promotions & ad settings
@@ -221,9 +221,9 @@ export function BusinessCards({
   );
 }
 const s = StyleSheet.create({
-  card: { borderRadius: 21, padding: 14, backgroundColor: "white", gap: 4 },
+  card: { borderRadius: 16, padding: 14, backgroundColor: "white", gap: 4 },
   circle: { backgroundColor: "white", padding: 8, borderRadius: 32 },
-  heading: { fontFamily: "JakartaBold", fontSize: 17, color: "#112343" },
-  number: { fontFamily: "JakartaBold", fontSize: 22, color: "#0f1e39" },
+  heading: { fontFamily: "JakartaBold", fontSize: 15, color: "#112343" },
+  number: { fontFamily: "JakartaBold", fontSize: 19, color: "#0f1e39" },
   sub: { fontFamily: "JakartaSemi", color: "#435375", fontSize: 13 },
 });

@@ -1,3 +1,28 @@
+import { Image, Animated } from "react-native";
+import { colors } from "../constants/theme";
+import {
+  useAudienceSize,
+  AudienceEditor,
+  Audience,
+  everyone,
+} from "./PromotionAudience";
+import {
+  ChevronLeft,
+  House,
+  Info,
+  Heart,
+  PlayCircle,
+  Radio,
+  Edit,
+  ShoppingBag,
+  GraduationCap,
+  Briefcase,
+  Calendar,
+  CreditCard,
+  Smartphone,
+  LockKeyhole,
+} from "lucide-react-native";
+import Motion, { SlideInRight } from "react-native-reanimated";
 import { useState, useEffect, useMemo, useRef, ReactNode } from "react";
 import {
   Text,
@@ -17,8 +42,6 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import {
-  ArrowLeft,
-  History,
   ChevronRight,
   Check,
   Plus,
@@ -27,34 +50,25 @@ import {
   MessageCircle,
   Eye,
   Target,
-  Search,
   ShieldCheck,
   Image as Photo,
-  Wallet,
-  MapPin,
   Settings2,
 } from "lucide-react-native";
 import LottieView from "lottie-react-native";
 import { supabase } from "../supabase";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import { MediaPreview } from "./MediaPreview";
-import {
-  Creative,
-  category,
-  kinds,
-  matching,
-  openGoal,
-} from "../data/promotion";
-const blue = "#1269ed",
-  ink = "#131d31";
-type Goal = "Open" | "Chat" | "Profile";
-type Budget = { daily: number; duration: number };
-type Audience = { segment: string; place: string };
+import { Creative, category, kinds, matching } from "../data/promotion";
+const blue = colors.blue,
+  ink = colors.ink;
+
 type RecordRow = {
   id: string;
   title: string;
   verdict: string;
   objective: string;
+  intent?: string;
+  filters?: Audience;
   rate: number;
   days: number;
   decision_note?: string;
@@ -188,7 +202,10 @@ function Sheet({
           <View {...drag.panHandlers}>
             <View style={s.grip} />
             <View style={s.head}>
-              <Text style={s.heading}>{title}</Text>
+              <View style={{ width: 22 }} />
+              <Text style={[s.heading, s.fill, { textAlign: "center" }]}>
+                {title}
+              </Text>
               <Pressable
                 hitSlop={12}
                 onPress={close}
@@ -205,268 +222,375 @@ function Sheet({
     </Modal>
   );
 }
-function Choose({
-  items,
-  selected,
-  select,
-  close,
-}: {
-  items: Creative[];
-  selected?: Creative;
-  select: (x: Creative) => void;
-  close: () => void;
-}) {
-  const [kind, filter] = useState("All"),
-    [q, search] = useState(""),
-    [choice, set] = useState(selected);
-  const rows = useMemo(() => matching(items, kind, q), [items, kind, q]);
+const tabs = ["Boost account", "Get sales", "Boost LIVE", "Get leads"];
+const options = [
+  [
+    ["More likes & comments", "Open", Heart],
+    ["More video views", "Open", PlayCircle],
+    ["More followers", "Profile", Users],
+    ["More profile views", "Profile", Eye],
+  ],
+  [
+    ["More product visits", "Open", ShoppingBag],
+    ["More service requests", "Open", Briefcase],
+    ["More class bookings", "Open", Calendar],
+    ["More course visits", "Open", GraduationCap],
+  ],
+  [
+    ["More LIVE viewers", "Open", Radio],
+    ["More followers", "Profile", Users],
+    ["Promote an announcement", "Open", Calendar],
+  ],
+  [
+    ["More Brelap messages", "Chat", MessageCircle],
+    ["More repair enquiries", "Chat", Briefcase],
+    ["More product enquiries", "Chat", ShoppingBag],
+    ["More course enquiries", "Chat", GraduationCap],
+  ],
+] as const;
+const allowed = [
+  [["Posts", "Videos"], ["Videos"], [], []],
+  [["Products"], ["Services"], ["Classes"], ["Courses"]],
+  [["Live"], ["Live", "Upcoming"], ["Upcoming"]],
+  [[], ["Services"], ["Products"], ["Courses", "Classes"]],
+];
+function initialChoice(c: Creative) {
+  const k = category(c);
+  if (k === "Live" || k === "Upcoming") return [2, k === "Live" ? 0 : 2];
+  const sale = allowed[1].findIndex((a) => a.includes(k));
+  return sale >= 0 ? [1, sale] : [0, k === "Videos" ? 1 : 0];
+}
+function Loader() {
+  const d = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(d, {
+          toValue: 1,
+          duration: 460,
+          useNativeDriver: true,
+        }),
+        Animated.timing(d, {
+          toValue: 0,
+          duration: 460,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [d]);
   return (
-    <Sheet
-      title="Select content"
-      full
-      close={close}
-      action={
-        <Button
-          label={choice ? "Use selected item" : "Select one item"}
-          disabled={!choice}
-          press={() => choice && select(choice)}
-        />
-      }
+    <View
+      style={{
+        height: 42,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={s.rail}
-        >
-          {kinds.map((k) => (
-            <Pressable
-              key={k}
-              onPress={() => {
-                filter(k);
-                search("");
-                set(undefined);
-              }}
-              style={[s.chip, kind === k && s.selected]}
-            >
-              <Text style={[s.small, kind === k && s.link]}>{k}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-      <View style={[s.input, s.row]}>
-        <Search size={18} color="#687289" />
-        <TextInput
-          style={s.fill}
-          placeholder="Search your published content"
-          value={q}
-          onChangeText={(v) => {
-            search(v);
-            set(undefined);
+      {[blue, colors.accent].map((c, i) => (
+        <Animated.View
+          key={c}
+          style={{
+            height: 12,
+            width: 12,
+            borderRadius: 6,
+            backgroundColor: c,
+            transform: [
+              {
+                translateX: d.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: i ? [1, -13] : [-1, 13],
+                }),
+              },
+            ],
           }}
         />
-      </View>
-      <FlatList
-        keyboardShouldPersistTaps="handled"
-        data={rows}
-        keyExtractor={(x) => x.id}
-        initialNumToRender={6}
-        extraData={choice}
-        ListEmptyComponent={
-          <Text style={s.empty}>
-            No eligible {kind === "All" ? "items" : kind.toLowerCase()} here.
-            Only your available public content can be promoted.
-          </Text>
+      ))}
+    </View>
+  );
+}
+function Slider({
+  title,
+  values,
+  value,
+  change,
+  format,
+}: {
+  title: string;
+  values: number[];
+  value: number;
+  change: (n: number) => void;
+  format: (n: number) => string;
+}) {
+  const [w, width] = useState(0),
+    start = useRef(0);
+  const step = Math.max(1, values.length - 1),
+    pos = Math.max(0, values.indexOf(value));
+  const adjust = (x: number) => {
+    if (w > 20)
+      change(
+        values[
+          Math.min(
+            values.length - 1,
+            Math.max(0, Math.round(((x - 10) / (w - 20)) * step)),
+          )
+        ],
+      );
+  };
+  return (
+    <View style={{ gap: 5, marginTop: 12 }}>
+      <Text style={s.label}>{title}</Text>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={title}
+        accessibilityValue={{ text: format(value) }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) =>
+          change(
+            values[
+              Math.min(
+                values.length - 1,
+                Math.max(
+                  0,
+                  pos + (e.nativeEvent.actionName === "increment" ? 1 : -1),
+                ),
+              )
+            ],
+          )
         }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => set(item)} style={s.option}>
-            <Thumb item={item} />
-            <View style={s.fill}>
-              <Text style={s.meta}>{category(item)}</Text>
-              <Text style={s.label} numberOfLines={2}>
-                {item.title}
-              </Text>
-            </View>
-            <Dot on={choice?.id === item.id} />
-          </Pressable>
-        )}
-      />
-    </Sheet>
-  );
-}
-function AudienceSheet({
-  value,
-  save,
-  close,
-}: {
-  value: Audience;
-  save: (v: Audience) => void;
-  close: () => void;
-}) {
-  const [segment, choose] = useState(value.segment),
-    [place, area] = useState(value.place);
-  const towns = useMemo(() => {
-    if (place.trim().length < 2) return [];
-    const matches = new Set<string>();
-    for (const [name] of require("../assets/ghana-places.json")) {
-      if (name.toLowerCase().startsWith(place.trim().toLowerCase()))
-        matches.add(name);
-      if (matches.size === 5) break;
-    }
-    return Array.from(matches);
-  }, [place]);
-  return (
-    <Sheet
-      title="Choose your audience"
-      close={() => {
-        if (segment !== value.segment || place !== value.place)
-          Alert.alert(
-            "Discard changes?",
-            "Your previous settings will be kept.",
-            [
-              { text: "Keep editing" },
-              { text: "Discard", style: "destructive", onPress: close },
-            ],
-          );
-        else close();
-      }}
-      action={
-        <Button
-          label="Save audience"
-          press={() => save({ segment, place: place.trim() })}
-        />
-      }
-    >
-      <ScrollView>
-        {["Everyone", "Shoppers", "Learners"].map((name, i) => (
-          <Option
-            key={name}
-            label={name}
-            sub={
-              [
-                "All eligible Brelap members",
-                "Viewed products in the past 30 days",
-                "Studied a lesson in the past 30 days",
-              ][i]
-            }
-            on={segment === name}
-            press={() => choose(name)}
-          />
-        ))}
-        <Text style={s.heading}>Location</Text>
-        <View style={[s.input, s.row]}>
-          <MapPin size={19} />
-          <TextInput
-            maxLength={70}
-            style={s.fill}
-            value={place}
-            onChangeText={area}
-            placeholder="All areas"
-          />
-          {!!place && (
-            <Pressable onPress={() => area("")}>
-              <X size={18} />
-            </Pressable>
-          )}
-        </View>
-        {towns.map((t) => (
-          <Pressable style={s.option} key={t} onPress={() => area(t)}>
-            <Text style={s.label}>{t}</Text>
-          </Pressable>
-        ))}
-        <Text style={s.meta}>
-          Selecting an area or interest limits delivery to members who allow
-          personalised ads. Brelap uses the area in their profile.
-        </Text>
-      </ScrollView>
-    </Sheet>
-  );
-}
-function BudgetSheet({
-  value,
-  save,
-  close,
-  live,
-}: {
-  value: Budget;
-  save: (v: Budget) => void;
-  close: () => void;
-  live: boolean;
-}) {
-  const [daily, rate] = useState(value.daily),
-    [duration, days] = useState(value.duration);
-  return (
-    <Sheet
-      title="Budget & duration"
-      close={() => {
-        if (daily !== value.daily || duration !== value.duration)
-          Alert.alert(
-            "Discard changes?",
-            "Your previous settings will be kept.",
-            [
-              { text: "Keep editing" },
-              { text: "Discard", style: "destructive", onPress: close },
-            ],
-          );
-        else close();
-      }}
-      action={
-        <Button
-          label={"Save · GH₵" + daily * duration}
-          press={() => save({ daily, duration })}
-        />
-      }
-    >
-      <ScrollView>
-        <Text style={s.heading}>Daily budget</Text>
-        <View style={s.rail}>
-          {[5, 10, 25, 50].map((n) => (
-            <Pressable
-              key={n}
-              onPress={() => rate(n)}
-              style={[s.chip, n === daily && s.selected]}
-            >
-              <Text style={s.small}>GH₵{n}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {daily === 5 && (
-          <Text style={s.warning}>
-            A small budget can limit reach. Start here to compare results before
-            spending more.
+        onLayout={(e) => width(e.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => {
+          start.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+          adjust(e.nativeEvent.locationX);
+        }}
+        onResponderMove={(e) => adjust(e.nativeEvent.pageX - start.current)}
+        style={{ height: 54 }}
+      >
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Text
+            style={[
+              s.small,
+              {
+                marginLeft: Math.max(
+                  0,
+                  Math.min(w - 85, ((w - 20) * pos) / step - 8),
+                ),
+              },
+            ]}
+          >
+            {format(value)} ✎
           </Text>
-        )}
-        <Text style={s.heading}>Duration in days</Text>
-        <View style={s.rail}>
-          {(live ? [1] : [1, 3, 7, 14]).map((n) => (
-            <Pressable
-              key={n}
-              onPress={() => days(n)}
-              style={[s.chip, n === duration && s.selected]}
-            >
-              <Text style={s.label}>{n}</Text>
-            </Pressable>
-          ))}
+          <View
+            style={{
+              marginTop: 15,
+              height: 3,
+              backgroundColor: "#e5e5e5",
+              borderRadius: 3,
+            }}
+          >
+            <View
+              style={{
+                width: ((w - 20) * pos) / step + 10,
+                height: 3,
+                backgroundColor: blue,
+              }}
+            />
+            <View
+              style={{
+                position: "absolute",
+                left: Math.max(0, ((w - 20) * pos) / step),
+                top: -9,
+                height: 21,
+                width: 21,
+                borderRadius: 13,
+                backgroundColor: "white",
+                elevation: 5,
+                shadowColor: "#000",
+                shadowOpacity: 0.2,
+                shadowRadius: 4,
+              }}
+            />
+          </View>
         </View>
-        <Text style={s.meta}>
-          {live
-            ? "Delivery ends when the stream ends, even if time remains."
-            : "Delivery begins only after approval and verified payment. Views and sales are not guaranteed."}
-        </Text>
-      </ScrollView>
-    </Sheet>
+      </View>
+    </View>
+  );
+}
+function Picker({
+  items,
+  selected,
+  close,
+  save,
+}: {
+  items: Creative[];
+  selected: Creative[];
+  close: () => void;
+  save: (v: Creative[]) => void;
+}) {
+  const [rows, set] = useState(selected),
+    [kind, filter] = useState("All"),
+    [q, search] = useState("");
+  function toggle(x: Creative) {
+    if (rows.some((r) => r.id === x.id)) set(rows.filter((r) => r.id !== x.id));
+    else if (rows.length < 10) set([...rows, x]);
+    else Alert.alert("Choose up to 10 creatives");
+  }
+  return (
+    <Modal animationType="none" onRequestClose={close}>
+      <Motion.View entering={SlideInRight.duration(240)} style={{ flex: 1 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: "white" }}>
+          <View style={[s.head, { paddingHorizontal: 16 }]}>
+            <Pressable hitSlop={14} onPress={close}>
+              <ChevronLeft />
+            </Pressable>
+            <Text style={s.heading}>Promotable content</Text>
+            <Info
+              onPress={() =>
+                Alert.alert(
+                  "Select creatives",
+                  "Choose up to ten eligible items. Each has its own budget and review. Change your goal to see other content types.",
+                )
+              }
+            />
+          </View>
+          <View>
+            <ScrollView
+              horizontal
+              contentContainerStyle={{ gap: 8, padding: 12 }}
+              showsHorizontalScrollIndicator={false}
+            >
+              {kinds.map((k) => (
+                <Pressable
+                  key={k}
+                  style={[
+                    s.chip,
+                    {
+                      borderRadius: 22,
+                      backgroundColor: kind === k ? ink : "#f5f5f5",
+                    },
+                  ]}
+                  onPress={() => filter(k)}
+                >
+                  <Text style={[s.small, kind === k && { color: "white" }]}>
+                    {k}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+          <TextInput
+            value={q}
+            placeholder="Search your content"
+            onChangeText={search}
+            style={[s.input, { marginHorizontal: 12 }]}
+          />
+          <FlatList
+            numColumns={3}
+            data={matching(items, kind, q)}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <Text style={s.empty}>
+                No eligible items for this goal and category.
+              </Text>
+            }
+            keyExtractor={(x) => x.id}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => toggle(item)}
+                style={{
+                  width: "33.33%",
+                  aspectRatio: 0.76,
+                  borderWidth: 1,
+                  borderColor: "white",
+                  backgroundColor: "#eee",
+                }}
+              >
+                {item.cover ? (
+                  <MediaPreview
+                    uri={item.cover}
+                    playing={false}
+                    paused
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : (
+                  <View style={{ padding: 9 }}>
+                    <Text style={s.label} numberOfLines={4}>
+                      {item.title}
+                    </Text>
+                  </View>
+                )}
+                <View style={{ position: "absolute", top: 8, right: 8 }}>
+                  <Dot on={rows.some((r) => r.id === item.id)} />
+                </View>
+                <Text
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    width: "100%",
+                    padding: 6,
+                    color: "white",
+                    backgroundColor: "#0007",
+                    fontSize: 11,
+                    fontFamily: "JakartaSemi",
+                  }}
+                  numberOfLines={2}
+                >
+                  {category(item)} · {item.title}
+                </Text>
+              </Pressable>
+            )}
+          />
+          <View>
+            <ScrollView
+              horizontal
+              contentContainerStyle={{ padding: 10, gap: 6 }}
+            >
+              {rows.map((x) => (
+                <Pressable key={x.id} onPress={() => toggle(x)}>
+                  <Thumb item={x} size={52} />
+                  <View style={s.tick}>
+                    <X size={11} color="white" />
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+          <View style={s.footer}>
+            <Text style={[s.label, s.fill]}>{rows.length}/10 selected</Text>
+            <Button
+              label="Confirm"
+              disabled={!rows.length}
+              press={() => save(rows)}
+            />
+          </View>
+        </SafeAreaView>
+      </Motion.View>
+    </Modal>
   );
 }
 type Panel =
   | "Select"
   | "Audience"
-  | "Budget"
   | "Review"
   | "Settings"
   | "History"
   | "Rules"
   | "Sent"
-  | "Payment";
+  | "Payment"
+  | "Global"
+  | "Help"
+  | "Security"
+  | "Profile"
+  | "Card"
+  | "Mobile"
+  | "Price"
+  | "Goal"
+  | "Budget";
 export function Promotion({
   initial,
   close,
@@ -477,93 +601,210 @@ export function Promotion({
   const [data, set] = useState<Catalog>(),
     [error, fail] = useState(false),
     [version, reload] = useState(0);
-  const [id, pick] = useState(initial),
-    [panel, show] = useState<Panel>(),
-    [goal, choose] = useState<Goal>("Open"),
-    [audience, target] = useState<Audience>({ segment: "Everyone", place: "" }),
-    [budget, cost] = useState<Budget>({ daily: 5, duration: 3 }),
-    [pending, wait] = useState(false),
-    [agree, accept] = useState(false),
-    [pay, payment] = useState<RecordRow>();
-  const lock = useRef(false);
+  const [panel, show] = useState<Panel>(),
+    [pay, payment] = useState<RecordRow>(),
+    [tab, group] = useState(0),
+    [index, choose] = useState(0),
+    [ids, pick] = useState<string[]>(initial ? [initial] : []),
+    [daily, rate] = useState(5),
+    [days, length] = useState(1),
+    [audience, target] = useState(everyone),
+    [prefs, personal] = useState(everyone),
+    [global, world] = useState(true),
+    [draft, wide] = useState(true),
+    [rights, accept] = useState(false),
+    [terms, agree] = useState(false),
+    [pending, wait] = useState(false);
+  const launched = useRef(false),
+    locked = useRef(false);
   useEffect(() => {
     let alive = true;
     fail(false);
     supabase.rpc("campaign", { op: "mine" }).then(({ data, error }) => {
       if (!alive) return;
-      if (error) fail(true);
-      else set(data);
+      if (error) {
+        fail(true);
+        return;
+      }
+      if (!launched.current) {
+        launched.current = true;
+        const c = data.items?.find((x: Creative) => x.id === initial);
+        if (c) {
+          const [g, i] = initialChoice(c);
+          group(g);
+          choose(i);
+        }
+      }
+      set(data);
     });
     return () => {
       alive = false;
     };
   }, [version]);
   const items = data?.items || [],
-    item = items.find((i) => i.id === id),
-    live = item?.kind === "Live",
-    duration = live ? 1 : budget.duration,
-    total = duration * budget.daily;
-  const goals = [openGoal(item), "More messages", "More profile visits"],
-    ids: Goal[] = ["Open", "Chat", "Profile"];
-  const desc = audience.segment + " · " + (audience.place || "All areas");
+    matches = allowed[tab][index],
+    eligible = items.filter(
+      (x) => !matches.length || matches.includes(category(x)),
+    ),
+    selected = eligible.filter((x) => ids.includes(x.id)),
+    live = selected.some((x) => x.kind === "Live"),
+    duration = live ? 1 : days,
+    total = daily * duration * selected.length,
+    [intent, goal] = options[tab][index],
+    desc = audience.name || (global ? "Global audience" : "Ghana");
+  const filters = audience.name
+    ? audience
+    : global
+      ? everyone
+      : { ...everyone, name: "Ghana", places: ["Ghana"] };
+  const size = useAudienceSize(filters);
   function exit() {
     show(undefined);
   }
+  function reset() {
+    if (
+      !rights &&
+      !terms &&
+      daily === 5 &&
+      days === 1 &&
+      !audience.name &&
+      ids.join("") === (initial || "")
+    )
+      return close();
+    Alert.alert("Discard changes?", "Your unsent changes will be lost.", [
+      { text: "Cancel" },
+      { text: "Discard", style: "destructive", onPress: close },
+    ]);
+  }
+  function change(g: number, i: number) {
+    group(g);
+    choose(i);
+    accept(false);
+    agree(false);
+  }
   async function submit() {
-    if (!item || lock.current || !agree) return;
-    lock.current = true;
+    if (!total || locked.current || !rights || !terms) return;
+    locked.current = true;
     wait(true);
     try {
-      const { error } = await supabase.rpc("submit_promotion", {
-        item: item.id,
+      const { error } = await supabase.rpc("promote_selection", {
+        items: selected.map((x) => x.id),
         goal,
-        segment: audience.segment,
-        place: audience.place,
-        daily: budget.daily,
+        action_name: intent,
+        filters,
         duration,
+        daily,
       });
       if (error) throw error;
       show("Sent");
       accept(false);
+      agree(false);
       reload((n) => n + 1);
     } catch (e: any) {
       Alert.alert(
-        "Couldn’t submit promotion",
-        e?.message || "Check your connection and try again.",
+        "Could not submit",
+        e?.message || "Check your connection and retry.",
       );
     } finally {
-      lock.current = false;
+      locked.current = false;
       wait(false);
     }
   }
-  function reset() {
-    if (
-      id === initial &&
-      budget.daily === 5 &&
-      budget.duration === 3 &&
-      goal === "Open" &&
-      !audience.place &&
-      audience.segment === "Everyone"
-    )
-      return close();
-    Alert.alert(
-      "Discard changes?",
-      "Your unsent promotion settings will be lost.",
-      [
-        { text: "Keep editing" },
-        { text: "Discard", style: "destructive", onPress: close },
-      ],
-    );
-  }
-  function select(c: Creative) {
-    pick(c.id);
-    exit();
-  }
+  const creative = (
+    <View>
+      <Pressable style={s.head} onPress={() => show("Select")}>
+        <Text style={s.title}>Select creatives</Text>
+        <View style={[s.row, { gap: 2 }]}>
+          <Text style={s.label}>
+            {selected.length} creative{selected.length === 1 ? "" : "s"}
+          </Text>
+          <ChevronRight size={16} />
+        </View>
+      </Pressable>
+      {error ? (
+        <Text onPress={() => reload((n) => n + 1)} style={s.warning}>
+          Unable to load content · Retry
+        </Text>
+      ) : !data ? (
+        <Loader />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 9, paddingBottom: 5 }}
+        >
+          {selected.map((x) => (
+            <Pressable key={x.id} onPress={() => show("Select")}>
+              <Thumb item={x} size={84} />
+              <View style={s.tick}>
+                <Check size={12} color="white" />
+              </View>
+              {x.kind === "Live" && (
+                <Text
+                  style={{
+                    position: "absolute",
+                    top: 4,
+                    left: 3,
+                    color: "white",
+                    backgroundColor: colors.accent,
+                    fontSize: 10,
+                    padding: 2,
+                  }}
+                >
+                  LIVE
+                </Text>
+              )}
+            </Pressable>
+          ))}
+          {eligible
+            .filter((x) => !ids.includes(x.id))
+            .slice(0, Math.max(0, 2 - selected.length))
+            .map((x) => (
+              <Pressable
+                key={x.id}
+                onPress={() => pick([...selected.map((y) => y.id), x.id])}
+              >
+                <Thumb item={x} size={84} />
+              </Pressable>
+            ))}
+          <Pressable
+            accessibilityLabel="Choose creatives"
+            style={[s.thumb, { width: 84, height: 84 }]}
+            onPress={() => show("Select")}
+          >
+            <Plus size={25} color="#888" />
+          </Pressable>
+        </ScrollView>
+      )}
+    </View>
+  );
+  const prices = (
+    <View style={s.card}>
+      <Text style={s.title}>Price details</Text>
+      {[
+        ["Subtotal", "GH₵" + total],
+        ["Tax", "Calculated at checkout"],
+        ["Credits", "None applied"],
+        ["Total budget", "GH₵" + total],
+      ].map(([a, b], i) => (
+        <View
+          key={a}
+          style={[
+            s.head,
+            i === 3 && { borderTopWidth: 0.5, borderColor: "#ddd" },
+          ]}
+        >
+          <Text style={s.label}>{a}</Text>
+          <Text style={i === 3 ? s.title : s.label}>{b}</Text>
+        </View>
+      ))}
+    </View>
+  );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#edf3ff" }}>
-      <View style={[s.row, { paddingHorizontal: 16, height: 50 }]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f1eaff" }}>
+      <View style={[s.row, { paddingHorizontal: 17, height: 48 }]}>
         <Pressable accessibilityLabel="Back" hitSlop={12} onPress={reset}>
-          <ArrowLeft size={23} />
+          <ChevronLeft size={24} />
         </Pressable>
         <Text
           style={[s.heading, s.fill, { textAlign: "center", marginTop: 0 }]}
@@ -571,192 +812,287 @@ export function Promotion({
           Promote
         </Text>
         <Pressable
-          accessibilityLabel="Campaigns"
-          hitSlop={10}
+          hitSlop={12}
+          accessibilityLabel="Promotion centre"
           onPress={() => {
             reload((n) => n + 1);
             show("History");
           }}
         >
-          <History size={22} />
+          <House size={21} />
         </Pressable>
       </View>
-      <ScrollView
-        style={{ backgroundColor: "#f3f5f9" }}
-        contentContainerStyle={{ paddingBottom: 18, gap: 10 }}
-      >
-        <View
-          style={[
-            s.row,
-            {
-              backgroundColor: "#edf3ff",
-              paddingHorizontal: 20,
-              paddingBottom: 10,
-            },
-          ]}
-        >
-          <View style={s.fill}>
-            <Text style={s.big}>Reach more people</Text>
-            <Text style={s.meta}>Grow your audience on Brelap</Text>
-          </View>
-          <LottieView
-            source={require("../design/lottie/posts.json")}
-            autoPlay
-            loop
-            style={{ width: 99, height: 72 }}
-          />
-        </View>
-        <View style={s.card}>
-          <Text style={s.title}>Choose your goal</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {["Get views", "Get leads", "Build audience"].map((name, i) => (
-              <Pressable
-                key={name}
-                style={[s.tab, goal === ids[i] && { borderBottomColor: blue }]}
-                onPress={() => choose(ids[i])}
-              >
-                <Text style={[s.small, goal === ids[i] && s.link]}>{name}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          {goals.map((g, i) => {
-            const Icon = [Eye, MessageCircle, Users][i];
-            return (
-              <Option
-                key={g}
-                label={g}
-                icon={<Icon color={goal === ids[i] ? blue : ink} size={19} />}
-                on={goal === ids[i]}
-                press={() => choose(ids[i])}
-              />
-            );
-          })}
-          <Text style={s.meta}>
-            {goal === "Chat"
-              ? "Opens a chat with you. Members choose whether to send a message."
-              : goal === "Profile"
-                ? "Opens your Brelap profile."
-                : "Opens the selected content."}
+      <View style={[s.row, { paddingHorizontal: 23, paddingBottom: 8 }]}>
+        <View style={s.fill}>
+          <Text style={[s.title, { fontSize: 17, lineHeight: 22 }]}>
+            Reach more people on Brelap
+          </Text>
+          <Text style={[s.meta, { marginTop: 5, color: ink }]}>
+            Promote your work to the right audience.
           </Text>
         </View>
-        <View style={s.card}>
-          <Pressable style={s.head} onPress={() => show("Select")}>
-            <Text style={s.title}>Select content</Text>
-            <View style={s.row}>
-              <Text style={s.link}>{item ? category(item) : "All types"}</Text>
-              <ChevronRight color={blue} size={17} />
-            </View>
-          </Pressable>
-          {error ? (
-            <Pressable onPress={() => reload((n) => n + 1)}>
-              <Text style={s.warning}>Unable to load content · Retry</Text>
-            </Pressable>
-          ) : !data ? (
-            <View style={[s.thumb, { width: 86, height: 86 }]} />
-          ) : (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={s.rail}
-              >
-                {item && (
-                  <Pressable onPress={() => show("Select")}>
-                    <Thumb item={item} size={86} />
-                    <View style={s.tick}>
-                      <Check size={14} color="white" />
-                    </View>
-                  </Pressable>
-                )}
-                <Pressable
-                  accessibilityLabel="Choose content type"
-                  style={[s.thumb, { width: 86, height: 86 }]}
-                  onPress={() => show("Select")}
-                >
-                  <Plus size={25} color="#425269" />
-                </Pressable>
-                {!item &&
-                  items.slice(0, 5).map((x) => (
-                    <Pressable key={x.id} onPress={() => select(x)}>
-                      <Thumb item={x} size={86} />
-                    </Pressable>
-                  ))}
-              </ScrollView>
-              <Text numberOfLines={2} style={s.meta}>
-                {item?.title ||
-                  (id
-                    ? "This item is unavailable. Select another."
-                    : "Choose a post, video, listing, lesson or live event.")}
-              </Text>
-            </>
-          )}
-        </View>
-        <View style={s.card}>
-          <Text style={s.title}>Define your audience</Text>
-          <Pressable style={s.option} onPress={() => show("Audience")}>
-            <Target size={20} />
-            <View style={s.fill}>
-              <Text style={s.label}>{desc}</Text>
-              <Text style={s.meta}>Interests and location</Text>
-            </View>
-            <ChevronRight size={19} />
-          </Pressable>
-          <Text style={s.title}>Budget & duration</Text>
-          <Pressable style={s.option} onPress={() => show("Budget")}>
-            <Wallet size={20} />
-            <View style={s.fill}>
-              <Text style={s.label}>
-                GH₵{budget.daily} daily · {duration}{" "}
-                {duration === 1 ? "day" : "days"}
-              </Text>
-              <Text style={s.meta}>Total budget GH₵{total}</Text>
-            </View>
-            <ChevronRight size={19} />
-          </Pressable>
-          {item?.kind === "Announcement" && (
-            <Text style={s.warning}>
-              This announcement stops when the event starts. Use Live settings
-              to promote the broadcast itself.
-            </Text>
-          )}
-          {live && (
-            <Text style={s.warning}>
-              This promotion stops when the broadcast ends.
-            </Text>
-          )}
-        </View>
-        <View style={s.card}>
-          <Pressable style={s.option} onPress={() => show("Rules")}>
-            <ShieldCheck size={20} />
-            <Text style={[s.label, s.fill]}>Advertising guidelines</Text>
-            <ChevronRight size={18} />
-          </Pressable>
-          <Pressable style={s.option} onPress={() => show("Settings")}>
-            <Settings2 size={20} />
-            <Text style={[s.label, s.fill]}>Ad privacy settings</Text>
-            <ChevronRight size={18} />
-          </Pressable>
-        </View>
-      </ScrollView>
-      <View style={s.footer}>
-        <View style={s.fill}>
-          <Text style={s.meta}>Total</Text>
-          <Text style={s.big}>GH₵{total}</Text>
-        </View>
-        <Button
-          label={item ? "Review" : "Select content"}
-          disabled={!data}
-          press={() => {
-            accept(false);
-            show(item ? "Review" : "Select");
+        <Image
+          resizeMode="contain"
+          source={require("../assets/gifts/Rocket.png")}
+          style={{ width: 92, height: 82 }}
+        />
+      </View>
+      <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
+        <View
+          style={{
+            height: 51,
+            backgroundColor: "#f1eaff",
+            position: "absolute",
+            width: "100%",
           }}
+        />
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 15, paddingTop: 5, gap: 8 }}
+        >
+          <View style={s.card}>
+            <Pressable style={s.row} onPress={() => show("Goal")}>
+              <Text style={s.title}>Choose your goal</Text>
+              <Info size={13} color="#777" />
+            </Pressable>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 5, paddingVertical: 9 }}
+            >
+              {tabs.map((t, i) => (
+                <Pressable
+                  key={t}
+                  style={[
+                    s.tab,
+                    i === tab && {
+                      borderColor: blue,
+                      backgroundColor: "white",
+                    },
+                  ]}
+                  onPress={() => change(i, 0)}
+                >
+                  <Text style={[s.small, i === tab && { color: blue }]}>
+                    {t}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            {options[tab].map(([label, , Icon], i) => (
+              <Option
+                key={label}
+                icon={<Icon size={19} color="#111" />}
+                label={label}
+                on={i === index}
+                press={() => change(tab, i)}
+              />
+            ))}
+            {tab === 2 && (
+              <Text style={s.warning}>
+                Promote an upcoming announcement before the event, or select an
+                active stream. Live delivery stops when the broadcast ends.
+              </Text>
+            )}
+          </View>
+          {tab === 0 && (
+            <View style={[s.card, { paddingTop: 4 }]}>{creative}</View>
+          )}
+          <View style={s.card}>
+            <Text style={s.title}>Custom promotion</Text>
+            <Text style={s.meta}>Results are estimates</Text>
+            <View
+              style={{
+                backgroundColor: "#f8f8f8",
+                padding: 14,
+                borderRadius: 6,
+                marginVertical: 9,
+              }}
+            >
+              <Text style={s.big}>
+                {size || "…"} <Text style={s.meta}>eligible members</Text>
+              </Text>
+              <Text style={s.meta}>
+                {size === "—"
+                  ? "Insufficient data for a forecast"
+                  : intent + " · Delivery varies"}
+              </Text>
+            </View>
+            {tab !== 0 && creative}
+            <Pressable style={s.row} onPress={() => show("Help")}>
+              <Text style={s.meta}>Define your audience</Text>
+              <Info size={13} color="#777" />
+            </Pressable>
+            <Option
+              icon={null}
+              label="Default audience (Brelap chooses for you)"
+              on={!audience.name}
+              press={() => target(everyone)}
+            />
+            {!audience.name && (
+              <Pressable
+                style={[
+                  s.row,
+                  { padding: 12, backgroundColor: "#f3f3f3", borderRadius: 8 },
+                ]}
+                onPress={() => {
+                  wide(global);
+                  show("Global");
+                }}
+              >
+                <Target size={18} />
+                <Text style={[s.label, s.fill]}>
+                  Global audience: {global ? "on" : "off"}
+                </Text>
+                <Edit size={17} />
+              </Pressable>
+            )}
+            <Pressable
+              style={[s.head, { borderBottomWidth: 0.5, borderColor: "#ddd" }]}
+              onPress={() => show("Audience")}
+            >
+              <Text style={s.label}>{audience.name || "Create your own"}</Text>
+              <ChevronRight size={16} />
+            </Pressable>
+            <Pressable
+              style={[s.row, { marginTop: 14 }]}
+              onPress={() => show("Budget")}
+            >
+              <Text style={s.meta}>Set budget and duration</Text>
+              <Info size={13} />
+            </Pressable>
+            <Slider
+              title="Daily budget per creative"
+              values={[5, 10, 25, 50]}
+              value={daily}
+              change={rate}
+              format={(v) => "GH₵" + v}
+            />
+            <Text style={s.warning}>
+              {daily === 5
+                ? "A low budget may limit delivery. Results are not guaranteed."
+                : "Each creative gets the selected daily budget."}
+            </Text>
+            {live ? (
+              <Text style={s.label}>
+                Duration · Until the Live ends, up to one day
+              </Text>
+            ) : (
+              <Slider
+                title="Duration"
+                values={[1, 3, 7, 14]}
+                value={duration}
+                change={length}
+                format={(v) => (v === 1 ? "1 day" : v + " days")}
+              />
+            )}
+          </View>
+          <View style={s.card}>
+            <View style={s.head}>
+              <Text style={s.title}>Pay with</Text>
+              <Text
+                style={{
+                  color: "#00866b",
+                  fontFamily: "JakartaSemi",
+                  fontSize: 12,
+                }}
+                onPress={() => show("Security")}
+              >
+                Payment safety ›
+              </Text>
+            </View>
+            {["Credit or debit card", "Mobile money"].map((t, i) => (
+              <Pressable
+                key={t}
+                style={s.option}
+                onPress={() => show(i ? "Mobile" : "Card")}
+              >
+                {i ? <Smartphone size={19} /> : <CreditCard size={19} />}
+                <Text style={[s.label, s.fill]}>{t}</Text>
+                <Text style={s.meta}>Paused</Text>
+                <ChevronRight size={16} />
+              </Pressable>
+            ))}
+          </View>
+          {prices}
+          <View style={s.card}>
+            <Text style={s.title}>Terms</Text>
+            {[
+              "I agree to Brelap’s advertising rules and have permission to use this content, including music and images.",
+              "I understand each creative is reviewed separately. Approval alone does not charge me or start delivery.",
+            ].map((t, i) => (
+              <Pressable
+                style={[
+                  s.row,
+                  { alignItems: "flex-start", paddingVertical: 10 },
+                ]}
+                key={i}
+                onPress={() => (i ? agree(!terms) : accept(!rights))}
+              >
+                <Dot on={i ? terms : rights} />
+                <Text style={[s.label, s.fill, { lineHeight: 21 }]}>{t}</Text>
+              </Pressable>
+            ))}
+            <Pressable onPress={() => show("Rules")} style={s.option}>
+              <ShieldCheck size={18} />
+              <Text style={s.label}>Advertising guidelines</Text>
+            </Pressable>
+            <Pressable style={s.option} onPress={() => show("Settings")}>
+              <Settings2 size={18} />
+              <Text style={s.label}>Ad privacy settings</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+      <View style={s.footer}>
+        <Pressable
+          style={[s.row, s.fill, { gap: 2 }]}
+          onPress={() => show("Price")}
+        >
+          <Text style={s.heading}>Total {total ? "GH₵" + total : "–"}</Text>
+          <ChevronRight size={18} />
+        </Pressable>
+        <Button
+          label={total ? "Review" : "Select"}
+          disabled={!data || (!!total && (!terms || !rights))}
+          press={() => show(total ? "Review" : "Select")}
         />
       </View>
       {panel === "Select" && (
-        <Choose items={items} selected={item} select={select} close={exit} />
+        <Picker
+          items={items}
+          selected={selected}
+          close={exit}
+          save={(rows) => {
+            const c = rows.find((x) => !eligible.includes(x));
+            if (c) {
+              const [g, i] = initialChoice(c);
+              if (rows.every((x) => allowed[g][i].includes(category(x))))
+                change(g, i);
+              else {
+                Alert.alert(
+                  "Mixed content",
+                  "Use the message goal for this combination of content types?",
+                  [
+                    { text: "Cancel" },
+                    {
+                      text: "Use messages",
+                      onPress: () => {
+                        change(3, 0);
+                        pick(rows.map((x) => x.id));
+                        exit();
+                      },
+                    },
+                  ],
+                );
+                return;
+              }
+            }
+            pick(rows.map((x) => x.id));
+            exit();
+          }}
+        />
       )}
       {panel === "Audience" && (
-        <AudienceSheet
+        <AudienceEditor
           value={audience}
           save={(v) => {
             target(v);
@@ -765,18 +1101,137 @@ export function Promotion({
           close={exit}
         />
       )}
-      {panel === "Budget" && (
-        <BudgetSheet
-          live={live}
-          value={{ ...budget, duration }}
-          save={(v) => {
-            cost(v);
-            exit();
-          }}
-          close={exit}
+      {panel === "Profile" && (
+        <AudienceEditor
+          personal
+          value={prefs}
+          save={() => show("Settings")}
+          close={() => show("Settings")}
         />
       )}
-      {panel === "Review" && item && (
+      {panel === "Global" && (
+        <Sheet
+          title="Global audience"
+          close={exit}
+          action={
+            <Button
+              label="Save"
+              press={() => {
+                world(draft);
+                exit();
+              }}
+            />
+          }
+        >
+          <Text style={s.meta}>
+            When enabled, Brelap can show your promotion across countries. Turn
+            it off to match Ghana in members’ profile locations.
+          </Text>
+          <View style={s.option}>
+            <Target size={18} />
+            <Text style={[s.label, s.fill]}>Global audience</Text>
+            <Switch value={draft} onValueChange={wide} />
+          </View>
+        </Sheet>
+      )}
+      {panel === "Help" && (
+        <Sheet title="Define your audience" close={exit}>
+          <ScrollView>
+            <Text style={s.title}>Default audience</Text>
+            <Text style={s.label}>
+              Brelap selects eligible members according to your settings,
+              accounting for previous engagement and interests where allowed.
+            </Text>
+            <Text style={s.heading}>Create your own</Text>
+            <Text style={s.label}>
+              Choose up to 20 locations and optional age, gender and interest
+              filters. Only members who opt in and match your selections are
+              eligible.
+            </Text>
+            <Text
+              style={[s.link, { paddingVertical: 16 }]}
+              onPress={() => show("Audience")}
+            >
+              Create an audience
+            </Text>
+          </ScrollView>
+        </Sheet>
+      )}
+      {panel === "Goal" && (
+        <Sheet title="Choose your goal" close={exit}>
+          <Text style={s.label}>
+            Your goal sets the ad destination. Views and sales open your
+            selected content. Follower campaigns open your profile. Leads open
+            Brelap chat. Customers decide whether to follow, buy or contact you.
+          </Text>
+        </Sheet>
+      )}
+      {panel === "Budget" && (
+        <Sheet title="Budget & duration" close={exit}>
+          <Text style={s.label}>
+            Drag the sliders to choose an available daily rate and number of
+            days. Each item is reviewed independently. Your total is the daily
+            rate × days × selected creatives.
+          </Text>
+        </Sheet>
+      )}
+      {panel === "Price" && (
+        <Sheet title="Total budget" close={exit}>
+          {prices}
+        </Sheet>
+      )}
+      {(panel === "Card" || panel === "Mobile") && (
+        <Sheet
+          title={panel === "Card" ? "Credit or debit card" : "Mobile money"}
+          close={exit}
+        >
+          <Text style={s.warning}>
+            Checkout is paused. Payment will be available through Paystack after
+            approval and integration.
+          </Text>
+          <Pressable style={s.option} onPress={() => show("Security")}>
+            <ShieldCheck color="#009f83" />
+            <Text style={s.link}>Payment safety</Text>
+          </Pressable>
+        </Sheet>
+      )}
+      {panel === "Security" && (
+        <Sheet
+          title="Payment safety"
+          close={exit}
+          action={<Button label="Got it" press={exit} />}
+        >
+          <ScrollView>
+            <ShieldCheck
+              color="#009f83"
+              size={54}
+              style={{ alignSelf: "center", marginVertical: 16 }}
+            />
+            {[
+              "Keep card details private",
+              "Verify the amount",
+              "Protect your account",
+            ].map((t, i) => (
+              <View key={t} style={s.option}>
+                <LockKeyhole color="#009f83" size={18} />
+                <View style={s.fill}>
+                  <Text style={s.title}>{t}</Text>
+                  <Text style={s.meta}>
+                    {
+                      [
+                        "Brelap does not collect card numbers on this screen.",
+                        "Check the total and currency before authorising any future payment.",
+                        "Never share one-time codes, wallet PINs or passwords in chat.",
+                      ][i]
+                    }
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </Sheet>
+      )}
+      {panel === "Review" && (
         <Sheet
           title="Confirm promotion"
           close={() => {
@@ -784,46 +1239,54 @@ export function Promotion({
           }}
           action={
             <Button
-              label={
-                pending ? "Submitting…" : "Submit for review · GH₵" + total
-              }
-              disabled={!agree || pending}
+              disabled={pending}
+              label={pending ? "Submitting…" : "Submit for review"}
               press={submit}
             />
           }
         >
           <ScrollView>
-            <View style={s.option}>
-              <Thumb item={item} />
-              <View style={s.fill}>
-                <Text style={s.link}>Sponsored · Preview</Text>
-                <Text numberOfLines={3} style={s.label}>
-                  {item.title}
-                </Text>
-              </View>
-            </View>
-            {[
-              ["Goal", goals[ids.indexOf(goal)]],
-              ["Audience", desc],
-              ["Budget", "GH₵" + budget.daily + " × " + duration + " days"],
-              ["Total", "GH₵" + total],
-            ].map(([l, v]) => (
-              <View style={s.head} key={l}>
-                <Text style={s.meta}>{l}</Text>
-                <Text style={[s.label, { flexShrink: 1, textAlign: "right" }]}>
-                  {v}
-                </Text>
+            {selected.map((x) => (
+              <View key={x.id} style={s.option}>
+                <Thumb item={x} />
+                <View style={s.fill}>
+                  <Text style={s.link}>Sponsored · {category(x)}</Text>
+                  <Text style={s.label} numberOfLines={2}>
+                    {x.title}
+                  </Text>
+                </View>
               </View>
             ))}
+            <Text style={s.title}>{intent}</Text>
             <Text style={s.meta}>
-              Brelap reviews your content and destination before payment. No
-              charge today. Changing the content requires another review.
+              {desc} · GH₵{daily} × {duration} days × {selected.length}{" "}
+              creatives
             </Text>
-            <Option
-              label="I have rights to this content. My offer is lawful and accurate."
-              on={agree}
-              press={() => accept(!agree)}
-            />
+            <Text style={s.heading}>GH₵{total}</Text>
+            <Text style={s.meta}>Payment is paused. No charge today.</Text>
+            {pending && (
+              <Modal transparent animationType="fade" onRequestClose={() => {}}>
+                <View
+                  style={{
+                    flex: 1,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: "#181818ee",
+                      padding: 22,
+                      borderRadius: 14,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Loader />
+                    <Text style={s.white}>Submitting…</Text>
+                  </View>
+                </View>
+              </Modal>
+            )}
           </ScrollView>
         </Sheet>
       )}
@@ -882,6 +1345,22 @@ export function Promotion({
               }}
             />
           </View>
+          <Text
+            style={[s.link, { paddingVertical: 14 }]}
+            onPress={async () => {
+              const { data, error } = await supabase.rpc("ad_preferences");
+              if (error) return Alert.alert("Could not load preferences");
+              personal({
+                ...everyone,
+                gender: data.gender || "All",
+                ages: data.age && data.age !== "All" ? [data.age] : [],
+                topics: data.topics || [],
+              });
+              show("Profile");
+            }}
+          >
+            Manage optional age, gender and interests
+          </Text>
           <Text style={s.meta}>
             Allow Brelap to use your profile area and the last 30 days of
             product views and lesson activity to choose ads. Turn this off to
@@ -919,7 +1398,8 @@ export function Promotion({
                 </Text>
                 <Text style={s.label}>{h.title}</Text>
                 <Text style={s.meta}>
-                  {h.objective} · {h.audience} · {h.area || "All areas"}
+                  {h.intent || h.objective} · {h.audience} ·{" "}
+                  {h.filters?.name || h.area || "All areas"}
                   {"\n"}GH₵{h.rate * h.days} · {h.days} days{"\n"}
                   {h.reach} people reached · {h.clicks} unique clicks
                 </Text>
@@ -970,20 +1450,20 @@ const s = StyleSheet.create({
   },
   heading: {
     fontFamily: "JakartaBold",
-    fontSize: 18,
+    fontSize: 16,
     color: ink,
-    marginTop: 12,
+    marginTop: 0,
   },
-  title: { fontFamily: "JakartaBold", fontSize: 16, color: ink },
-  big: { fontFamily: "JakartaBold", fontSize: 21, color: ink },
-  label: { fontFamily: "JakartaSemi", fontSize: 14, color: ink },
+  title: { fontFamily: "JakartaBold", fontSize: 14, color: ink },
+  big: { fontFamily: "JakartaBold", fontSize: 18, color: ink },
+  label: { fontFamily: "Jakarta", fontSize: 14, color: ink },
   meta: {
     fontFamily: "Jakarta",
     fontSize: 13,
     lineHeight: 20,
     color: "#637089",
   },
-  small: { fontFamily: "JakartaSemi", fontSize: 13, color: "#45516a" },
+  small: { fontFamily: "JakartaSemi", fontSize: 11, color: "#45516a" },
   link: { fontFamily: "JakartaBold", color: blue, fontSize: 13 },
   fill: { flex: 1 },
   button: {
@@ -1014,16 +1494,18 @@ const s = StyleSheet.create({
   },
   card: {
     backgroundColor: "white",
-    marginHorizontal: 12,
+    marginHorizontal: 8,
     padding: 16,
     gap: 6,
-    borderRadius: 18,
+    borderRadius: 8,
   },
   tab: {
-    paddingVertical: 12,
-    marginRight: 20,
-    borderBottomWidth: 2,
-    borderBottomColor: "transparent",
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 4,
+    borderWidth: 0.7,
+    borderColor: "transparent",
+    backgroundColor: "#f6f6f6",
   },
   rail: { flexDirection: "row", gap: 8, paddingVertical: 12 },
   thumb: {
@@ -1036,10 +1518,10 @@ const s = StyleSheet.create({
   option: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
-    gap: 12,
+    paddingVertical: 11,
+    gap: 10,
     borderBottomColor: "#f0f2f7",
-    borderBottomWidth: 1,
+    borderBottomWidth: 0,
   },
   footer: {
     backgroundColor: "white",
@@ -1063,7 +1545,7 @@ const s = StyleSheet.create({
     height: 4,
     borderRadius: 6,
     backgroundColor: "#c7cdd8",
-    marginTop: 12,
+    marginTop: 0,
   },
   actions: { paddingTop: 16 },
   chip: {
@@ -1097,7 +1579,7 @@ const s = StyleSheet.create({
   record: {
     padding: 16,
     backgroundColor: "#f5f8fc",
-    borderRadius: 18,
+    borderRadius: 8,
     gap: 9,
     marginVertical: 9,
   },
