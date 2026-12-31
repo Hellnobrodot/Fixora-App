@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const type = params.type || "";
       if (params.error || params.error_description) {
         setAuthLinkError(
-          "That email link is invalid or expired. Request a new one and try again.",
+          "Sign-in was cancelled or the link expired. Try again on the same device.",
         );
         setLoading(false);
         return;
@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let error: Error | null = null;
         if (params.code) {
           const result = await supabase.auth.exchangeCodeForSession(
-            params.code,
+            params.code, params.sb_flow_id ? {flowId:params.sb_flow_id} : undefined,
           );
           error = result.error;
         } else if (params.token_hash && isOtpType(type)) {
@@ -183,7 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         if (alive)
           setAuthLinkError(
-            "That email link is invalid or expired. Request a new one and try again.",
+            "Sign-in was cancelled or the link expired. Try again on the same device.",
           );
       } finally {
         handlingLink = false;

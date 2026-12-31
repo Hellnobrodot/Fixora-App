@@ -1,3 +1,4 @@
+import {ProviderLogin} from "../components/ProviderLogin"
 
 import { cleanCode, validEmail } from "../data/authValidation";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -184,6 +185,7 @@ export default function SignIn() {
           )}
 
         </Pressable>
+        <ProviderLogin/>
         <View style={s.signupRow}>
           <Text style={s.signupPrompt}>New to Brelap?</Text>
           <Pressable onPress={() => router.push("/sign-up" as never)}>

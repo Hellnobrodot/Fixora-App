@@ -1,3 +1,4 @@
+import {ProviderLogin} from "../components/ProviderLogin"
 import {Pressable,ScrollView} from "../components/TouchFeedback";
 
 import { cleanCode, validEmail } from "../data/authValidation";
@@ -370,6 +371,7 @@ export default function SignUp() {
           </>
         ) : stage === 0 ? (
           <>
+            <ProviderLogin/>
             {field(
               "Full name",
               fullName,

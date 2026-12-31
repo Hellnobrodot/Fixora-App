@@ -34,6 +34,7 @@ export const supabase = createClient(
     global: {fetch: offlineFetch},
     auth: {
       storage: AsyncStorage,
+      flowType: "pkce",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
