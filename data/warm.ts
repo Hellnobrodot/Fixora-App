@@ -1,11 +1,14 @@
-import {warmRows} from "./screenCache";
+import { warmRows } from "./screenCache";
 import { AppState, Image } from "react-native";
-import { currentAccount, read, save } from "./device";
+import { pinCovers, currentAccount, read, save } from "./device";
 import { supabase } from "../supabase";
 import { catalog } from "./catalog";
 import {
-  getMyProfileStats, cachedCounts,
+  getMyProfileStats,
+  cachedCounts,
   listMyCart,
+  listMyProducts,
+  productCache,
   listMyOrders,
   listRepairers,
   listSavedPosts,
@@ -25,19 +28,24 @@ export async function warm(uid: string) {
   if (
     !uid ||
     busy ||
-    Date.now() - (read<number>("warm-time-v2") || 0) < 12 * 3600000
+    Date.now() - (read<number>("warm-time-v3") || 0) < 12 * 3600000
   )
     return;
   busy = true;
   const active = () =>
     currentAccount() === uid && AppState.currentState === "active";
   const put = (name: string, rows: any) => {
-    if (rows) warmRows(uid,name,rows);
+    if (rows) warmRows(uid, name, rows);
   };
   const feed = "public-feed-v2:" + uid;
   const jobs = [
-    async()=>{if(!cachedCounts())await getMyProfileStats()},
-    async()=>{if(!read("ownRow")||!read("my-posts"))await loadProfileFromSupabase()},
+    async () => {
+      if (!cachedCounts()) await getMyProfileStats();
+    },
+    async () => put("shop:undefined", await listMyProducts()),
+    async () => {
+      await loadProfileFromSupabase();
+    },
     async () => {
       if (!read<any[]>(feed)?.length) {
         const { rows } = await feedPage(0);
@@ -50,8 +58,8 @@ export async function warm(uid: string) {
       }
     },
     async () => {
-      const items=await catalog(true);
-      put("offers:new",items.filter(x=>x.service).slice(0,8));
+      const items = await catalog(true);
+      put("offers:new", items.filter((x) => x.service).slice(0, 8));
     },
     async () => put("repairers", await listRepairers()),
     async () => {
@@ -101,7 +109,7 @@ export async function warm(uid: string) {
       if (Array.isArray(data)) save("group-list", data, uid);
     },
     async () => {
-      if(read("watch-list"))return;
+      if (read("watch-list")) return;
       const { data } = await supabase
         .from("fixora_watches")
         .select(
@@ -144,7 +152,7 @@ export async function warm(uid: string) {
           .order("created_at", { ascending: false }),
         supabase.from("service_offers").select("*").eq("owner_id", uid),
       ]);
-      if (offers.data)put("offers:mine",offers.data);
+      if (offers.data) put("offers:mine", offers.data);
       if (facts.data && products.data && offers.data)
         put("business-data", [
           {
@@ -156,48 +164,71 @@ export async function warm(uid: string) {
         ]);
     },
     async () => {
-      if (read<string[]>("menu-roles")?.some(role=>role==="vendor"||role==="repairer")) {
+      if (
+        read<string[]>("menu-roles")?.some(
+          (role) => role === "vendor" || role === "repairer",
+        )
+      ) {
         const d = await getMyVendorDashboardData();
         put("products", d.products);
-        put("shop:undefined",d.products);
+
         put("vendor-orders", d.orders);
       }
     },
   ];
   try {
-    const {data:options}=await supabase.rpc("brelap_cache_options")
-    if(options?.["Background refresh"]===false){
-      save("warm-time-v2",Date.now(),uid)
-      return
+    const { data: options } = await supabase.rpc("brelap_cache_options");
+    if (options?.["Background refresh"] === false) {
+      save("warm-time-v3", Date.now(), uid);
+      return;
     }
+    let covers: Promise<void> | undefined;
+    if (options?.["Preload covers"] !== false)
+      jobs.splice(4, 0, async () => {
+        const me = read<any>("ownRow");
+        covers = pinCovers(
+          uid,
+          [
+            me?.avatar_url,
+            me?.cover_image || me?.cover_image_url,
+            ...productCache.map(
+              (p) => p.image_url || p.image || p.image_urls?.[0],
+            ),
+          ],
+          active,
+        ).catch(() => {
+          failed++;
+        });
+      });
     let failed = 0;
     for (const job of jobs) {
       if (!active()) return;
       try {
         await job();
       } catch {
-        if (++failed >= 3) return;
+        failed++;
       }
       await delay(220);
     }
     if (!active()) return;
-    save("warm-time-v2", Date.now(), uid);
-    if(options?.["Preload covers"]===false)return
+    await covers;
+    if (!active()) return;
+    // Retry incomplete warm-ups after 15 minutes, not on every connectivity check.
+    save("warm-time-v3", Date.now() - (failed ? 11.75 * 3600000 : 0), uid);
+    if (options?.["Preload covers"] === false) return;
     // Warm a few covers through Fresco. Never download unseen videos.
-    const covers = (read<any[]>("catalog-v1") || []).map(
-      (x) => x.image_urls?.[0],
-    );
     const portraits = (read<any[]>("screen:" + uid + ":repairers") || []).map(
       (x) => x.profile?.avatar_url,
     );
     const urls = [
       ...new Set(
-        [read<any>("ownRow")?.avatar_url, read<any>("ownRow")?.cover_image_url,
-          ...covers.slice(0, 4), ...portraits.slice(0, 3)].filter(
-          (x) =>
-            typeof x === "string" &&
-            /^https:.*\.(png|jpe?g|webp)(\?|$)/i.test(x),
-        ),
+        portraits
+          .slice(0, 3)
+          .filter(
+            (x) =>
+              typeof x === "string" &&
+              /^https:.*\.(png|jpe?g|webp)(\?|$)/i.test(x),
+          ),
       ),
     ];
     const cached = await Image.queryCache(urls);

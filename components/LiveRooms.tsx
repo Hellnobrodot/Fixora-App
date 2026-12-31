@@ -311,7 +311,7 @@ export function LiveRooms({
                 : undefined
             }
           >
-            {mine ? "Promote" : "Join Live"}
+            {mine ? "Boost Live" : "Join Live"}
           </Text>
           <Text
             style={{

@@ -181,6 +181,8 @@ function HomePage({ onScroll }: PageProps) {
         const seen=new Set();const ranked=(productRows as any[]).filter(p=>p.stock_quantity!==0&&p.seller_id!==session?.user.id).sort((a,b)=>Number(a.name.startsWith("Test ·"))-Number(b.name.startsWith("Test ·"))||Number(b.bid_count||0)-Number(a.bid_count||0));
  const varied=ranked.filter(p=>!seen.has(p.category)&&seen.add(p.category));const chosen=new Set(varied);return [...varied,...ranked.filter(p=>!chosen.has(p))];
   }
+  const [listState,listStatus]=useState<"loading"|"ready"|"failed">("loading");
+  const [attempt,retryProducts]=useState(0);
   const [products, setProducts] = useState<any[]>(()=>homeRows(productCache));
   const [avatarUrl, setAvatarUrl] = useState(() => getStoredProfile().avatarUrl);
   const [unread, setUnread] = useState(()=>read<number>("unread-home-activity")||0)
@@ -213,16 +215,17 @@ function HomePage({ onScroll }: PageProps) {
   }, [session?.user.id]);
   useEffect(() => {
     let active = true;
+    listStatus("loading");
     setProducts(homeRows(productCache));
     listProducts()
       .then(productRows => {
         if (!active) return;
 
-        setProducts(homeRows(productRows))
+        setProducts(homeRows(productRows));listStatus("ready")
       })
-      .catch(error => console.warn("Home listings unavailable:", error instanceof Error ? error.message : error));
+      .catch(() => {if(active)listStatus("failed")});
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [session?.user.id,attempt]);
   const formatPrice = (product: any) => {
     const amount = Number(product.price);
     if (!Number.isFinite(amount)) return "Price on request";
@@ -262,6 +265,8 @@ function HomePage({ onScroll }: PageProps) {
       <Pressable onPress={() => router.push("/repair")} style={({ pressed }) => [homeTileStyles.bookTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.bookTitle}>Book a repairer</Text></Pressable>
     </View>
     <View style={homeTileStyles.tileRow}>{homeCategoryTiles.slice(3).map(item => <Pressable key={item.id} onPress={() => openShopCategory(item.id)} style={({ pressed }) => [homeTileStyles.categoryTile, { width: smallTileWidth }, pressed && homeStyles.pressed]}><Text style={homeTileStyles.categoryTitle}>{item.label}</Text><Text style={homeTileStyles.itemCount}>{categoryCount(item.id)} items</Text><Image source={item.image} style={homeTileStyles.categoryImage} resizeMode="contain" /></Pressable>)}</View>
+    {!products.length && listState==="loading" && <ContentSkeleton kind="grid" count={2}/>}
+    {!products.length && listState==="failed" && <Pressable style={{paddingVertical:18}} onPress={()=>retryProducts(n=>n+1)}><Text>Products unavailable. Tap to retry.</Text></Pressable>}
     <MarketRails/>
     <MarketHighlights rotation={rotation} mixed={[<Suggestions key="pros"/>,...["Suggested for you","Explore the shop","More to consider","You might like","Discover more","More products"].map((title,i)=>pair(i*2,title))]}/></ScrollView>;
 }
@@ -981,10 +986,11 @@ function ProfilePage({ onScroll }: PageProps) {
     if(roles)setApprovedRoles(roles);
     setRoleCheckLoaded(!!roles);
     setError("");
-    Promise.all([getCurrentProfile().catch(()=>read<any>("ownRow")), listMyVendorApplications(), getMyRepairerProfile().catch(()=>undefined)])
-      .then(([currentProfile, applications, repairerProfile]) => {
+    void getCurrentProfile().then(row=>{if(active&&row)setProfile(row)}).catch(()=>{});
+    Promise.all([listMyVendorApplications(), getMyRepairerProfile().catch(()=>undefined)])
+      .then(([applications, repairerProfile]) => {
         if (!active) return;
-        if(currentProfile)setProfile(currentProfile);
+
         const approved = (status: unknown) => String(status || "").toLowerCase() === "approved";
         const applicationRows = applications as any[];
         const vendorApplication = applicationRows.find(row => row.application_type === "vendor");

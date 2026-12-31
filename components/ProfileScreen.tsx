@@ -37,7 +37,7 @@ import { useWindowDimensions,  Share, Animated,  ScrollView, StyleSheet, Text, T
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "../constants/theme";
 import { PostCard } from "./PostCard";
-import { addProfilePost, getProfile, getProfilePosts, loadProfileFromSupabase, ProfilePost, subscribeProfile, subscribeProfilePosts } from "../data/profileStore";
+import { hasPostSnapshot, addProfilePost, getProfile, getProfilePosts, loadProfileFromSupabase, ProfilePost, subscribeProfile, subscribeProfilePosts } from "../data/profileStore";
 import { useAuth } from "../data/AuthContext";
 import { cachedCounts, getMyProfileStats, getMyRepairerProfile, getPublicProfile, getRepairerProfile, listMyProducts, listMyTutorials, listProfileProducts, listProfileTutorials, listStories, setUserFollow } from "../data/fixoraRepository";
 
@@ -205,6 +205,11 @@ function ProfileBody({ profileId }: { profileId?: string }) {
   }, [layoutIds, tab]);
   if(!isSelf&&session&&boundary!=="ok")return <SafeAreaView style={[s.safe,{padding:24}]}><Pressable onPress={()=>router.back()}><Ionicons name="chevron-back" size={24}/></Pressable><View style={{flex:1,alignItems:"center",justifyContent:"center",gap:14}}>
 {boundary==="mine"||boundary==="other"?<><LottieView autoPlay loop source={require("../assets/characters/Oops.json")} style={{width:160,height:160}}/>{!!displayProfile.avatarUrl&&<Image source={{uri:displayProfile.avatarUrl}} style={{width:60,height:60,borderRadius:30}}/>}<Text style={{fontWeight:"700",fontSize:18}}>{displayProfile.name}</Text><Text>{boundary==="mine"?"You blocked this user":"This user is unavailable"}</Text>{boundary==="mine"&&<Pressable style={{padding:14,borderRadius:24,backgroundColor:colors.blue}} onPress={async()=>{const {error}=await supabase.from("member_blocks").delete().eq("blocked_id",targetProfileId);if(error)return Alert.alert("Could not unblock");checkBlock(x=>x+1)}}><Text style={{color:"white",fontWeight:"700"}}>Unblock</Text></Pressable>}</>:boundary==="error"||error?<Pressable onPress={()=>checkBlock(x=>x+1)}><Text>Profile unavailable · Retry</Text></Pressable>:<ContentSkeleton kind="profile" count={1}/>}</View></SafeAreaView>
+  if(isSelf && !loading && error && !profile.name && !profile.handle && !posts.length)return <SafeAreaView style={[s.safe,{padding:20}]} edges={["top"]}>
+    <Pressable onPress={()=>router.back()} accessibilityLabel="Back"><Ionicons name="chevron-back" size={24}/></Pressable>
+    <Pressable style={{paddingVertical:30}} onPress={()=>checkBlock(n=>n+1)}><Text style={s.sectionCopy}>Profile unavailable on this device. Tap to retry.</Text></Pressable>
+  </SafeAreaView>;
+  if (isSelf && loading && !profile.name && !profile.handle && !posts.length) return <SafeAreaView style={s.safe} edges={["top"]}><ContentSkeleton kind="profile" count={1}/><ContentSkeleton kind="cards" count={2}/></SafeAreaView>;
   if (!isSelf && loading && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><ContentSkeleton kind="profile" count={1}/></SafeAreaView>;
   if (!isSelf && error && !publicData) return <SafeAreaView style={s.safe} edges={["top"]}><Text style={s.error}>{error}</Text></SafeAreaView>;
 
@@ -254,7 +259,7 @@ function ProfileBody({ profileId }: { profileId?: string }) {
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
         onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
         {tabs.map(({label},i)=><View key={label} style={{width}} onLayout={e=>{const h=Math.ceil(e.nativeEvent.layout.height);setHeights(old=>old[i]===h?old:{...old,[i]:h})}}>
-        {label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!addingStory&&!watching&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
+        {label==="Posts"&&!visiblePosts.length&&loading?<ContentSkeleton kind="cards" count={2}/>:label==="Posts"&&!visiblePosts.length&&isSelf&&!hasPostSnapshot()?<Text style={s.sectionCopy}>Connect to load posts on this device.</Text>:label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!addingStory&&!watching&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>

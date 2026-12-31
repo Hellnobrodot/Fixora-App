@@ -4,6 +4,15 @@ import Svg, { Path } from "react-native-svg";
 import { View } from "react-native";
 import { Image } from "./DeviceImage";
 import { useState } from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+const devices:Record<string,[keyof typeof MaterialCommunityIcons.glyphMap,string]>={
+  "All phone repairs":["cellphone","#1757bc"],
+  "Samsung repairs":["cellphone-screenshot","#163a94"],
+  "Apple repairs":["apple","#252832"],
+  "Laptop repairs":["laptop","#00796d"],
+  "Tablet repairs":["tablet","#793ec2"],
+  "Accessories & setup":["headphones","#b34e12"],
+};
 export const templates = [
   "All phone repairs",
   "Samsung repairs",
@@ -185,6 +194,10 @@ export function Art({
   const dimensions = cover
     ? { width: "100%" as const, aspectRatio: 1.42, borderRadius: 14 }
     : { width: 68, height: 68, borderRadius: 15 };
+  const device=devices[title];
+  if(device && (!image || failed===image))return <View style={{...dimensions,alignItems:"center",justifyContent:"center",backgroundColor:device[1]+"10"}}>
+    <MaterialCommunityIcons name={device[0]} color={device[1]} size={cover?70:35}/>
+  </View>;
   return image && failed !== image ? (
     <Image
       source={{ uri: image }}

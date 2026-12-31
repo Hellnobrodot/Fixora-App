@@ -77,6 +77,8 @@ export function KeyboardDock({ children, ...props }: ViewProps) {
 export function Composer({
   close,
   children,
+  motion = false,
+  locked = false,
   compact = false,
   comments = false,
   fit = false,
@@ -84,6 +86,8 @@ export function Composer({
 }: {
   close: () => void;
   children: React.ReactNode;
+  motion?: boolean;
+  locked?: boolean;
   compact?: boolean;
   comments?: boolean;
   fit?: boolean;
@@ -100,18 +104,19 @@ export function Composer({
               snapPoints={
                 fit ? undefined : compact ? ["42%", "78%"] : ["78%", "97%"]
               }
-              animateOnMount={false}
+              animateOnMount={motion}
               index={0}
               enableDynamicSizing={fit}
               maxDynamicContentSize={height - insets.top - 40}
               enableContentPanningGesture={!handleOnly}
-              enablePanDownToClose
+              enablePanDownToClose={!locked}
               onClose={close}
               enableBlurKeyboardOnGesture
               android_keyboardInputMode="adjustResize"
               backdropComponent={(p) => (
                 <BottomSheetBackdrop
                   {...p}
+                  pressBehavior={locked ? "none" : "close"}
                   appearsOnIndex={0}
                   disappearsOnIndex={-1}
                 />

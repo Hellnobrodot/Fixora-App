@@ -47,9 +47,12 @@ function deviceKey() {
   if (cachedKey) return cachedKey;
   const f = file("local-key");
   if (Platform.OS !== "web") {
-    const key = protectedKey("cache." + digest(account), f.exists ? f.bytesSync() : undefined);
+    const key = protectedKey(
+      "cache." + digest(account),
+      f.exists ? f.bytesSync() : undefined,
+    );
     if (f.exists) f.delete();
-    return cachedKey = key;
+    return (cachedKey = key);
   }
   if (!f.exists) f.write(getRandomBytes(32));
   return f.bytesSync();
@@ -122,10 +125,61 @@ export class StoredMap<T> extends Map<string, T> {
 export function offlineCopy(url: string) {
   if (!account || !/^https:\/\//i.test(url)) return;
   try {
+    const key = digest(url);
+    const pinned = new File(directory(account), key + ".cover");
+    if (pinned.exists && pinned.size) return pinned.uri;
     const ext =
       url.split("?")[0].match(/\.(mp4|m4v|mov|jpg|jpeg|png|webp|gif)$/i)?.[1] ||
       "jpg";
-    const dest = new File(directory(account), digest(url) + "." + ext);
+    const dest = new File(directory(account), key + "." + ext);
     if (dest.exists && dest.size > 0) return dest.uri;
   } catch {}
+}
+
+// Only public, versioned profile and listing artwork belongs in this small
+// restart cache. Private media and signed URLs never enter it.
+export async function pinCovers(
+  uid: string,
+  sources: unknown[],
+  active: () => boolean,
+) {
+  const urls = [
+    ...new Set(
+      sources.filter(
+        (v): v is string =>
+          typeof v === "string" &&
+          /^https:\/\/[^/]+\/storage\/v1\/object\/public\/(avatars|product-media)\/[^?#]+\.(png|webp|jpe?g)$/i.test(
+            v,
+          ),
+      ),
+    ),
+  ].slice(0, 14);
+  if (!urls.length || uid !== account || !active()) return;
+  const dir = directory(uid);
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  const wanted = new Set(urls.map((url) => digest(url) + ".cover"));
+  for (const entry of dir.list()) {
+    if (entry.name.endsWith(".cover") && !wanted.has(entry.name))
+      entry.delete();
+  }
+  for (const url of urls) {
+    if (uid !== account || !active()) return;
+    const dest = new File(dir, digest(url) + ".cover");
+    if (dest.exists && dest.size) continue;
+    const tmp = new File(Paths.cache, "art-" + digest(uid + url) + ".part");
+    try {
+      await File.downloadFileAsync(url, tmp, { idempotent: true });
+      if (
+        uid === account &&
+        active() &&
+        tmp.size > 0 &&
+        tmp.size <= 2 * 1024 * 1024
+      )
+        tmp.move(dest);
+    } catch {
+      // A failed cover must not stop the rest of the warm-up.
+    } finally {
+      if (tmp.uri !== dest.uri && tmp.exists) tmp.delete();
+    }
+  }
 }

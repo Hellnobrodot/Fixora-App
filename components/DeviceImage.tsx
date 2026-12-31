@@ -1,6 +1,6 @@
 import React from "react";
 import { Image as NativeImage, type ImageProps } from "react-native";
-import { offlineCopy } from "../data/device";
+import { currentAccount, offlineCopy } from "../data/device";
 import { identitySource, defaultsUrl } from "./identity";
 export type Image = NativeImage;
 const DeviceImage = React.forwardRef<NativeImage, ImageProps>((props, ref) => {
@@ -15,11 +15,24 @@ const DeviceImage = React.forwardRef<NativeImage, ImageProps>((props, ref) => {
   React.useEffect(() => {
     if (fallback && fallback.original !== uri) setFallback(undefined);
   }, [uri, fallback]);
-  const source = backup
-    ? { uri: backup }
-    : uri?.startsWith(defaultsUrl)
-      ? identitySource(uri)
-      : src;
+  const account = currentAccount();
+  const pinned = React.useMemo(
+    () =>
+      uri &&
+      /\/storage\/v1\/object\/public\/(avatars|product-media)\//.test(uri) &&
+      account
+        ? offlineCopy(uri)
+        : undefined,
+    [uri, account],
+  );
+  const source =
+    pinned && fallback?.original !== uri
+      ? { uri: pinned }
+      : backup
+        ? { uri: backup }
+        : uri?.startsWith(defaultsUrl)
+          ? identitySource(uri)
+          : src;
   return (
     <NativeImage
       ref={ref}
@@ -27,6 +40,10 @@ const DeviceImage = React.forwardRef<NativeImage, ImageProps>((props, ref) => {
       {...props}
       source={source}
       onError={(event) => {
+        if (pinned && uri && fallback?.original !== uri) {
+          setFallback({ original: uri, uri });
+          return;
+        }
         const file = uri && !backup && offlineCopy(uri);
         if (file && uri) {
           setFallback({ original: uri, uri: file });

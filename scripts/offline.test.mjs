@@ -257,7 +257,9 @@ test("screens restore after late sign-in and ignore stale background and other a
   const disk = new Map();
   let uid, listener;
   class StoredMap extends Map {
-    constructor(){ super(); }
+    constructor() {
+      super();
+    }
     get(key) {
       return super.get(key) ?? disk.get(key);
     }
@@ -333,4 +335,142 @@ test("profile store hydrates when imported after sign-in and keeps data on faile
   await assert.rejects(store.loadProfileFromSupabase());
   assert.equal(store.getProfile().avatarUrl, "saved.jpg");
   assert.equal(store.getProfilePosts()[0].id, 1);
+});
+
+test("products survive secondary lookup errors, restart and failed refresh without crossing accounts", async () => {
+  const disk = new Map();
+  let online = true;
+  const batch = [];
+  const supabase = {
+    rpc: () => ({ abortSignal: async () => ({ data: {} }) }),
+    from(table) {
+      return {
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        order: async () =>
+          online
+            ? {
+                data: Array.from({ length: 68 }, (_, i) => ({
+                  id: i,
+                  seller_id: String(i),
+                })),
+              }
+            : { error: { message: "offline" } },
+        in: async (k, ids) => {
+          if (table === "shop_profiles") throw Error("unavailable");
+          batch.push(ids.length);
+          return { data: ids.map((id) => ({ id })) };
+        },
+      };
+    },
+  };
+  const start = () =>
+    boot("fixoraRepository", disk, {
+      "./alerts": {},
+      "./chat": {},
+      "./chatSound": {},
+      "./batchActivity": { batchActivity: () => () => {} },
+      "../supabase": { supabase, requireSupabaseConfig() {} },
+    });
+  const rows = await start().listProducts();
+  assert.deepEqual(batch, [60, 8]);
+  assert.equal(rows.length, 68);
+  assert.equal(rows[67].seller_profile.id, "67");
+  online = false;
+  const second = start();
+  await assert.rejects(second.listProducts(), /offline/);
+  assert.deepEqual(second.productCache, rows);
+  second.switchTo("bob");
+  assert.deepEqual(second.productCache, []);
+});
+
+test("encrypted snapshots and pinned covers reopen offline and are purged on account change", async () => {
+  const files = new Map(),
+    downloads = [];
+  class File {
+    constructor(parent, name) {
+      this.uri = (parent.uri || parent) + "/" + name;
+      this.name = name;
+    }
+    get exists() {
+      return files.has(this.uri);
+    }
+    get size() {
+      return files.get(this.uri)?.length || 0;
+    }
+    bytesSync() {
+      return files.get(this.uri);
+    }
+    write(bytes) {
+      files.set(this.uri, bytes);
+    }
+    delete() {
+      files.delete(this.uri);
+    }
+    move(dest) {
+      dest.write(this.bytesSync());
+      this.delete();
+      this.uri = dest.uri;
+    }
+    static async downloadFileAsync(url, file) {
+      downloads.push(url);
+      file.write(new Uint8Array([1]));
+    }
+  }
+  class Directory extends File {
+    create() {
+      this.write([]);
+    }
+    list() {
+      return [...files.keys()]
+        .filter((k) => k.startsWith(this.uri + "/"))
+        .map((k) => new File(this, k.split("/").pop()));
+    }
+    delete() {
+      this.list().forEach((f) => f.delete());
+      super.delete();
+    }
+  }
+  const start = () => {
+    const api = boot("device", files, {
+      "./sessionStorage": { protectedKey: () => new Uint8Array(32) },
+      "react-native": { Platform: { OS: "android" } },
+      "expo-file-system": {
+        File,
+        Directory,
+        Paths: { document: "doc", cache: "tmp" },
+      },
+      "expo-crypto": {
+        getRandomBytes: (n) => crypto.getRandomValues(new Uint8Array(n)),
+      },
+    });
+    api.activate("alice");
+    return api;
+  };
+  const url =
+    "https://app.test/storage/v1/object/public/product-media/item.jpg";
+  let api = start();
+  assert.ok(api.save("products", [{ id: "item" }]));
+  await api.pinCovers(
+    "alice",
+    [
+      url,
+      url,
+      url + "?token=private",
+      url.replace("product-media", "chat-media"),
+    ],
+    () => true,
+  );
+  assert.deepEqual(downloads, [url]);
+  api = start();
+  assert.deepEqual(api.read("products"), [{ id: "item" }]);
+  assert.ok(api.offlineCopy(url));
+  api.activate("bob");
+  assert.equal(api.read("products"), undefined);
+  assert.equal(api.offlineCopy(url), undefined);
+  assert.equal(files.size, 0);
 });

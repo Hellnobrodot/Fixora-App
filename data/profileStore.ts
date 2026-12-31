@@ -23,6 +23,8 @@ let profile: ProfileData = {
 let posts: ProfilePost[] = [];
 const blankProfile={...profile};
 let version=0;
+let postsReady=false;
+export function hasPostSnapshot(){return postsReady}
 supabase.auth.onAuthStateChange((event)=>{
   if(event==="SIGNED_OUT"){
     version++;
@@ -35,7 +37,9 @@ function restore(){
   version++;
   const own=read<any>("ownRow");
   profile=own?fromRow(own):read<ProfileData>("me")||{...blankProfile};
-  posts=read<ProfilePost[]>("my-posts")||[];
+  const stored=read<ProfilePost[]>("my-posts");
+  postsReady=!!stored;
+  posts=stored||[];
   listeners.forEach(fn=>fn());
 }
 onAccount(restore);
@@ -106,6 +110,7 @@ export async function loadProfileFromSupabase() {
     console.warn("Profile posts unavailable:", error instanceof Error ? error.message : error);
   }
   posts = fromPosts(rows);
+  postsReady=true;
   notify();
   return profile;
 }

@@ -258,6 +258,9 @@ export default function Shop() {
 
   useEffect(() => {
     let active = true;
+    setProducts(productCache);
+    setLoading(!productCache.length);
+    setLoadError("");
     listProducts()
       .then((rows) => {
         if (active) setProducts(rows as Product[]);
@@ -274,7 +277,7 @@ export default function Shop() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.user.id]);
   const bannerWidth = Math.max(width - 36, 220);
   const pageSize = bannerWidth + 12;
   useEffect(() => {

@@ -842,7 +842,6 @@ export function PostCard({
               />
             )}
           </View>
-          {postId&&session?.user.id===authorId&&authorId&&<Pressable onPress={()=>router.push(("/boost?id="+postId) as never)}><Text style={{color:colors.blue,fontFamily:"JakartaBold",padding:10}}>Promote</Text></Pressable>}
           {!!caption?.trim() && (
             <Pressable
               disabled={caption.length <= 155}

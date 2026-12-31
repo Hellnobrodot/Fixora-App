@@ -194,6 +194,12 @@ export function PostOptions({
               />
               {owner && (
                 <>
+                  <Option icon="megaphone" label={video ? "Boost video" : "Boost post"}
+                    press={() => {
+                      close();
+                      router.push({ pathname: "/boost", params: { id } } as never);
+                    }}
+                  />
                   <Option
                     icon="trash"
                     label="Delete post"

@@ -1,13 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import {
-  Text,
-  View,
-  Modal,
-  StyleSheet,
-  TextInput,
-  FlatList,
-  Alert,
-} from "react-native";
+import { Text, View, StyleSheet, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import A, { SlideInRight, SlideInLeft } from "react-native-reanimated";
 import {
@@ -19,7 +11,13 @@ import {
   XCircle,
 } from "lucide-react-native";
 import { colors } from "../constants/theme";
-import { Pressable, ScrollView } from "./TouchFeedback";
+import { Composer } from "./Composer";
+import {
+  BottomSheetScrollView as ScrollView,
+  BottomSheetTextInput as TextInput,
+  BottomSheetFlatList as FlatList,
+} from "@gorhom/bottom-sheet";
+import { Pressable } from "./TouchFeedback";
 import { supabase } from "../supabase";
 const ages = ["18-24", "25-34", "35-44", "45-54", "55+"];
 const topics = [
@@ -246,313 +244,296 @@ export function AudienceEditor({
     }
     save(v);
   }
+  const [cycle, resetSheet] = useState(0);
   return (
-    <Modal
-      transparent
-      animationType="slide"
-      onRequestClose={() => (discard ? confirm(false) : leave())}
+    <Composer
+      key={cycle}
+      motion
+      comments
+      locked={busy || discard}
+      close={() => {
+        if (busy) return;
+        if (discard) return confirm(false);
+        resetSheet((n) => n + 1);
+        leave();
+      }}
     >
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "flex-end",
-          backgroundColor: "#0006",
-        }}
-      >
-        <View
-          style={{
-            height: "90%",
-            overflow: "hidden",
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            backgroundColor: "white",
-            paddingBottom: Math.max(14, insets.bottom),
-          }}
+      <View style={{ flex: 1, paddingBottom: Math.max(14, insets.bottom) }}>
+        <A.View
+          key={page}
+          entering={(back ? SlideInLeft : SlideInRight).duration(210)}
+          style={{ flex: 1 }}
         >
-          <A.View
-            key={page}
-            entering={(back ? SlideInLeft : SlideInRight).duration(210)}
-            style={{ flex: 1 }}
+          <View
+            style={[
+              s.row,
+              {
+                borderBottomWidth: 0.5,
+                borderColor: "#ddd",
+                paddingHorizontal: 16,
+              },
+            ]}
           >
-            <View
-              style={[
-                s.row,
-                {
-                  borderBottomWidth: 0.5,
-                  borderColor: "#ddd",
-                  paddingHorizontal: 16,
-                },
-              ]}
+            <Pressable style={{ width: 60 }} onPress={leave}>
+              {page && page !== 4 ? (
+                <Text style={s.medium}>Cancel</Text>
+              ) : (
+                <ChevronLeft />
+              )}
+            </Pressable>
+            <Text style={[s.title, { flex: 1, textAlign: "center" }]}>
+              {personal && !page ? "My ad preferences" : titles[page]}
+            </Text>
+            <Pressable
+              style={{ width: 60, alignItems: "flex-end" }}
+              onPress={() =>
+                Alert.alert(
+                  "Audience privacy",
+                  "Only members who opt in can match personal filters. Age, gender and interests are optional and self-reported. We don’t infer them from photos or chats.",
+                )
+              }
             >
-              <Pressable style={{ width: 60 }} onPress={leave}>
-                {page && page !== 4 ? (
-                  <Text style={s.medium}>Cancel</Text>
-                ) : (
-                  <ChevronLeft />
-                )}
-              </Pressable>
-              <Text style={[s.title, { flex: 1, textAlign: "center" }]}>
-                {personal && !page ? "My ad preferences" : titles[page]}
-              </Text>
-              <Pressable
-                style={{ width: 60, alignItems: "flex-end" }}
-                onPress={() =>
-                  Alert.alert(
-                    "Audience privacy",
-                    "Only members who opt in can match personal filters. Age, gender and interests are optional and self-reported. We don’t infer them from photos or chats.",
-                  )
-                }
-              >
-                <HelpCircle size={22} />
-              </Pressable>
+              <HelpCircle size={22} />
+            </Pressable>
+          </View>
+          {page === 4 ? (
+            <View style={{ flex: 1, padding: 16 }}>
+              <LocationSearch
+                places={v.places}
+                set={(places) => set({ ...v, places })}
+              />
             </View>
-            {page === 4 ? (
-              <View style={{ flex: 1, padding: 16 }}>
-                <LocationSearch
-                  places={v.places}
-                  set={(places) => set({ ...v, places })}
-                />
-              </View>
-            ) : (
-              <ScrollView keyboardShouldPersistTaps="handled">
-                {!page && (
-                  <Text
-                    style={[
-                      s.grey,
-                      {
-                        backgroundColor: "#f3f3f3",
-                        padding: 14,
-                        color: "#303030",
-                      },
-                    ]}
-                  >
-                    {personal
-                      ? "Share only what you want used for personalised ads. Choose All and clear interests to remove your selections."
-                      : "Custom targeting uses optional member preferences. Age targeting is available for adults only."}
+          ) : (
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {!page && (
+                <Text
+                  style={[
+                    s.grey,
+                    {
+                      backgroundColor: "#f3f3f3",
+                      padding: 14,
+                      color: "#303030",
+                    },
+                  ]}
+                >
+                  {personal
+                    ? "Share only what you want used for personalised ads. Choose All and clear interests to remove your selections."
+                    : "Custom targeting uses optional member preferences. Age targeting is available for adults only."}
+                </Text>
+              )}
+              {!personal && (
+                <View
+                  style={{
+                    alignItems: "center",
+                    gap: 6,
+                    padding: 22,
+                    borderBottomWidth: 0.5,
+                    borderColor: "#ccc",
+                  }}
+                >
+                  <Text style={{ fontFamily: "JakartaSemi", fontSize: 21 }}>
+                    {estimate || "…"}
                   </Text>
-                )}
-                {!personal && (
+                  <Text style={s.grey}>
+                    {estimate === "—"
+                      ? "Audience too small to estimate"
+                      : "Estimated audience"}
+                  </Text>
                   <View
                     style={{
-                      alignItems: "center",
-                      gap: 6,
-                      padding: 22,
-                      borderBottomWidth: 0.5,
-                      borderColor: "#ccc",
+                      height: 3,
+                      width: "62%",
+                      backgroundColor: "#eee",
                     }}
                   >
-                    <Text style={{ fontFamily: "JakartaSemi", fontSize: 21 }}>
-                      {estimate || "…"}
-                    </Text>
-                    <Text style={s.grey}>
-                      {estimate === "—"
-                        ? "Audience too small to estimate"
-                        : "Estimated audience"}
-                    </Text>
                     <View
                       style={{
+                        backgroundColor: colors.blue,
+                        width: limited ? "45%" : "100%",
                         height: 3,
-                        width: "62%",
-                        backgroundColor: "#eee",
+                      }}
+                    />
+                  </View>
+                  <Text style={s.medium}>{limited ? "Filtered" : "Wide"}</Text>
+                </View>
+              )}
+              <View style={{ padding: 16, gap: 12 }}>
+                {page === 0 && (
+                  <>
+                    {!personal && (
+                      <>
+                        <Text style={s.medium}>Choose an audience name</Text>
+                        <TextInput
+                          style={s.input}
+                          placeholder="Audience name"
+                          maxLength={50}
+                          value={v.name}
+                          onChangeText={(name) => set({ ...v, name })}
+                        />
+                      </>
+                    )}
+                    <Text style={s.medium}>
+                      {personal
+                        ? "Optional preferences"
+                        : "Select your target audience"}
+                    </Text>
+                    {(personal ? [2, 3] : [1, 2, 3]).map((n) => (
+                      <Pressable
+                        key={n}
+                        style={s.row}
+                        onPress={() => {
+                          remember(v);
+                          go(n);
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={s.text}>{titles[n]}</Text>
+                          <Text numberOfLines={2} style={s.grey}>
+                            {(n === 1
+                              ? v.places.join(", ")
+                              : n === 2
+                                ? (v.ages.join(", ") || "All") +
+                                  " | " +
+                                  v.gender
+                                : v.topics.join(", ")) || "None selected"}
+                          </Text>
+                        </View>
+                        <Text style={s.medium}>Edit</Text>
+                        <ChevronRight size={17} />
+                      </Pressable>
+                    ))}
+                  </>
+                )}
+                {page === 1 && (
+                  <>
+                    <Pressable
+                      style={[s.row, s.input]}
+                      onPress={() => {
+                        backup(v.places);
+                        go(4);
                       }}
                     >
-                      <View
-                        style={{
-                          backgroundColor: colors.blue,
-                          width: limited ? "45%" : "100%",
-                          height: 3,
-                        }}
-                      />
-                    </View>
-                    <Text style={s.medium}>
-                      {limited ? "Filtered" : "Wide"}
+                      <Search size={17} />
+                      <Text style={s.grey}>
+                        Search cities, regions and countries
+                      </Text>
+                    </Pressable>
+                    <Text style={s.grey}>
+                      Matches the area members have set on their profile. Choose
+                      the locations where you can sell or provide services.
                     </Text>
-                  </View>
-                )}
-                <View style={{ padding: 16, gap: 12 }}>
-                  {page === 0 && (
-                    <>
-                      {!personal && (
-                        <>
-                          <Text style={s.medium}>Choose an audience name</Text>
-                          <TextInput
-                            style={s.input}
-                            placeholder="Audience name"
-                            maxLength={50}
-                            value={v.name}
-                            onChangeText={(name) => set({ ...v, name })}
-                          />
-                        </>
-                      )}
-                      <Text style={s.medium}>
-                        {personal
-                          ? "Optional preferences"
-                          : "Select your target audience"}
-                      </Text>
-                      {(personal ? [2, 3] : [1, 2, 3]).map((n) => (
-                        <Pressable
-                          key={n}
-                          style={s.row}
-                          onPress={() => {
-                            remember(v);
-                            go(n);
-                          }}
-                        >
-                          <View style={{ flex: 1, gap: 4 }}>
-                            <Text style={s.text}>{titles[n]}</Text>
-                            <Text numberOfLines={2} style={s.grey}>
-                              {(n === 1
-                                ? v.places.join(", ")
-                                : n === 2
-                                  ? (v.ages.join(", ") || "All") +
-                                    " | " +
-                                    v.gender
-                                  : v.topics.join(", ")) || "None selected"}
-                            </Text>
-                          </View>
-                          <Text style={s.medium}>Edit</Text>
-                          <ChevronRight size={17} />
-                        </Pressable>
-                      ))}
-                    </>
-                  )}
-                  {page === 1 && (
-                    <>
+                    <Text style={s.grey}>
+                      Selected locations ({v.places.length}/20)
+                    </Text>
+                    {v.places.map((t) => (
                       <Pressable
-                        style={[s.row, s.input]}
-                        onPress={() => {
-                          backup(v.places);
-                          go(4);
-                        }}
-                      >
-                        <Search size={17} />
-                        <Text style={s.grey}>
-                          Search cities, regions and countries
-                        </Text>
-                      </Pressable>
-                      <Text style={s.grey}>
-                        Matches the area members have set on their profile.
-                        Choose the locations where you can sell or provide
-                        services.
-                      </Text>
-                      <Text style={s.grey}>
-                        Selected locations ({v.places.length}/20)
-                      </Text>
-                      {v.places.map((t) => (
-                        <Pressable
-                          style={s.row}
-                          key={t}
-                          onPress={() =>
-                            set({ ...v, places: toggle(v.places, t) })
-                          }
-                        >
-                          <Text style={[s.medium, { flex: 1 }]}>{t}</Text>
-                          <XCircle color="#999" size={18} />
-                        </Pressable>
-                      ))}
-                    </>
-                  )}
-                  {page === 2 &&
-                    [
-                      ["All", ...ages],
-                      ["All", "Female", "Male"],
-                    ].map((group, i) => (
-                      <View
-                        key={i}
-                        style={{
-                          gap: 20,
-                          paddingVertical: 18,
-                          borderBottomWidth: 0.5,
-                          borderColor: "#ccc",
-                        }}
-                      >
-                        <Text style={s.medium}>{i ? "Gender" : "Age"}</Text>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            gap: 9,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {group.map((t) => {
-                            const selected = i
-                              ? v.gender === t
-                              : t === "All"
-                                ? !v.ages.length
-                                : v.ages.includes(t);
-                            return (
-                              <Pressable
-                                key={t}
-                                style={[s.chip, selected && s.on]}
-                                onPress={() =>
-                                  set(
-                                    i
-                                      ? { ...v, gender: t }
-                                      : {
-                                          ...v,
-                                          ages:
-                                            t === "All"
-                                              ? []
-                                              : personal
-                                                ? [t]
-                                                : toggle(v.ages, t),
-                                        },
-                                  )
-                                }
-                              >
-                                <Text
-                                  style={[
-                                    s.text,
-                                    selected && { color: "white" },
-                                  ]}
-                                >
-                                  {t}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      </View>
-                    ))}
-                  {page === 3 &&
-                    topics.map((t) => (
-                      <Pressable
+                        style={s.row}
                         key={t}
-                        style={[s.row, { paddingVertical: 8 }]}
                         onPress={() =>
-                          set({ ...v, topics: toggle(v.topics, t) })
+                          set({ ...v, places: toggle(v.places, t) })
                         }
                       >
-                        <Text style={[s.text, { flex: 1 }]}>{t}</Text>
-                        <View style={[s.dot, v.topics.includes(t) && s.on]}>
-                          <Check color="white" size={13} />
-                        </View>
+                        <Text style={[s.medium, { flex: 1 }]}>{t}</Text>
+                        <XCircle color="#999" size={18} />
                       </Pressable>
                     ))}
-                </View>
-              </ScrollView>
-            )}
-            <Pressable
-              disabled={busy || (!personal && !page && !v.name.trim())}
-              style={[
-                s.save,
-                {
-                  opacity:
-                    busy || (!personal && !page && !v.name.trim()) ? 0.45 : 1,
-                },
-              ]}
-              onPress={done}
-            >
-              <Text style={[s.medium, { color: "white" }]}>
-                {page === 4
-                  ? "Select (" + v.places.length + "/20)"
-                  : busy
-                    ? "Saving…"
-                    : "Save"}
-              </Text>
-            </Pressable>
-          </A.View>
-        </View>
+                  </>
+                )}
+                {page === 2 &&
+                  [
+                    ["All", ...ages],
+                    ["All", "Female", "Male"],
+                  ].map((group, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        gap: 20,
+                        paddingVertical: 18,
+                        borderBottomWidth: 0.5,
+                        borderColor: "#ccc",
+                      }}
+                    >
+                      <Text style={s.medium}>{i ? "Gender" : "Age"}</Text>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          gap: 9,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        {group.map((t) => {
+                          const selected = i
+                            ? v.gender === t
+                            : t === "All"
+                              ? !v.ages.length
+                              : v.ages.includes(t);
+                          return (
+                            <Pressable
+                              key={t}
+                              style={[s.chip, selected && s.on]}
+                              onPress={() =>
+                                set(
+                                  i
+                                    ? { ...v, gender: t }
+                                    : {
+                                        ...v,
+                                        ages:
+                                          t === "All"
+                                            ? []
+                                            : personal
+                                              ? [t]
+                                              : toggle(v.ages, t),
+                                      },
+                                )
+                              }
+                            >
+                              <Text
+                                style={[s.text, selected && { color: "white" }]}
+                              >
+                                {t}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
+                {page === 3 &&
+                  topics.map((t) => (
+                    <Pressable
+                      key={t}
+                      style={[s.row, { paddingVertical: 8 }]}
+                      onPress={() => set({ ...v, topics: toggle(v.topics, t) })}
+                    >
+                      <Text style={[s.text, { flex: 1 }]}>{t}</Text>
+                      <View style={[s.dot, v.topics.includes(t) && s.on]}>
+                        <Check color="white" size={13} />
+                      </View>
+                    </Pressable>
+                  ))}
+              </View>
+            </ScrollView>
+          )}
+          <Pressable
+            disabled={busy || (!personal && !page && !v.name.trim())}
+            style={[
+              s.save,
+              {
+                opacity:
+                  busy || (!personal && !page && !v.name.trim()) ? 0.45 : 1,
+              },
+            ]}
+            onPress={done}
+          >
+            <Text style={[s.medium, { color: "white" }]}>
+              {page === 4
+                ? "Select (" + v.places.length + "/20)"
+                : busy
+                  ? "Saving…"
+                  : "Save"}
+            </Text>
+          </Pressable>
+        </A.View>
         {discard && (
           <View
             style={[
@@ -595,7 +576,7 @@ export function AudienceEditor({
           </View>
         )}
       </View>
-    </Modal>
+    </Composer>
   );
 }
 const s = StyleSheet.create({

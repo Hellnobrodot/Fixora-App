@@ -22,7 +22,11 @@ import {
   Smartphone,
   LockKeyhole,
 } from "lucide-react-native";
-import Motion, { SlideInRight } from "react-native-reanimated";
+import Motion, {
+  SlideInRight,
+  ZoomIn,
+  FadeInDown,
+} from "react-native-reanimated";
 import { useState, useEffect, useMemo, useRef, ReactNode } from "react";
 import {
   Text,
@@ -32,10 +36,7 @@ import {
   TextInput,
   FlatList,
   Alert,
-  PanResponder,
   Switch,
-  KeyboardAvoidingView,
-  Platform,
 } from "react-native";
 import {
   SafeAreaView,
@@ -56,6 +57,7 @@ import {
 } from "lucide-react-native";
 import LottieView from "lottie-react-native";
 import { supabase } from "../supabase";
+import { Composer } from "./Composer";
 import { Pressable, ScrollView } from "./TouchFeedback";
 import { MediaPreview } from "./MediaPreview";
 import { Creative, category, kinds, matching } from "../data/promotion";
@@ -87,7 +89,11 @@ type Catalog = {
 function Dot({ on }: { on: boolean }) {
   return (
     <View style={[s.dot, on && { backgroundColor: blue, borderColor: blue }]}>
-      {on && <Check color="white" size={13} strokeWidth={3} />}
+      {on && (
+        <Motion.View entering={ZoomIn.duration(145)}>
+          <Check color="white" size={13} strokeWidth={3} />
+        </Motion.View>
+      )}
     </View>
   );
 }
@@ -162,64 +168,30 @@ function Sheet({
   close,
   children,
   action,
+  locked = false,
   full = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   action?: ReactNode;
+  locked?: boolean;
   full?: boolean;
 }) {
-  const insets = useSafeAreaInsets();
-  const drag = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => g.dy > 6,
-    onPanResponderRelease: (_, g) => {
-      if (g.dy > 52 || g.vy > 1) close();
-    },
-  });
   return (
-    <Modal transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{
-          flex: 1,
-          justifyContent: "flex-end",
-          backgroundColor: "#07152a66",
-        }}
-      >
-        <Pressable
-          accessibilityLabel="Dismiss"
-          onPress={close}
-          style={StyleSheet.absoluteFill}
-        />
-        <View
-          style={[
-            s.sheet,
-            { paddingBottom: Math.max(18, insets.bottom + 10) },
-            full && { height: "88%" },
-          ]}
-        >
-          <View {...drag.panHandlers}>
-            <View style={s.grip} />
-            <View style={s.head}>
-              <View style={{ width: 22 }} />
-              <Text style={[s.heading, s.fill, { textAlign: "center" }]}>
-                {title}
-              </Text>
-              <Pressable
-                hitSlop={12}
-                onPress={close}
-                accessibilityLabel="Close"
-              >
-                <X size={21} />
-              </Pressable>
-            </View>
-          </View>
-          {children}
-          {action && <View style={s.actions}>{action}</View>}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Composer motion locked={locked} fit={!full} close={close}>
+      <View style={s.head}>
+        <View style={{ width: 22 }} />
+        <Text style={[s.heading, s.fill, { textAlign: "center" }]}>
+          {title}
+        </Text>
+        <Pressable hitSlop={12} onPress={close} accessibilityLabel="Close">
+          <X size={21} />
+        </Pressable>
+      </View>
+      {children}
+      {action && <View style={s.actions}>{action}</View>}
+    </Composer>
   );
 }
 const tabs = ["Boost account", "Get sales", "Boost LIVE", "Get leads"];
@@ -615,6 +587,8 @@ export function Promotion({
     [rights, accept] = useState(false),
     [terms, agree] = useState(false),
     [pending, wait] = useState(false);
+  const [savingPreference, saving] = useState(false);
+  const form = useRef<ScrollView>(null);
   const launched = useRef(false),
     locked = useRef(false);
   useEffect(() => {
@@ -677,6 +651,7 @@ export function Promotion({
     ]);
   }
   function change(g: number, i: number) {
+    if (g === tab && i === index) return;
     group(g);
     choose(i);
     accept(false);
@@ -847,6 +822,7 @@ export function Promotion({
           }}
         />
         <ScrollView
+          ref={form}
           contentContainerStyle={{ paddingBottom: 15, paddingTop: 5, gap: 8 }}
         >
           <View style={s.card}>
@@ -877,15 +853,17 @@ export function Promotion({
                 </Pressable>
               ))}
             </ScrollView>
-            {options[tab].map(([label, , Icon], i) => (
-              <Option
-                key={label}
-                icon={<Icon size={19} color="#111" />}
-                label={label}
-                on={i === index}
-                press={() => change(tab, i)}
-              />
-            ))}
+            <Motion.View key={tab} entering={FadeInDown.duration(170)}>
+              {options[tab].map(([label, , Icon], i) => (
+                <Option
+                  key={label}
+                  icon={<Icon size={19} color="#111" />}
+                  label={label}
+                  on={i === index}
+                  press={() => change(tab, i)}
+                />
+              ))}
+            </Motion.View>
             {tab === 2 && (
               <Text style={s.warning}>
                 Promote an upcoming announcement before the event, or select an
@@ -1051,9 +1029,13 @@ export function Promotion({
           <ChevronRight size={18} />
         </Pressable>
         <Button
-          label={total ? "Review" : "Select"}
-          disabled={!data || (!!total && (!terms || !rights))}
-          press={() => show(total ? "Review" : "Select")}
+          label={!total ? "Select" : terms && rights ? "Review" : "View terms"}
+          disabled={!data}
+          press={() =>
+            total && (!terms || !rights)
+              ? form.current?.scrollToEnd({ animated: true })
+              : show(total ? "Review" : "Select")
+          }
         />
       </View>
       {panel === "Select" && (
@@ -1136,7 +1118,7 @@ export function Promotion({
       )}
       {panel === "Help" && (
         <Sheet title="Define your audience" close={exit}>
-          <ScrollView>
+          <>
             <Text style={s.title}>Default audience</Text>
             <Text style={s.label}>
               Brelap selects eligible members according to your settings,
@@ -1154,7 +1136,7 @@ export function Promotion({
             >
               Create an audience
             </Text>
-          </ScrollView>
+          </>
         </Sheet>
       )}
       {panel === "Goal" && (
@@ -1201,7 +1183,7 @@ export function Promotion({
           close={exit}
           action={<Button label="Got it" press={exit} />}
         >
-          <ScrollView>
+          <>
             <ShieldCheck
               color="#009f83"
               size={54}
@@ -1228,11 +1210,12 @@ export function Promotion({
                 </View>
               </View>
             ))}
-          </ScrollView>
+          </>
         </Sheet>
       )}
       {panel === "Review" && (
         <Sheet
+          locked={pending}
           title="Confirm promotion"
           close={() => {
             if (!pending) exit();
@@ -1245,7 +1228,7 @@ export function Promotion({
             />
           }
         >
-          <ScrollView>
+          <>
             {selected.map((x) => (
               <View key={x.id} style={s.option}>
                 <Thumb item={x} />
@@ -1287,7 +1270,7 @@ export function Promotion({
                 </View>
               </Modal>
             )}
-          </ScrollView>
+          </>
         </Sheet>
       )}
       {panel === "Sent" && (
@@ -1312,7 +1295,7 @@ export function Promotion({
       )}
       {panel === "Rules" && (
         <Sheet title="Advertising guidelines" close={exit}>
-          <ScrollView>
+          <>
             <Text style={s.label}>
               Use real prices, accurate descriptions and media you have
               permission to use. Disclose AI-generated content.
@@ -1327,7 +1310,7 @@ export function Promotion({
               Approved ads need verified payment before delivery and carry a
               Sponsored label. Results are not guaranteed.
             </Text>
-          </ScrollView>
+          </>
         </Sheet>
       )}
       {panel === "Settings" && (
@@ -1335,13 +1318,22 @@ export function Promotion({
           <View style={s.option}>
             <Text style={[s.label, s.fill]}>Personalised ads</Text>
             <Switch
+              disabled={savingPreference}
               value={!!data?.personalized}
               onValueChange={async (v) => {
-                const { error } = await supabase.rpc("campaign", {
-                  op: v ? "personalized" : "general",
-                });
-                if (error) Alert.alert("Could not save");
-                else reload((n) => n + 1);
+                saving(true);
+                set((old) => old && { ...old, personalized: v });
+                try {
+                  const { error } = await supabase.rpc("campaign", {
+                    op: v ? "personalized" : "general",
+                  });
+                  if (error) throw error;
+                } catch {
+                  set((old) => old && { ...old, personalized: !v });
+                  Alert.alert("Could not save");
+                } finally {
+                  saving(false);
+                }
               }}
             />
           </View>
@@ -1371,7 +1363,7 @@ export function Promotion({
       )}
       {panel === "History" && (
         <Sheet full title="Campaigns" close={exit}>
-          <ScrollView>
+          <>
             {data && (
               <Text style={s.meta}>
                 Course revenue · GH₵{Number(data.earnings).toFixed(2)}
@@ -1417,7 +1409,7 @@ export function Promotion({
                 )}
               </View>
             ))}
-          </ScrollView>
+          </>
         </Sheet>
       )}
       {panel === "Payment" && pay && (
@@ -1516,6 +1508,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   option: {
+    minHeight: 50,
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 11,
@@ -1531,21 +1524,6 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 1,
     borderColor: "#e6ebf5",
-  },
-  sheet: {
-    backgroundColor: "white",
-    maxHeight: "90%",
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 20,
-  },
-  grip: {
-    alignSelf: "center",
-    width: 38,
-    height: 4,
-    borderRadius: 6,
-    backgroundColor: "#c7cdd8",
-    marginTop: 0,
   },
   actions: { paddingTop: 16 },
   chip: {

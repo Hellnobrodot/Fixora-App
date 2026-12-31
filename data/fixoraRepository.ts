@@ -68,16 +68,21 @@ async function fetchProducts(category?: string) {
     if(!category&&currentAccount()===uid){productCache=products;save("products",products,uid)}
     return products
   }
-  const [weights,{ data: sellers, error: sellerError }, { data: shops, error: shopError }] = await Promise.all([
-    priority(sellerIds),
-    supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id", sellerIds),
-    supabase.from("shop_profiles").select("*").in("user_id", sellerIds),
-  ]);
-  if (sellerError || shopError) throw sellerError || shopError;
-  const sellersById = new Map((sellers || []).map(seller => [seller.id, seller]));
-  const shopsByOwner = new Map((shops || []).map(shop => [shop.user_id, shop]));
-  prioritize(products,"seller_id",weights)
-  const enriched=products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
+  // Keep seller filters within URL limits. A missing badge or shop must
+  // never suppress a listing returned by the active-products query.
+  const sellers = new Map<string, any>(), shops = new Map<string, any>();
+  const ranking = priority(sellerIds);
+  for(let start=0; start<sellerIds.length; start+=60){
+    const ids=sellerIds.slice(start,start+60);
+    const [people,stores] = await Promise.allSettled([
+      supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id",ids),
+      supabase.from("shop_profiles").select("*").in("user_id",ids),
+    ]);
+    if(people.status==="fulfilled")for(const row of people.value.data||[])sellers.set(row.id,row);
+    if(stores.status==="fulfilled")for(const row of stores.value.data||[])shops.set(row.user_id,row);
+  }
+  prioritize(products,"seller_id",await ranking)
+  const enriched=products.map(product => ({ ...product, seller_profile: sellers.get(product.seller_id) || null, shop_profile: shops.get(product.seller_id) || null }));
   if(!category&&currentAccount()===uid){productCache=enriched;save("products",enriched,uid)}
   return enriched;
 }
@@ -92,9 +97,7 @@ export async function getProduct(productId: string) {
     supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").eq("id",data.seller_id).maybeSingle(),
     supabase.from("shop_profiles").select("*").eq("user_id",data.seller_id).maybeSingle()
   ]);
-  if(sellerError)throw sellerError;
-  if (shopError) throw shopError;
-  return { ...data, seller_profile: seller || null, shop_profile: shop || null };
+  return { ...data, seller_profile: sellerError ? null : seller, shop_profile: shopError ? null : shop };
 }
 
 export async function listPublishedTutorials() {

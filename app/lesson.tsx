@@ -200,7 +200,7 @@ export default function Lesson() {
             {own && !demo && (
               <Btn
                 light
-                label="Promote listing"
+                label="Boost reach"
                 onPress={() => router.push(("/boost?id=" + id) as never)}
               />
             )}
