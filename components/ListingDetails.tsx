@@ -1,3 +1,4 @@
+import { getListingModels } from "../data/listingModels";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useState, useDeferredValue, useMemo, useRef } from "react";
 import { ChevronDown, MapPin } from "lucide-react-native";
@@ -21,7 +22,6 @@ import {
 import {
   productCatalogCategories,
   getProductCatalogBrands,
-  getListingModels,
 } from "../constants/productCatalog";
 import { ui } from "./OrderKit";
 export type Details = Record<string, string>;
@@ -177,6 +177,7 @@ export function ListingDetails({
   set,
   category,
   model,
+  brand,
   service = false,
   auction = false,
 }: {
@@ -184,12 +185,13 @@ export function ListingDetails({
   set: (d: Details) => void;
   category?: string;
   model?: string;
+  brand?: string;
   service?: boolean;
   auction?: boolean;
 }) {
   const cat = category || v.Category || "",
-    device = model || v.Model || "";
-  const storage = storageChoices(device);
+    device = model ?? v.Model ?? "";
+  const storage = storageChoices(device, brand ?? v.Brand, cat);
   function change(key: string, t: string) {
     const copy = { ...v, [key]: t };
     if (key === "Category") {
@@ -260,7 +262,7 @@ export function ListingDetails({
         row(
           "Model",
           getListingModels(cat, v.Brand).map((m) => m.name),
-          true,
+          v.Brand==="Other" || !["phones","tablets","computers"].includes(cat),
         )}
       {!service && row("Condition", conditions)}
       {["phones", "tablets"].includes(cat) &&

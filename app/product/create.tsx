@@ -1,3 +1,4 @@
+import {getListingModels} from "../../data/listingModels";
 import { ListingDetails, Details } from "../../components/ListingDetails";
 import { ProductGallery } from "../../components/ProductGallery";
 import { Image } from "../../components/DeviceImage";
@@ -33,7 +34,6 @@ import {
 } from "../../data/fixoraRepository";
 import {
   getProductCatalogBrands,
-  getListingModels,
   productCatalogCategories,
 } from "../../constants/productCatalog";
 
@@ -138,7 +138,7 @@ export default function CreateProduct() {
   const brands = getProductCatalogBrands(category);
   const models = getListingModels(category, brand);
   const title =
-    brand === "Other" ? model : [brand, model].filter(Boolean).join(" ");
+    brand === "Other" || model.startsWith(brand+" ") ? model : [brand, model].filter(Boolean).join(" ");
 
   const choosePhotos = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -315,7 +315,7 @@ export default function CreateProduct() {
             setModel(v);
             setSpecs((x) => ({ ...x, Network: "", Storage: "" }));
           }}
-          custom
+          custom={brand==="Other" || !["phones","tablets","computers"].includes(category)}
         />
         <View style={styles.titlePreview}>
           <View style={{ flex: 1 }}>
@@ -330,6 +330,7 @@ export default function CreateProduct() {
           set={setSpecs}
           category={category}
           model={model}
+          brand={brand}
           auction={isAuction}
         />
         {!isAuction && (

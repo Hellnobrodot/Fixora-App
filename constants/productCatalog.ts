@@ -154,12 +154,3 @@ const otherSeriesByKey: Record<string, ModelOption[]> = {
   "Tablet-Samsung": [{ name: "Galaxy Tab series", detail: "Tab S · Tab A", image: "https://images.unsplash.com/photo-1561154464-82e9adf32764?auto=format&fit=crop&w=700&q=85" }],
   "Tablet-Other": [{ name: "Other tablet", detail: "Tell us the exact model next", image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=700&q=85" }],
 };
-
-// Listing-only variants do not change the illustrated repair directory.
-export function getListingModels(category:string,brand:string):ProductModelOption[]{
- const base=getProductCatalogModels(category,brand);
- if(category!=="phones"||brand!=="Google")return base;
- return [...base,
-  ...["Pixel 11 Pro Fold", "Pixel 10a", "Pixel 10 Pro Fold", "Pixel 9a", "Pixel 9 Pro Fold", "Pixel 8a", "Pixel 7a", "Pixel 7 Pro", "Pixel 7", "Pixel 6a", "Pixel 6 Pro", "Pixel 6"].map(name => ({name,detail:"Google Pixel"})),
- ];
-}

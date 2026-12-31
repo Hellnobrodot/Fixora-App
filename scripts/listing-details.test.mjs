@@ -73,3 +73,54 @@ test("usual towns first, address lines excluded", () => {
     ["Tema", "Accra", "Madina"],
   );
 });
+import { deviceCatalog } from "../data/listingDetails.ts";
+import { getProductCatalogBrands } from "../constants/productCatalog.ts";
+import { readFileSync } from "node:fs";
+test("every named upload brand has exact models with consistent database capacities", () => {
+  const sql = readFileSync(
+    new URL(
+      "../supabase/migrations/20270106170000_catalog_variants.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const seen = new Set();
+  for (const category of ["phones", "tablets", "computers"]) {
+    for (const brand of getProductCatalogBrands(category).filter(
+      (b) => b !== "Other",
+    )) {
+      const models = deviceCatalog[category + "|" + brand];
+      assert(Object.keys(models).length > 0);
+      for (const [model, options] of Object.entries(models)) {
+        assert(!seen.has(model.toLowerCase()));
+        seen.add(model.toLowerCase());
+        assert(!model.endsWith(" series"));
+        assert(
+          options.length > 0 && options.every((x) => /^\d+[GT]B$/.test(x)),
+        );
+        assert.deepEqual(storageChoices(model, brand, category), options);
+        const rule = sql
+          .split("\n")
+          .find(
+            (line) =>
+              line.includes("'" + model.toLowerCase() + "'") &&
+              line.includes("then array"),
+          );
+        assert(rule, model);
+        assert.deepEqual(
+          JSON.parse(rule.split("then array")[1].replaceAll("'", '"')),
+          options,
+        );
+      }
+    }
+  }
+  assert.deepEqual(storageChoices("iPhone 15", "Samsung", "phones"), []);
+  assert.deepEqual(storageChoices("Galaxy S20+", "Samsung", "phones"), [
+    "128GB",
+  ]);
+  assert.deepEqual(storageChoices("Galaxy S20+ 5G", "Samsung", "phones"), [
+    "128GB",
+    "256GB",
+    "512GB",
+  ]);
+});
