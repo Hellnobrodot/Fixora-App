@@ -71,13 +71,14 @@ export function PostOptions({
   const editable = useCanEdit(row?.created_at);
   const router = useRouter();
   const close = () => set("");
+  const video = row?.media_types?.some((t:string)=>/video/i.test(t)) || row?.media_urls?.some((u:string)=>/\.(mp4|mov|webm|m4v)(\?|$)/i.test(u));
   async function open() {
     set("menu");
     load(null);
     const { data, error } = await supabase
       .from("posts")
       .select(
-        "created_at,body,visibility,comment_scope,alerts_enabled,media_urls",
+        "created_at,body,visibility,comment_scope,alerts_enabled,media_urls,media_types",
       )
       .eq("id", id)
       .single();
@@ -252,12 +253,12 @@ export function PostOptions({
                   />
                   <Option
                     icon="flag"
-                    label="Report post"
+                    label={video?"Report video":"Report post"}
                     press={() => {
                       close();
                       router.push({
                         pathname: "/profile/controls",
-                        params: { page: "Report a problem", post: id },
+                        params: { page: "Report a problem", targetType:video?"video":"post", targetId:id },
                       });
                     }}
                   />

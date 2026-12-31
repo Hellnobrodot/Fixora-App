@@ -77,9 +77,11 @@ const pages: Record<string, [string, string[]]> = {
   ],
 };
 export default function Controls() {
-  const { page, post } = useLocalSearchParams<{
+  const { page, post, targetType, targetId } = useLocalSearchParams<{
       page: string;
       post?: string;
+      targetType?: string;
+      targetId?: string;
     }>(),
     router = useRouter(),
     { session } = useAuth();
@@ -167,14 +169,16 @@ export default function Controls() {
         done(false);
       } else if (label === "Submit") {
         const deletion = page === "Request deletion";
+        const legacyProfile = post?.startsWith("Profile ");
+        const reference = targetId || (legacyProfile ? post?.slice(8) : post);
+        const kind = targetType || (legacyProfile ? "profile" : "post");
+        if (!deletion && (targetType || reference) && (!reference || !["profile","story","comment","video","post","product","service"].includes(kind))) throw Error("Open the item again to report it.");
         const { error } = await supabase.from("member_requests").insert({
+          ...(!deletion && reference ? {target_type: kind, target_id: reference} : {}),
           kind: deletion ? "deletion" : "problem",
           details: deletion
             ? "Account deletion requested"
-            : ((post ? "Reported item " + post + "\n" : "") + details.trim()).slice(
-                0,
-                2000,
-              ),
+            : details.trim().slice(0,2000),
         });
         if (error) throw error;
         done(true);
@@ -300,7 +304,7 @@ export default function Controls() {
               <TextInput
                 multiline
                 maxLength={2000}
-                placeholder="What happened?"
+                placeholder={targetType ? "What happened with this "+targetType+"?" : "What happened?"}
                 value={details}
                 onChangeText={type}
                 style={[

@@ -159,6 +159,11 @@ export async function warm(uid: string) {
     },
   ];
   try {
+    const {data:options}=await supabase.rpc("brelap_cache_options")
+    if(options?.["Background refresh"]===false){
+      save("warm-time",Date.now(),uid)
+      return
+    }
     let failed = 0;
     for (const job of jobs) {
       if (!active()) return;
@@ -171,6 +176,7 @@ export async function warm(uid: string) {
     }
     if (!active()) return;
     save("warm-time", Date.now(), uid);
+    if(options?.["Preload covers"]===false)return
     // Warm a few covers through Fresco. Never download unseen videos.
     const covers = (read<any[]>("catalog-v1") || []).map(
       (x) => x.image_urls?.[0],

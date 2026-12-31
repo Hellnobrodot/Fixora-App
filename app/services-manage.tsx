@@ -163,6 +163,7 @@ export default function Services() {
           <Text style={ui.title}>{offer.title}</Text>
           <Text style={ui.accent}>{cost(offer)}</Text>
           <ListingSummary details={offer.listing_details}/>
+          {uid&&offer.owner_id!==uid&&<Pressable accessibilityRole="button" onPress={()=>router.push({pathname:"/profile/controls",params:{page:"Report a problem",targetType:"service",targetId:offer.id}})}><Text style={ui.meta}>Report service</Text></Pressable>}
           <WatchButton service={offer.id} owner={offer.owner_id} />
           {!!offer.details && <Text style={ui.meta}>{offer.details}</Text>}
           {uid && uid === offer.owner_id && (

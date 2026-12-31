@@ -443,6 +443,10 @@ function Frame({
                   </Text>
                 )}
               </Pressable>
+              {interactive&&<Pressable accessibilityLabel="Report story" style={{padding:10,marginRight:8}} onPress={()=>{
+                close();
+                router.push({pathname:"/profile/controls",params:{page:"Report a problem",targetType:"story",targetId:item.id}})
+              }}><FilledIcon name="flag" color="white" size={20}/></Pressable>}
               <Pressable
                 accessibilityLabel="Close story"
                 onPress={close}

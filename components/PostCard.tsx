@@ -724,6 +724,7 @@ export function PostCard({
           >
             Reply
           </Text>
+          {comment?.id&&session&&comment.author_id!==session.user.id&&<Text onPress={()=>{setCommentsOpen(false);router.push({pathname:"/profile/controls",params:{page:"Report a problem",targetType:"comment",targetId:String(comment.id)}})}}> · Report</Text>}
           {comment?.author_id&&session&&comment.author_id!==session.user.id&&<Text onPress={()=>{target(comment);setCommentsOpen(false);privateOpen(true)}}> · Reply privately</Text>}
         </Text>
       </View>

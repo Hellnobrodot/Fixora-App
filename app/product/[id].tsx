@@ -376,7 +376,12 @@ export default function ProductDetails() {
             <Text style={styles.category}>{category.toUpperCase()}</Text>
             <View style={styles.titleRow}>
               <View style={styles.titleCopy}>
-                <Text style={styles.name}>{product.name}</Text>
+                <View style={{flexDirection:"row",alignItems:"center"}}>
+                  <Text style={[styles.name,{flex:1}]}>{product.name}</Text>
+                  {session && session.user.id!==product.seller_id && <Pressable accessibilityRole="button" accessibilityLabel="Report product" style={{padding:10}} onPress={()=>router.push({pathname:"/profile/controls",params:{page:"Report a problem",targetType:"product",targetId:product.id}})}>
+                    <Ionicons name="flag" size={19} color={colors.muted}/>
+                  </Pressable>}
+                </View>
                 <ListingSummary details={product.listing_details}/>
                 {session?.user.id&&session.user.id===product.seller_id&&<Pressable onPress={()=>router.push(("/boost?id="+product.id) as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaSemi",color:colors.blue}}>Boost product</Text></Pressable>}
                 <PrivatePrice key={product.id+session?.user.id} product={product} uid={session?.user.id} ready={!!preference&&!!address} setup={setup}><Text style={styles.price}>{formattedPrice}</Text></PrivatePrice><WatchButton mode="tags" product={product.id} owner={product.seller_id}/>
