@@ -1,3 +1,4 @@
+import LottieView from "lottie-react-native";
 import { useState, useEffect } from "react";
 import { Text, View, TextInput, Alert } from "react-native";
 import { useLocalSearchParams } from "expo-router";
@@ -20,8 +21,10 @@ export default function Boost() {
     [q, search] = useState("");
   useEffect(() => {
     supabase.rpc("campaign", { op: "mine" }).then(({ data, error }) => {
-      if (error) Alert.alert("Unable to load promotions", error.message);
-      else set(data);
+      if (error) {
+        set({});
+        Alert.alert("Unable to load promotions", error.message);
+      } else set(data);
     });
   }, [version]);
   const items: any[] = data?.items || [],
@@ -62,17 +65,44 @@ export default function Boost() {
                 borderRadius: 40,
               }}
             >
-              <Megaphone color="#246af5" size={50} />
+              <LottieView
+                autoPlay
+                loop
+                style={{ width: 130, height: 84 }}
+                source={require("../design/lottie/posts.json")}
+              />
             </View>
             <Text style={[ui.title, { fontSize: 24, textAlign: "center" }]}>
               Reach more people
             </Text>
             <Text style={ui.meta}>
-              Choose a public post, product, course or class. Sponsored cards
-              appear on Home for your selected audience.
+              Promote a public post, video, product, service, lesson or live
+              event. Announcements expire at start time. Live promotions end
+              with the stream.
             </Text>
             <Text style={ui.accent}>
               Course revenue · GH₵ {Number(data.earnings).toFixed(2)}
+            </Text>
+            <Btn
+              light
+              label={
+                data.personalized
+                  ? "Personalised ads · On"
+                  : "Personalised ads · Off"
+              }
+              onPress={async () => {
+                const { error } = await supabase.rpc("campaign", {
+                  op: data.personalized ? "general" : "personalized",
+                });
+                if (error) Alert.alert("Could not update preferences");
+                else refresh((n) => n + 1);
+              }}
+            />
+            <Text style={ui.meta}>
+              Optional personalisation uses your profile area, shopping activity
+              and lesson progress from the last 30 days. General ads use none of
+              these. Advertisers see aggregate results. Private chats are never
+              used.
             </Text>
             <TextInput
               style={ui.field}
@@ -118,11 +148,13 @@ export default function Boost() {
             <View key={h.id} style={ui.card}>
               <Text style={ui.accent}>{h.title}</Text>
               <Text style={ui.meta}>
-                {h.activated
-                  ? Date.parse(h.activated) + h.days * 86400000 > Date.now()
-                    ? "Active"
-                    : "Ended"
-                  : "Awaiting payment"}{" "}
+                {h.verdict !== "Approved"
+                  ? h.verdict
+                  : h.activated
+                    ? Date.parse(h.activated) + h.days * 86400000 > Date.now()
+                      ? "Active"
+                      : "Ended"
+                    : "Awaiting payment"}{" "}
                 · {h.days} days · GH₵ {h.rate * h.days}
               </Text>
               <Text>
@@ -131,7 +163,8 @@ export default function Boost() {
               <Text>
                 {h.reach} people reached · {h.clicks} unique clicks
               </Text>
-              {!h.activated && (
+              {h.decision_note && <Text>{h.decision_note}</Text>}
+              {!h.activated && h.verdict === "Approved" && (
                 <Btn
                   light
                   label="Review payment"
@@ -149,6 +182,14 @@ export default function Boost() {
           <View style={ui.card}>
             <Text style={ui.meta}>{item.kind}</Text>
             <Text style={ui.title}>{item.title}</Text>
+            {!!item.cover && (
+              <MediaPreview
+                uri={item.cover}
+                playing={false}
+                style={{ height: 155, width: "100%", borderRadius: 18 }}
+              />
+            )}
+            <Text style={ui.meta}>Sponsored · {item.kind}</Text>
             <Btn
               light
               label="All listings and results"
@@ -161,7 +202,7 @@ export default function Boost() {
           </View>
           {draft ? (
             <View style={ui.card}>
-              <Text style={ui.title}>Review boost</Text>
+              <Text style={ui.title}>Campaign · {draft.verdict}</Text>
               <Text>
                 {draft.audience} · {draft.area || "All areas"}
               </Text>
@@ -172,7 +213,8 @@ export default function Boost() {
                 Total · GH₵ {draft.rate * draft.days}
               </Text>
               <Text style={ui.meta}>
-                Boost purchases are unavailable until store billing is enabled.
+                An owner reviews each promotion. Approval does not start
+                delivery. Payment is paused until checkout is available.
               </Text>
               <Btn light label="Change settings" onPress={() => review(null)} />
             </View>
@@ -232,9 +274,16 @@ export default function Boost() {
                   />
                 ))}
               </View>
+              <Text style={ui.accent}>Advertising rules</Text>
+              <Text style={ui.meta}>
+                Use accurate prices and media you own. No scams, illegal goods,
+                impersonation, unsafe services or deceptive claims. Edits
+                require another review. Approved, paid placements are labelled
+                Sponsored. Reach is not guaranteed.
+              </Text>
               <Btn
                 disabled={busy}
-                label={"Review boost · GH₵ " + daily * duration}
+                label={"Submit for review · GH₵ " + daily * duration}
                 onPress={create}
               />
             </View>

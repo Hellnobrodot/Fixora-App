@@ -1,3 +1,4 @@
+import { ReelBreak } from "./ReelBreak";
 import { useState } from "react";
 import { Modal, FlatList, View } from "react-native";
 import { PostCard } from "./PostCard";
@@ -49,7 +50,10 @@ export function MediaPager({
     );
     const ordered = i > 0 ? queue.slice(i).concat(queue.slice(0, i)) : queue;
     const seen = new Set<string>();
-    if (start.isVideo) return ordered;
+    if (start.isVideo)
+      return ordered.flatMap((m, j) =>
+        (j + 1) % 5 === 0 ? [m, { ...m, mediaIndex: -1 }] : [m],
+      );
     return ordered.filter((m) => {
       if (seen.has(m.post.id)) return false;
       seen.add(m.post.id);
@@ -82,17 +86,31 @@ export function MediaPager({
             showsVerticalScrollIndicator={false}
             initialNumToRender={2}
             windowSize={3}
-            keyExtractor={(i) => i.post.id + "-" + i.mediaIndex}
+            keyExtractor={(i,index) =>
+              i.post.id + "-" + i.mediaIndex + "-" + index
+            }
             onScroll={(e) => {
               const i = Math.round(e.nativeEvent.contentOffset.y / height);
               if (items[i] && active !== i) {
                 setActive(i);
-                onSeen?.(items[i].post.id);
+                if (items[i].mediaIndex >= 0) onSeen?.(items[i].post.id);
               }
             }}
             scrollEventThrottle={16}
             renderItem={({ item, index }) => {
               const p = item.post;
+              if (item.mediaIndex === -1)
+                return (
+                  <ReelBreak
+                    active={active === index}
+                    ordinal={Math.floor(index / 6)}
+                    close={close}
+                    height={height}
+                    post={
+                      posts.find((x) => x.image && !isVideoMedia(x.image)) || p
+                    }
+                  />
+                );
               return (
                 <View style={{ height }}>
                   <PostCard

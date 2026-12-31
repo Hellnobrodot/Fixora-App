@@ -100,7 +100,7 @@ export function UpdateReader({ children }: { children: ReactNode }) {
   }
   const action =
     notice?.entity_type === "growth"
-      ? ["Account safety", "/profile/safety"]
+      ? ["Compare plans", "/membership"]
       : notice?.entity_type === "promote_service"
         ? ["Review service", "/services-manage?id=" + notice.entity_id]
         : notice?.entity_type?.startsWith("promote_")

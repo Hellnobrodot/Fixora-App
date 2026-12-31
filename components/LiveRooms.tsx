@@ -1,3 +1,8 @@
+import * as Picker from "expo-image-picker";
+import {
+  uploadMediaFromUri,
+  getPublicMediaUrl,
+} from "../data/fixoraRepository";
 import { Animated, Image } from "react-native";
 import { Dialog as Alert } from "./Dialogs";
 import { useState, useEffect, useCallback } from "react";
@@ -21,6 +26,8 @@ import { colors } from "../constants/theme";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { LiveStage } from "./LiveStage";
 type Room = {
+  flyer?: string;
+  following?: boolean;
   id: string;
   title: string;
   host: string;
@@ -117,6 +124,14 @@ export function LiveRooms({
 }) {
   const { session } = useAuth(),
     uid = session?.user.id;
+  const [flyer, selectFlyer] = useState<Picker.ImagePickerAsset>();
+  const [remind,reminder]=useState(false)
+  const [announce, notify] = useState(false),
+    [hidden, dismiss] = useState<string[]>([]);
+  const promote = (id: string) => {
+    show(false);
+    router.push(("/boost?id=" + id) as never);
+  };
   const [faces, avatars] = useState<Record<string, string>>({});
   const [rooms, set] = useState<Room[]>([]),
     [open, show] = useState(false),
@@ -151,7 +166,7 @@ export function LiveRooms({
   }, [uid, profile, composer, settings, live, router]);
   const reload = useCallback(async () => {
     if (!uid) return;
-    const { data, error } = await supabase.rpc("fixora_rooms", {
+    const { data, error } = await supabase.rpc("live_list", {
       profile_id: profile || null,
     });
     fail(!!error);
@@ -208,20 +223,38 @@ export function LiveRooms({
     }
     lock(true);
     try {
-      const { data, error } = await supabase.rpc("fixora_live_ticket", {
-        room_id: room?.id || null,
+      let flyer_url = null;
+      if (flyer) {
+        const mime = flyer.mimeType || "image/jpeg";
+        const file = await uploadMediaFromUri(
+          "product-media",
+          "live/" + Date.now() + "." + mime.split("/")[1],
+          flyer.uri,
+          mime,
+        );
+        flyer_url = getPublicMediaUrl("product-media", file.path);
+      }
+      const { data, error } = await supabase.rpc("plan_live", {
+        flyer_url,
+        announce,remind,
         caption: title.trim(),
         scheduled: scheduled ? time.toISOString() : null,
       });
       if (error || !data) throw error;
       if (scheduled) {
         schedule(false);
+        selectFlyer(undefined);
+        notify(false);reminder(false);
         type("");
         when("");
         await reload();
         Alert.alert(
           "Live video scheduled",
-          "Open your profile at the scheduled time to start.",
+          "Promote the announcement now or promote the stream from Live settings when you start.",
+          [
+            { text: "Done" },
+            { text: "Promote announcement", onPress: () => promote(data) },
+          ],
         );
         return;
       }
@@ -236,20 +269,50 @@ export function LiveRooms({
   }
   function card(r: Room) {
     const mine = r.host === uid;
+    if (r.live && !mine && !r.following && hidden.includes(r.id)) return null;
     if (r.live)
       return (
         <Pressable
           key={r.id}
           onPress={() => void launch(r)}
           style={{
-            width: 91,
+            width: 136,
             padding: 5,
             backgroundColor: "#f3f7ff",
             borderRadius: 21,
             marginRight: 8,
           }}
         >
-          <Halo uri={faces[r.host]} />
+          <Halo uri={r.flyer || faces[r.host]} />
+          {!mine && !r.following && (
+            <Text
+              accessibilityLabel="Dismiss suggested live"
+              onPress={(e) => {
+                e.stopPropagation();
+                dismiss((v) => [...v, r.id]);
+              }}
+              style={{ textAlign: "center", padding: 7 }}
+            >
+              Suggested ✕
+            </Text>
+          )}
+          <Text
+            style={{
+              textAlign: "center",
+              color: colors.blue,
+              fontWeight: "700",
+            }}
+            onPress={
+              mine
+                ? (e) => {
+                    e.stopPropagation();
+                    promote(r.id);
+                  }
+                : undefined
+            }
+          >
+            {mine ? "Promote" : "Join Live"}
+          </Text>
           <Text
             style={{
               textAlign: "center",
@@ -272,6 +335,23 @@ export function LiveRooms({
         }}
         style={s.card}
       >
+        {!!r.flyer && (
+          <Image
+            source={{ uri: r.flyer }}
+            style={{ height: 92, width: 160, borderRadius: 12 }}
+          />
+        )}
+        {mine && (
+          <Text
+            style={{ color: colors.blue, paddingVertical: 9 }}
+            onPress={(e) => {
+              e.stopPropagation();
+              promote(r.id);
+            }}
+          >
+            Promote announcement
+          </Text>
+        )}
         <Text
           style={{ fontWeight: "800", color: r.live ? "#c70042" : colors.blue }}
         >
@@ -386,6 +466,43 @@ export function LiveRooms({
                 </View>
                 {later ? (
                   <>
+                    {flyer && (
+                      <Image
+                        source={{ uri: flyer.uri }}
+                        style={{ height: 150, borderRadius: 16 }}
+                      />
+                    )}
+                    <Pressable
+                      style={s.setting}
+                      onPress={async () => {
+                        if (flyer) return selectFlyer(undefined);
+                        try {
+                          const result = await Picker.launchImageLibraryAsync({
+                            mediaTypes: ["images"],
+                            quality: 0.82,
+                          });
+                          if (!result.canceled) selectFlyer(result.assets[0]);
+                        } catch {
+                          Alert.alert("Could not open photos");
+                        }
+                      }}
+                    >
+                      <Text style={s.label}>
+                        {flyer
+                          ? "Use my profile photo"
+                          : "Choose flyer · defaults to profile photo"}
+                      </Text>
+                    </Pressable>
+                    <View style={s.setting}>
+                      <Text style={[s.label, { flex: 1 }]}>
+                        Announce to followers now
+                      </Text>
+                      <Switch value={announce} onValueChange={v=>{notify(v);if(v)reminder(false)}} />
+                    </View>
+                    <View style={s.setting}>
+                      <Text style={[s.label,{flex:1}]}>Announce 30 minutes before Live</Text>
+                      <Switch value={remind} onValueChange={v=>{reminder(v);if(v)notify(false)}} />
+                    </View>
                     <Text style={s.copy}>
                       Start time on this device · YYYY-MM-DD HH:MM
                     </Text>

@@ -1,3 +1,4 @@
+import {BusinessCards} from "./BusinessCards"
 import {ContentSkeleton} from "./ContentSkeleton";
 import {enqueue,listenQueue,queued,retryPending} from "../data/outbox"
 import {rememberStory,useStoryRings} from "../data/storyRings";
@@ -1016,18 +1017,18 @@ function ProfilePage({ onScroll }: PageProps) {
   }), []);
   return <ScrollView contentContainerStyle={profileStyles.content} onScroll={onScroll} scrollEventThrottle={16}>
     <View style={profileStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={profileStyles.title}>Profile</Text><IconButton name="settings-outline" onPress={() => router.push("/profile/settings" as never)} /></View>
-    <View style={profileStyles.profile}>
+    {approvedRoles.length>0 ? <BusinessCards key={session?.user.id} uid={session?.user.id||""} vendor={approvedRoles.includes("vendor")}/> : <Pressable style={profileStyles.item} onPress={()=>router.push("/membership" as never)}><Text style={profileStyles.itemText}>Get Verified</Text></Pressable>}
+    {approvedRoles.length===0&&<View style={profileStyles.profile}>
       <Pressable onPress={() => router.push("/profile/me" as never)} style={profileStyles.avatarPressable} accessibilityRole="button" accessibilityLabel="Open your profile">
         {profile?.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={profileStyles.avatar} /> : <View style={[profileStyles.avatar, profileStyles.avatarFallback]}><Ionicons name="person" size={34} color={colors.muted} /></View>}
       </Pressable>
-    </View>
+    </View>}
     <Pressable onPress={() => router.push("/profile/me" as never)} style={profileStyles.viewProfile} accessibilityRole="button">
       <Text style={profileStyles.viewProfileText}>View profile</Text>
     </Pressable>
     {!!error && <Text accessibilityRole="alert" style={profileStyles.error}>{error}</Text>}
     {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish courses.</Text></View></Pressable>}
-    {approvedRoles.length>0 && <View style={profileStyles.vendorQuickActions}>{[{ label: "Shop", section: "shop", icon: "storefront-outline" }, { label: "Balance", section: "balance", icon: "wallet-outline" }, { label: "Products", section: "products", icon: "cube-outline" }, { label: "Orders", section: "orders", icon: "receipt-outline" }].map(action => <Pressable key={action.label} onPress={() => router.push((action.section==="orders"?"/vendor-orders":{ pathname: "/vendor-shop", params: { section: action.section } }) as never)} style={({ pressed }) => [profileStyles.vendorQuickAction, pressed && { opacity: 0.72 }]} accessibilityRole="button"><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={action.icon as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.vendorQuickActionText}>{action.label}</Text></Pressable>)}</View>}
-    {approvedRoles.length>0&&<View style={profileStyles.vendorQuickActions}>{[["Services","construct","/services-manage"],["Repairs","build","/repair-orders?work=1"],["Analytics","stats-chart","/business?tab="+(approvedRoles.includes("vendor")?"Shop":"Repairs")],["Courses","school","/learn"]].map(([label,icon,path])=><Pressable key={label} onPress={()=>router.push(path as never)} style={({pressed})=>[profileStyles.vendorQuickAction,pressed&&{opacity:.7}]}><View style={profileStyles.vendorQuickActionIcon}><Ionicons name={icon as any} size={19}/></View><Text style={profileStyles.vendorQuickActionText}>{label}</Text></Pressable>)}</View>}
+
     {approvedRoles.includes("repairer")&&<Pressable style={profileStyles.item} onPress={()=>router.push("/repairer/dashboard" as never)}><View style={profileStyles.itemIcon}><Ionicons name="construct" size={19}/></View><Text style={profileStyles.itemText}>Workshop and reviews</Text></Pressable>}
     <Pressable style={profileStyles.item} onPress={()=>router.push("/profile/address" as never)}><View style={profileStyles.itemIcon}><Ionicons name="location" size={19}/></View><Text style={profileStyles.itemText}>Delivery address</Text></Pressable>
     {items.map((item, index) => <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item==="Orders"?"My orders":item}</Text></Pressable>)}

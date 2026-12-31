@@ -44,6 +44,18 @@ export function listProducts(category?:string){
   inFlightProducts=request
   return request
 }
+async function priority(ids:string[]){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),650)
+ try{return (await supabase.rpc("member_priority",{members:ids.slice(0,100)}).abortSignal(controller.signal)).data||{}}catch{return {}}finally{clearTimeout(timer)}
+}
+// Keep the order within each tier stable, and never move a result across a page.
+function prioritize(rows:any[],key:string,weights:Record<string,number>){
+ if(!Object.keys(weights).length)return
+ for(let i=0;i<rows.length;i+=10){
+ const segment=rows.slice(i,i+10)
+ rows.splice(i,segment.length,...segment.sort((a,b)=>(weights[b[key]]||0)-(weights[a[key]]||0)))
+ }
+}
 async function fetchProducts(category?: string) {
   const uid=currentAccount()
   requireSupabaseConfig();
@@ -56,13 +68,15 @@ async function fetchProducts(category?: string) {
     if(!category&&currentAccount()===uid){productCache=products;save("products",products,uid)}
     return products
   }
-  const [{ data: sellers, error: sellerError }, { data: shops, error: shopError }] = await Promise.all([
+  const [weights,{ data: sellers, error: sellerError }, { data: shops, error: shopError }] = await Promise.all([
+    priority(sellerIds),
     supabase.from("profiles").select("id,username,full_name,avatar_url,is_verified").in("id", sellerIds),
     supabase.from("shop_profiles").select("*").in("user_id", sellerIds),
   ]);
   if (sellerError || shopError) throw sellerError || shopError;
   const sellersById = new Map((sellers || []).map(seller => [seller.id, seller]));
   const shopsByOwner = new Map((shops || []).map(shop => [shop.user_id, shop]));
+  prioritize(products,"seller_id",weights)
   const enriched=products.map(product => ({ ...product, seller_profile: sellersById.get(product.seller_id) || null, shop_profile: shopsByOwner.get(product.seller_id) || null }));
   if(!category&&currentAccount()===uid){productCache=enriched;save("products",enriched,uid)}
   return enriched;
@@ -128,8 +142,18 @@ export async function listComments(postId: string) {
   const comments = fail(error, data) as any[];
   const authorIds = [...new Set(comments.map(comment => comment.author_id).filter(Boolean))];
   if (!authorIds.length) return comments;
-  const { data: profiles, error: profileError } = await supabase.from("profiles")
-    .select("id,username,full_name,avatar_url").in("id", authorIds);
+  const [weights,{data:profiles,error:profileError}]=await Promise.all([
+    priority(authorIds),supabase.from("profiles").select("id,username,full_name,avatar_url").in("id",authorIds)
+  ])
+  const groups=new Map<string,any[]>()
+  for(const c of comments){
+    const key=c.parent_comment_id||"root"
+    const group=groups.get(key)||[]
+    group.push(c)
+    groups.set(key,group)
+  }
+  for(const rows of groups.values()){prioritize(rows,"author_id",weights);rows.reverse()}
+  comments.forEach((c,i)=>{comments[i]=groups.get(c.parent_comment_id||"root")!.pop()})
   if (profileError) throw profileError;
   const byId = new Map((profiles || []).map(profile => [profile.id, profile]));
   return comments.map(comment => ({ ...comment, author: byId.get(comment.author_id) ?? null }));

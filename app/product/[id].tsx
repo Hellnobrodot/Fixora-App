@@ -388,7 +388,7 @@ export default function ProductDetails() {
                   </Pressable>}
                 </View>
                 <ListingSummary details={product.listing_details}/>
-                {session?.user.id&&session.user.id===product.seller_id&&<Pressable onPress={()=>router.push(("/boost?id="+product.id) as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaSemi",color:colors.blue}}>Boost product</Text></Pressable>}
+                {session?.user.id&&session.user.id===product.seller_id&&<Pressable onPress={()=>router.push(("/boost?id="+product.id) as never)} style={{paddingVertical:10}}><Text style={{fontFamily:"JakartaSemi",color:colors.blue}}>Promote product</Text></Pressable>}
                 <PrivatePrice key={product.id+session?.user.id} product={product} uid={session?.user.id} ready={!!preference&&!!address} setup={setup}><Text style={styles.price}>{formattedPrice}</Text></PrivatePrice><WatchButton mode="tags" product={product.id} owner={product.seller_id}/>
               </View>
             </View>

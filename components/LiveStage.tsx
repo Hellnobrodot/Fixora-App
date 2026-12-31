@@ -688,6 +688,38 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                 {host ? (
                   <>
                     <Button
+                      label="Promote this Live"
+                      press={async () => {
+                        const { data } = await supabase.rpc("my_live_ad", {
+                          pass_id: pass.current,
+                        });
+                        if (!data)
+                          return Alert.alert("Live details unavailable");
+                        Alert.alert(
+                          "Promote until the stream ends",
+                          "Everyone · GH₵5 maximum for one day. Review required. Checkout is paused. No charge today.",
+                          [
+                            { text: "Cancel" },
+                            {
+                              text: "Submit for review",
+                              onPress: async () => {
+                                const result = await supabase.rpc("campaign", {
+                                  op: "create",
+                                  item: data,
+                                  duration: 1,
+                                  daily: 5,
+                                });
+                                Alert.alert(
+                                  result.error?.message ||
+                                    "Submitted for review",
+                                );
+                              },
+                            },
+                          ],
+                        );
+                      }}
+                    />
+                    <Button
                       label={
                         room.commenting
                           ? "Turn comments off"

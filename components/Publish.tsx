@@ -1,3 +1,6 @@
+import { generatedMetadata } from "../data/provenance";
+import { File as LocalAsset } from "expo-file-system";
+import { Buffer } from "buffer";
 import { NativeModules } from "react-native";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
@@ -75,12 +78,14 @@ export function Publish({
       const result = camera
         ? await Picker.launchCameraAsync({
             mediaTypes: video ? ["videos"] : ["images", "videos"],
+            exif: true,
             quality: 0.88,
           })
         : await Picker.launchImageLibraryAsync({
             mediaTypes: ["images", "videos"],
             allowsMultipleSelection: true,
             selectionLimit: 4 - files.length,
+            exif: true,
             quality: 0.88,
           });
       if (!result.canceled)
@@ -97,7 +102,30 @@ export function Publish({
         storyMedia(f.type === "video" ? "video" : "image", f),
       );
       const urls: string[] = [];
+      let generated = false;
       for (const [i, f] of files.entries()) {
+        generated ||= generatedMetadata(f.exif);
+        if (!generated)
+          try {
+            const handle = new LocalAsset(f.uri).open();
+            try {
+              const head = Buffer.from(handle.readBytes(65536)).toString(
+                "latin1",
+              );
+              generated = generatedMetadata(null, head);
+              if (!generated && handle.size && handle.size > 65536) {
+                handle.offset = handle.size - 65536;
+                generated = generatedMetadata(
+                  null,
+                  Buffer.from(handle.readBytes(65536)).toString("latin1"),
+                );
+              }
+            } finally {
+              handle.close();
+            }
+          } catch {
+            /* Some system picker providers allow upload only. */
+          }
         const m = media[i],
           file = await uploadMediaFromUri(
             "post-media",
@@ -107,7 +135,7 @@ export function Publish({
           );
         urls.push(getPublicMediaUrl("post-media", file.path));
       }
-      const text = (ai ? "AI content\n" : "") + body.trim();
+      const text = (ai || generated ? "AI generated\n" : "") + body.trim();
       await createPost(text, urls, {
         visibility: audience,
         comment_scope: scope,

@@ -1,12 +1,13 @@
+import {ChevronDown} from "lucide-react-native";
 import { useState, useCallback, useRef, useEffect } from "react";
-import { View, Text, Dimensions, AppState } from "react-native";
+import { View, Text, Dimensions, AppState, Alert } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../data/AuthContext";
 import { supabase } from "../supabase";
 import { Pressable } from "./TouchFeedback";
 import { MediaPreview } from "./MediaPreview";
 import { ui } from "./OrderKit";
-export function Sponsored() {
+export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
   const [ad, set] = useState<any>(),
     router = useRouter(),
     uid = useAuth().session?.user.id;
@@ -63,12 +64,19 @@ export function Sponsored() {
           void supabase
             .rpc("campaign", { op: "click", item: ad.boost })
             .then(() => {});
+          dismiss?.();
           router.push(
-            ((ad.kind === "Product"
-              ? "/product/"
-              : ad.kind === "Post"
-                ? "/community?post="
-                : "/lesson?id=") + ad.id) as never,
+            ((ad.kind === "Service"
+              ? "/services-manage?id="
+              : ad.kind === "Live"
+                ? "/community?live="
+                : ad.kind === "Announcement"
+                  ? "/profile/" + ad.owner_id + "?event="
+                  : ad.kind === "Product"
+                    ? "/product/"
+                    : ad.kind === "Post"
+                      ? "/community?post="
+                      : "/lesson?id=") + ad.id) as never,
           );
         }}
       >
@@ -81,7 +89,38 @@ export function Sponsored() {
           />
         )}
         <View style={{ flex: 1, gap: 6 }}>
-          <Text style={ui.meta}>Sponsored · {ad.kind}</Text>
+          <Text
+            onPress={(e) => {
+              e.stopPropagation();
+              Alert.alert(
+                "Sponsored · " + ad.kind,
+                "This advertiser paid for placement. Your ad preferences control area and interest matching.",
+                [
+                  {
+                    text: "Hide ad",
+                    onPress: async () => {
+                      set(null);
+                      await supabase.rpc("campaign", {
+                        op: "hide",
+                        item: ad.boost,
+                      });
+                    },
+                  },
+                  {
+                    text: "Ad settings",
+                    onPress: () => {
+                      dismiss?.();
+                      router.push("/boost" as never);
+                    },
+                  },
+                  { text: "Close" },
+                ],
+              );
+            }}
+            style={ui.meta}
+          >
+            Sponsored · {ad.kind} <ChevronDown size={14} color="#475569"/>
+          </Text>
           <Text style={ui.title} numberOfLines={2}>
             {ad.title}
           </Text>
