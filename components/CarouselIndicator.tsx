@@ -86,13 +86,13 @@ const styles = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: 10,
     borderRadius: 15,
-    backgroundColor: "rgba(12,16,22,.58)",
+
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
-  dot: { width: 6, height: 6, borderRadius: 4 },
+  dot: { borderWidth:0.5,borderColor:"#0005", width: 6, height: 6, borderRadius: 4 },
   inactiveDot: { backgroundColor: "rgba(255,255,255,.52)" },
   more: { color: "#fff", fontSize: 10, fontWeight: "700", marginHorizontal: 1 },
 });

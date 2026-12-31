@@ -893,12 +893,7 @@ export function PostCard({
               horizontal
               pagingEnabled
               style={{ height: mediaHeight }}
-              onScroll={(e) =>
-                setPreviewMediaIndex(
-                  Math.round(e.nativeEvent.contentOffset.x / width),
-                )
-              }
-              scrollEventThrottle={16}
+              nestedScrollEnabled directionalLockEnabled
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.postImageRow}

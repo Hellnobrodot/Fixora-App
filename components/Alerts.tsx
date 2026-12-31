@@ -1,4 +1,6 @@
+import {cachedActivity} from "../data/screenCache";
 import {allowBanner} from "../data/localPreferences"
+import {useUpdateReader} from "./UpdateReader";
 import { Image } from "./DeviceImage";
 import { useEffect, useState } from "react";
 import { Pressable } from "./TouchFeedback";
@@ -19,7 +21,7 @@ import { FilledIcon } from "./FilledIcon";
 export function Alerts() {
   const { session } = useAuth(),
     uid = session?.user.id,
-    router = useRouter(),
+    readUpdate=useUpdateReader(), router = useRouter(),
     insets = useSafeAreaInsets();
   const [notice, set] = useState<
     (Notice & { photo?: string; person?: string }) | null
@@ -27,7 +29,7 @@ export function Alerts() {
   function open(n: Notice) {
     set(null);
     void updateNotificationRead(n.id, true).catch(() => {});
-    router.push(target(n) as never);
+    if(target(n)==="/notifications")readUpdate(n);else router.push(target(n) as never);
   }
   useEffect(() => {
     set(null);
@@ -54,6 +56,7 @@ export function Alerts() {
           )
             return;
           const settings = await getMySettings().catch(() => null);
+          if(n.entity_type==="welcome") return;
           if (!live || !allowBanner(n.type,n.entity_type) || !showAlert(n, settings)) return;
           if (
             n.actor_id &&
@@ -108,6 +111,11 @@ export function Alerts() {
       const id = payload?.notificationId;
       if (typeof id !== "string" || id === last) return;
       last = id;
+      const cached = cachedActivity(uid,id);
+      if(live && cached){
+        void api?.clearLastNotificationResponseAsync();
+        return open(cached);
+      }
       const { data } = await supabase
         .from("notifications")
         .select("*")

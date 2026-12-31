@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import A, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import { Pressable } from "../components/TouchFeedback";
+import {useUpdateReader} from "../components/UpdateReader";
 import { Image } from "../components/DeviceImage";
 import { IconButton } from "../components/IconButton";
 import { Scene } from "../components/Scene";
@@ -82,14 +83,14 @@ function Avatar({ item, small = false }: { item: Row; small?: boolean }) {
         backgroundColor: "#eaf2ff",
       }}
     >
-      {item.photo ? (
+      {item.photo || item.item_image ? (
         <Image
-          source={{ uri: item.photo }}
+          source={{ uri: item.photo || item.item_image }}
           style={{ width: size, height: size, borderRadius: size / 2 }}
         />
       ) : (
         <Text style={[s.title, { color: colors.blue }]}>
-          {(item.person || item.handle || "F")[0]?.toUpperCase()}
+          {(item.person || item.handle || "B")[0]?.toUpperCase()}
         </Text>
       )}
       {!small && (
@@ -139,7 +140,7 @@ function Members({ item }: { item: Row }) {
   const [rows, set] = useState<Row[]>([]),
     [error, fail] = useState(false),
     [busy, lock] = useState(false),
-    router = useRouter();
+    readUpdate=useUpdateReader(), router = useRouter();
   async function more() {
     lock(true);
     fail(false);
@@ -172,11 +173,12 @@ function Members({ item }: { item: Row }) {
         <Pressable
           key={n.id}
           style={s.member}
-          onPress={() =>
+          onPress={() => {
+            if(target(n)==="/notifications" && !["like","follow","comment","reply","repost"].includes(n.type))return readUpdate(n);
             router.push(
               (n.actor_id && ["like","follow","comment","reply","repost"].includes(n.type) ? "/profile/" + n.actor_id : target(n)) as never,
             )
-          }
+          }}
         >
           <Avatar item={n} small />
           <View style={{ flex: 1 }}>
@@ -198,7 +200,7 @@ function Members({ item }: { item: Row }) {
         )
       )}
       {item.type !== "follow" && (
-        <Pressable onPress={() => router.push(target(item) as never)}>
+        <Pressable onPress={() => target(item)==="/notifications"?readUpdate(item):router.push(target(item) as never)}>
           <Text style={s.link}>
             Open{" "}
             {item.entity_type === "parcel" || item.entity_type === "sale"
@@ -213,7 +215,7 @@ function Members({ item }: { item: Row }) {
 }
 export default function Notifications() {
   const [rows, set, cached, uid] = useCachedRows<Row>("activity-v2"),
-    router = useRouter();
+    readUpdate=useUpdateReader(), router = useRouter();
   const [open, expand] = useState(""),
     [error, fail] = useState(""),
     [busy, lock] = useState(!cached),
@@ -363,6 +365,7 @@ export default function Notifications() {
               onPress={() => {
                 if (n.unread) void mark(n);
                 if (n.size > 1) expand(open === n.k ? "" : n.k);
+                else if(target(n)==="/notifications" && n.type!=="follow")readUpdate(n);
                 else
                   router.push(
                     (n.type === "follow" && n.actor_id

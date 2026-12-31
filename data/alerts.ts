@@ -53,6 +53,9 @@ export function target(n: Notice) {
   }
 }
 export function noticeTitle(n: Notice) {
+  if(n.entity_type==="welcome")return "Welcome to Brelap";
+  if(n.entity_type==="growth")return "Your audience is growing";
+  if(n.entity_type?.startsWith("promote_"))return "Promotion tip";
   if (n.entity_type?.startsWith("support_")) return "Order support";
   if (n.entity_type === "live") return "Live now";
   if (n.entity_type === "parcel") return "Package update";

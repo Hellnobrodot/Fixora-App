@@ -6,6 +6,7 @@ import {DialogHost} from "../components/Dialogs"
 import {Calls} from "../components/Calls";
 import {Heartbeat} from "../components/Activity"
 import {Offline} from "../components/Offline"
+import {UpdateReader} from "../components/UpdateReader"
 import {Alerts} from "../components/Alerts"
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -27,7 +28,7 @@ function Layout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <MenuProvider backHandler><AuthProvider><Calls>
+        <MenuProvider backHandler><AuthProvider><Calls><UpdateReader>
           <>
             <StatusBar style="dark" />
             <Stack
@@ -39,7 +40,7 @@ function Layout() {
             />
           <DeviceCheck/><Heartbeat/><Alerts/><Offline/>
           </>
-        </Calls></AuthProvider><DialogHost/></MenuProvider>
+        </UpdateReader></Calls></AuthProvider><DialogHost/></MenuProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

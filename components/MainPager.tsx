@@ -392,7 +392,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const [error, setError] = useState("");
   const sending=false; // Local enqueue is synchronous.
   function selectCached(id:string){
-    setMessages((threads.get(user+id)||[]).slice(-40))
+    setMessages((threads.has(user+id) ? threads.get(user+id)||[] : []).slice(-40))
     setError("")
     setSelected(id)
   }

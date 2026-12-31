@@ -60,3 +60,9 @@ export function useCachedRows<T>(name: string) {
   );
   return [rows ?? [], write, !!rows, uid] as const;
 }
+
+export function cachedActivity(uid:string,id:string) {
+  if (!uid || currentAccount() !== uid) return;
+  const rows = snapshots.get(uid + ":activity-v2") as import("./alerts").Notice[] | undefined;
+  return rows?.find(row => row.id === id && row.recipient_id === uid && row.type !== "message");
+}
