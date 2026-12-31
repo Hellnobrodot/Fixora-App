@@ -1,4 +1,4 @@
-import {ChevronDown} from "lucide-react-native";
+import { ChevronDown } from "lucide-react-native";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { View, Text, Dimensions, AppState, Alert } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -65,6 +65,13 @@ export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
             .rpc("campaign", { op: "click", item: ad.boost })
             .then(() => {});
           dismiss?.();
+          if (ad.objective === "Chat")
+            return router.push({
+              pathname: "/chat",
+              params: { messageTo: ad.owner_id },
+            });
+          if (ad.objective === "Profile")
+            return router.push(("/profile/" + ad.owner_id) as never);
           router.push(
             ((ad.kind === "Service"
               ? "/services-manage?id="
@@ -119,7 +126,16 @@ export function Sponsored({ dismiss }: { dismiss?: () => void } = {}) {
             }}
             style={ui.meta}
           >
-            Sponsored · {ad.kind} <ChevronDown size={14} color="#475569"/>
+            Sponsored · {ad.kind} <ChevronDown size={14} color="#475569" />
+          </Text>
+          <Text style={ui.accent}>
+            {ad.objective === "Chat"
+              ? "Send message"
+              : ad.objective === "Profile"
+                ? "View profile"
+                : ad.kind === "Live"
+                  ? "Join Live"
+                  : "View details"}
           </Text>
           <Text style={ui.title} numberOfLines={2}>
             {ad.title}

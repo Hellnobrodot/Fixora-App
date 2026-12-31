@@ -8,7 +8,7 @@ insert into public.profiles(id,role) values(u,'vendor') on conflict(id) do updat
 perform set_config('request.jwt.claim.sub',u::text,true);
 perform public.seller_card_metrics();
 insert into public.service_offers(id,owner_id,title,details,low,high) values(i,u,'Repair','Battery',10,20);
-b:=(public.campaign('create',i)->>'id')::uuid;
+b:=(public.submit_promotion(i,'Chat','Everyone','',3,5)->>'id')::uuid;
 perform public.campaign('mine');
 if public.campaign('discover') is not null or public.plan_quote('Plus','Yearly')<>480 or private.plan_weight(u)<>0 then raise exception 'unexpected';end if;
 event:=public.plan_live('Test',now()+interval '2 days',null,false);
@@ -30,7 +30,7 @@ update private.boosts set activated=now() where id=b;
 insert into auth.users(id,created_at,last_sign_in_at) values(i,now(),now());
 insert into public.profiles(id) values(i) on conflict do nothing;
 perform set_config('request.jwt.claim.sub',i::text,true);
-if (public.campaign('discover')->>'boost')::uuid is distinct from b then raise exception 'Missing sponsored';end if;
+if (public.campaign('discover')->>'objective') is distinct from 'Chat' or (public.campaign('discover')->>'boost')::uuid is distinct from b then raise exception 'Missing sponsored';end if;
 update public.service_offers set details='changed' where id=i;
 if public.campaign('discover') is not null then raise exception 'edited ad escaped review';end if;
 perform set_config('request.jwt.claim.sub',u::text,true);

@@ -132,7 +132,9 @@ type Props = {
   title: string;
   close: () => void;
 };
+import { Promotion } from "./Promotion";
 export function LiveStage({ roomId, host, title, close }: Props) {
+  const [promotion, promote] = useState<string>();
   const [local, setLocal] = useState<MediaStream>(),
     [remote, setRemote] = useState<Record<string, string | undefined>>({}),
     [front, flip] = useState(true),
@@ -553,6 +555,14 @@ export function LiveStage({ roomId, host, title, close }: Props) {
       }
     >
       <View style={{ flex: 1, backgroundColor: "#101322" }}>
+        {promotion && (
+          <Modal
+            animationType="slide"
+            onRequestClose={() => promote(undefined)}
+          >
+            <Promotion initial={promotion} close={() => promote(undefined)} />
+          </Modal>
+        )}
         <View style={[StyleSheet.absoluteFill, s.grid]}>
           {!room && local && (
             <RTCView
@@ -695,28 +705,7 @@ export function LiveStage({ roomId, host, title, close }: Props) {
                         });
                         if (!data)
                           return Alert.alert("Live details unavailable");
-                        Alert.alert(
-                          "Promote until the stream ends",
-                          "Everyone · GH₵5 maximum for one day. Review required. Checkout is paused. No charge today.",
-                          [
-                            { text: "Cancel" },
-                            {
-                              text: "Submit for review",
-                              onPress: async () => {
-                                const result = await supabase.rpc("campaign", {
-                                  op: "create",
-                                  item: data,
-                                  duration: 1,
-                                  daily: 5,
-                                });
-                                Alert.alert(
-                                  result.error?.message ||
-                                    "Submitted for review",
-                                );
-                              },
-                            },
-                          ],
-                        );
+                        promote(data);
                       }}
                     />
                     <Button
