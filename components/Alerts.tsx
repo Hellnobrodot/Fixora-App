@@ -94,7 +94,7 @@ export function Alerts() {
         if(live && AppState.currentState==="active") retry=setTimeout(refreshPhone,registrationDelay(attempts++));
       } finally { running=false; }
     };
-    retry=setTimeout(refreshPhone,Math.random()*4500);
+    void refreshPhone();
     const resume=AppState.addEventListener("change", state=>{
       if(state==="active" && Date.now()-registeredAt>300000) void refreshPhone();
     });

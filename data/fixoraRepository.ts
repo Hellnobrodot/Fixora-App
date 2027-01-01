@@ -787,9 +787,17 @@ export async function listMyConversations(){
 async function fetchInbox(user_id:string) {
   const {data,error}=await supabase.rpc("fixora_inbox");
   if(error)throw error;
-  const rows=await Promise.all(data.map(async (item:any)=>{
+  const previous=new Map((inbox.get(user_id)||[]).map(row=>[row.id,row.last_message]));
+  const rows=await Promise.all((data||[]).filter((item:any)=>item?.id).map(async (item:any)=>{
     const m=item.last_message;
     if(m?.body){
+      const cached=previous.get(item.id);
+      if(cached?.envelope===m.body && cached.sender_id===m.sender_id && typeof cached.body==="string" && !cached.body.startsWith("🔒")){
+        m.envelope=m.body;
+        m.body=cached.body;
+        return item;
+      }
+      m.envelope=m.body;
       m.body=await decodeBody(item.id,m);
       if(item.unread_count && m.sender_id!==user_id && !m.body.startsWith("🔒")) void receipt(item.id,m.created_at,false);
       m.body=messagePreview(m.body);

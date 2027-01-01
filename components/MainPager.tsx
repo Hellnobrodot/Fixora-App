@@ -113,7 +113,6 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
   const [pageWidth, setPageWidth] = useState(0);
   const [activePageIndex, setActivePageIndex] = useState(initialIndex);
   const [visitedPages, setVisitedPages] = useState<Set<number>>(() => new Set([initialIndex]));
-  useEffect(()=>{const warm=[1,3,2].map((i,n)=>setTimeout(()=>setVisitedPages(prev=>prev.has(i)?prev:new Set([...prev,i])),500+n*550));return ()=>warm.forEach(clearTimeout)},[])
   const pageProgress = useRef(new Animated.Value(initialIndex)).current;
   const pageIndex = useRef(initialIndex);
   const pageFade=useRef(new Animated.Value(1)).current;
@@ -363,7 +362,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   })).current
   const prefs=usePreferences();const pins=usePinChoice(user,"chat"),msgPins=usePinChoice(user,"message:"+selected); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
   useEffect(()=>{setConversations(inbox.get(user)||[])},[user]);
-  const [messages,setMessages]=useState<any[]>(()=>(threads.get(user+initialSelected)||[]).slice(-40));
+  const [messages,setMessages]=useState<any[]>(()=>initialSelected?(threads.get(user+initialSelected)||[]).slice(-20):[]);
   const [earlier,showEarlier]=useState(false);
   const [loadingOlder,older]=useState(false);
   const expanded=useRef(false);
@@ -398,7 +397,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const [error, setError] = useState("");
   const sending=false; // Local enqueue is synchronous.
   function selectCached(id:string){
-    setMessages((threads.has(user+id) ? threads.get(user+id)||[] : []).slice(-40))
+    setMessages((threads.has(user+id) ? threads.get(user+id)||[] : []).slice(-20))
     setError("")
     setSelected(id)
   }
@@ -439,17 +438,23 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     }
   }, [initialSelected]);
   useEffect(() => {
-    void loadConversations();
-    const unsubscribe = subscribeMyConversationMessages(() => { void loadConversations(); });
-    return unsubscribe;
-  }, []);
+    let timer=setTimeout(()=>void loadConversations(), inbox.has(user)?250:0);
+    const unsubscribe=subscribeMyConversationMessages(()=>{clearTimeout(timer);timer=setTimeout(()=>void loadConversations(),120)});
+    return ()=>{clearTimeout(timer);unsubscribe()};
+  }, [user]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => messagesScroll.current?.scrollToEnd({ animated: false }));
     return () => cancelAnimationFrame(frame);
   }, [messages[messages.length-1]?.id, selected]);
   useEffect(() => {
     if(!selected)setMessages([]);
-    else if(!expanded.current)setMessages((threads.get(user+selected)||[]).slice(-40));
+    else if(!expanded.current){
+      requestAnimationFrame(()=>{if(currentThread.current===selected){
+        const recent=threads.get(user+selected)||[];
+        if(recent.length)setMessages(recent.slice(-40));
+      }});
+      // A switch to another thread invalidates the scheduled cache read.
+    }
     setError("");
     if(!selected||!foreground||!focused)return;
     let live=true,version=0;
@@ -511,7 +516,8 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     }
   }),[user])
   const outgoing=queued(user).filter(m=>!m.epoch)
-  const visibleMessages=outgoing.length?[...messages,...outgoing.filter(q=>q.conversation_id===selected&&!messages.some(m=>m.id===q.id))]:messages
+  const rawMessages=outgoing.length?[...messages,...outgoing.filter(q=>q.conversation_id===selected&&!messages.some(m=>m.id===q.id))]:messages
+  const visibleMessages=rawMessages.filter(m=>m?.id).map(m=>typeof m.body==="string"?m:{...m,body:""});
   const sendMessage = async (body:string) => {
     if(!selected||!body||sending||currentThread.current!==selected)return false;
     try{setError("");nearBottom.current=true;enqueue(user,selected,body);return true}
@@ -661,6 +667,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const feedPrefs=usePreferences(),playFeed=feedPrefs.autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
   const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
   const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
+  const [renderLimit,showMorePosts]=useState(12);
   const [initialFeed,waitingFeed]=useState(true);
   const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
   const loadPage=useCallback(async(reset=false)=>{
@@ -694,7 +701,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     }catch{if(ticket===epoch.current)markOffline(true)}
     finally{if(ticket===epoch.current){fetching.current=false;waitingFeed(false)}}
   },[cacheKey])
-  useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.slice(0,200))}}).catch(()=>{})
+  useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.filter(x=>x?.id && (!x.body||typeof x.body==="string")).slice(0,200))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
   useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
   const [story, setStory] = useState<CommunityStory | null>(null);
@@ -722,7 +729,10 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   }, [communityIsActive,followingOnly,session?.user.id]);
   const feedList=useRef<ScrollView>(null)
   useEffect(()=>onPostDeleted(id=>setFeedRows(old=>old.filter(r=>r.id!==id))),[])
-  const [feedRows, setFeedRows] = useState<any[]>(()=>read<any[]>(cacheKey)||[]);
+  const [feedRows, setFeedRows] = useState<any[]>(()=>{
+    const saved=read<any[]>(cacheKey);
+    return Array.isArray(saved)?saved.filter(x=>x?.id && (!x.body||typeof x.body==="string")):[];
+  });
   useEffect(()=>{if(feedRows.length||cursor.current!==0)saveSnapshot(cacheKey,feedRows.filter(r=>r.visibility==="public").slice(0,200),session?.user.id)},[cacheKey,feedRows])
   useEffect(()=>{const id=setInterval(()=>setStories(old=>old.filter((s:any)=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))),30000);return ()=>clearInterval(id)},[])
   useEffect(()=>{if(cursor.current!==0&&!offline)void Store.setItem(cacheKey,JSON.stringify(feedRows.filter(r=>r.visibility==="public").slice(0,200))).catch(()=>{})},[feedRows,cacheKey,offline])
@@ -790,7 +800,10 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const handleCommunityScroll = (event: any) => {
     onScroll(event);
     const {contentSize,contentOffset,layoutMeasurement}=event.nativeEvent
-    if(!offline&&contentSize.height-contentOffset.y-layoutMeasurement.height<750)void loadPage()
+    if(contentSize.height-contentOffset.y-layoutMeasurement.height<750){
+      if(renderLimit<matchingPosts.length)showMorePosts(n=>n+12);
+      else if(!offline)void loadPage()
+    }
     const nextY = Math.max(0, event.nativeEvent.contentOffset.y);
     feedScrollY.current = nextY; feedViewportHeight.current=event.nativeEvent.layoutMeasurement.height;
     checkVisiblePostViews();
@@ -849,6 +862,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   useEffect(() => {
     if (!messageTo||!session||messageTo===session.user.id) return;
     let active = true;
+    const cachedId=inbox.get(session.user.id)?.find(item=>item.other_user?.id===messageTo)?.id;
+    if(cachedId){setInitialMessageRecipient(cachedId);setMessagesOpen(true);return}
     getOrCreateConversation(messageTo).then(conversationId => {
       if (!active) return;
       setInitialMessageRecipient(conversationId);
@@ -893,8 +908,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     verified: Boolean(post.is_verified),
     editedAt:post.edited_at,createdAt: post.created_at,
     text: post.body || "",
-    image: post.media_urls?.[0] || "",
-    images: Array.isArray(post.media_urls) && post.media_urls.length ? [...new Set<string>(post.media_urls.filter(Boolean))] : post.image_url ? [post.image_url] : [],
+    image: typeof post.media_urls?.[0]==="string"?post.media_urls[0]:"",
+    images: Array.isArray(post.media_urls) && post.media_urls.length ? [...new Set<string>(post.media_urls.filter((uri:unknown)=>typeof uri==="string"&&uri))] : post.image_url ? [post.image_url] : [],
     likes: String(post.like_count ?? 0),
     comments: String(post.comment_count ?? 0),
     reposts: String(post.repost_count ?? 0),
@@ -905,7 +920,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     initialComments: [] as string[],
   }));
   const query = searchText.trim().toLowerCase();
-  const visiblePosts = (entry.post?[...posts].sort((a,b)=>Number(b.id===entry.post)-Number(a.id===entry.post)):posts).filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => value.toLowerCase().includes(query)));
+  const matchingPosts = (entry.post?[...posts].sort((a,b)=>Number(b.id===entry.post)-Number(a.id===entry.post)):posts).filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => String(value).toLowerCase().includes(query)));
+  const visiblePosts=matchingPosts.slice(0,renderLimit);
   const videoIds = new Set<string>(visiblePosts
     .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
     .map(post => post.id));
@@ -930,18 +946,18 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       <View style={feedStyles.tabs}><Animated.View style={{position:"absolute",bottom:0,left:10,height:3,width:68,backgroundColor:colors.blue,borderRadius:2,transform:[{translateX:feedProgress.interpolate({inputRange:[0,1],outputRange:[0,94]})},{scaleX:feedProgress.interpolate({inputRange:[0,.5,1],outputRange:[1,1.6,1]})}]}}/>{["For You","Following"].map((label,i)=><Pressable key={label} style={{width:88,alignItems:"center"}} accessibilityRole="tab" accessibilityState={{selected:followingOnly===Boolean(i)}} onPress={()=>{Animated.spring(feedProgress,{toValue:i,damping:20,stiffness:175,useNativeDriver:true}).start();setFollowingOnly(Boolean(i))}} hitSlop={8}><Text style={[feedStyles.tab,followingOnly===Boolean(i)&&feedStyles.active]}>{label}</Text></Pressable>)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={feedStyles.stories}>
         <Pressable onPress={()=>setStoryPickerOpen(true)} style={({ pressed }) => [feedStyles.storyTile, feedStyles.createStory, pressed && feedStyles.pressed]}><View style={feedStyles.createStoryTop}><View style={feedStyles.createAvatar}><Ionicons name="image-outline" size={27} color={colors.muted} /></View><View style={feedStyles.plus}><Ionicons name="add" size={21} color="#fff" /></View></View><Text style={feedStyles.createText}>Create story</Text></Pressable>
-        <LiveRooms/>
+        <ContentBoundary label="live rooms"><LiveRooms/></ContentBoundary>
         {storyTiles.map(tile => <ContentBoundary label="this story" key={tile.author_id || tile.id}><StoryTile story={tile} onPress={() => setStory(tile)} /></ContentBoundary>)}
       </ScrollView>
       {initialFeed && !feedRows.length && <ContentSkeleton kind="cards" count={2}/>}
       {!initialFeed && followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
-        return <Fragment key={post.id}><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
+        return <Fragment key={post.id}><ContentBoundary label="this post"><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
           onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
           mediaPlaybackActive={playFeed && communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyPickerOpen)}
-           />
+           /></ContentBoundary>
            {index===Math.min(1,visiblePosts.length-1)&&!query&&!followingOnly&&<><Reels posts={visiblePosts} open={(id,index,uri)=>{recordPostViewOnce(id,"reels");openPostMedia(id,index,uri)}} active={communityIsActive&&!story&&!mediaViewer&&!messagesOpen&&!composeOpen}/><MarketHighlights/><Suggestions/></>}
            </Fragment>;
       })}

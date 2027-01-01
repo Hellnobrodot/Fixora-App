@@ -1,4 +1,4 @@
-import { compact } from "./pushPreview";
+import { compact, enablePreviews } from "./pushPreview";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { AppState, NativeModules, Platform } from "react-native";
@@ -20,24 +20,26 @@ export function nativePush(): typeof import("expo-notifications") | null {
     return null;
   return require("expo-notifications");
 }
-const registrations=new Map<string,Promise<boolean>>();
+const registrations = new Map<string, Promise<boolean>>();
 export function registerPush(uid: string, ask = false) {
-  const key=uid+":"+generation;
-  const current=registrations.get(key);
-  if(current)return current;
-  const work=timedRegistration(uid,ask).finally(()=>registrations.delete(key));
-  registrations.set(key,work);
+  const key = uid + ":" + generation;
+  const current = registrations.get(key);
+  if (current) return current;
+  const work = timedRegistration(uid, ask).finally(() =>
+    registrations.delete(key),
+  );
+  registrations.set(key, work);
   return work;
 }
-async function timedRegistration(uid:string,ask:boolean) {
-  let expired=false;
+async function timedRegistration(uid: string, ask: boolean) {
+  let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      register(uid, ask,()=>expired),
+      register(uid, ask, () => expired),
       new Promise<boolean>((_, reject) => {
         timer = setTimeout(() => {
-          expired=true;
+          expired = true;
           reject(
             new Error("Notification registration timed out. Please retry."),
           );
@@ -48,7 +50,7 @@ async function timedRegistration(uid:string,ask:boolean) {
     clearTimeout(timer);
   }
 }
-async function register(uid: string, ask: boolean, expired:()=>boolean) {
+async function register(uid: string, ask: boolean, expired: () => boolean) {
   const start = generation;
   const api = nativePush();
   if (!api) return false;
@@ -60,8 +62,8 @@ async function register(uid: string, ask: boolean, expired:()=>boolean) {
           AppState.currentState !== "active" ||
           !!n.request.content.data?.callId;
         return {
-          shouldShowBanner: ring,
-          shouldShowList: ring,
+          shouldShowBanner: true,
+          shouldShowList: true,
           shouldPlaySound: ring,
           shouldSetBadge: false,
         };
@@ -113,12 +115,12 @@ async function register(uid: string, ask: boolean, expired:()=>boolean) {
   ).data;
   if ((await supabase.auth.getSession()).data.session?.user.id !== uid)
     return false;
-  // Deliver a generic alert via Android even when the JS process is stopped.
-  const preview = false;
+  // Only advertise on-device previews after the native task is ready.
+  const preview = await enablePreviews(api).catch(() => false);
   if (start !== generation) return false;
   const prior = token || (await Storage.getItem(registrationKey));
   if (start !== generation) return false;
-  if(expired())return false;
+  if (expired()) return false;
   const { error } = await supabase.rpc("fixora_register_phone", {
     device_token: value,
     compact,
@@ -140,14 +142,6 @@ async function register(uid: string, ask: boolean, expired:()=>boolean) {
       enabled: false,
     });
   return true;
-}
-export async function testPhoneAlert(uid: string) {
-  if (!(await registerPush(uid, true))) return "settings";
-  const { data, error } = await supabase.rpc("test_phone_alert", {
-    device_token: token,
-  });
-  if (error) throw error;
-  return data ? "sent" : "wait";
 }
 export async function unregisterPush() {
   generation++;
