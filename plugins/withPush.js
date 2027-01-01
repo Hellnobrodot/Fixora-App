@@ -29,10 +29,25 @@ module.exports=config=>withDangerousMod(config,['android',async mod=>{
     } else null
     builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
     if (callId.isNotEmpty()) {
+      // Existing notification channels cannot change their sound after installation.
+      if (Build.VERSION.SDK_INT >= 26) {
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val old = manager.getNotificationChannel("incoming-calls")
+        if (old == null || (old.importance >= 4 && old.sound == Settings.System.DEFAULT_NOTIFICATION_URI)) {
+          val channel = android.app.NotificationChannel("brelap-voice-v2","Brelap calls",android.app.NotificationManager.IMPORTANCE_HIGH)
+          val attrs = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+          channel.setSound(Settings.System.DEFAULT_RINGTONE_URI,attrs)
+          channel.enableVibration(old?.shouldVibrate() ?: true)
+          manager.createNotificationChannel(channel)
+          builder.setChannelId(channel.id)
+        }
+      }
       val caller = androidx.core.app.Person.Builder().setName(content.title ?: "Brelap caller").setImportant(true)
       face?.let { caller.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) }
       fun intentFor(id:String,label:String) = createNotificationResponseIntent(context, notification, NotificationAction(id,label,true))
-      builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(caller.build(),intentFor("fxDecline","Decline"),intentFor("fxAnswer","Answer")).setIsVideo(fx?.optBoolean("video") == true))
+      builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(caller.build(),intentFor("fxDecline","Reject"),intentFor("fxAnswer","Answer")).setIsVideo(fx?.optBoolean("video") == true))
       builder.setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
       builder.setTimeoutAfter(((fx?.optLong("expiresAt") ?: 0L)-System.currentTimeMillis()).coerceIn(1000L,40000L))
       builder.extras.putString("fixoraCallId",callId)

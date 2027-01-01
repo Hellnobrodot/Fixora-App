@@ -99,8 +99,8 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
       { identifier: "fxAnswer", buttonTitle: "Answer" },
     ]),
   ]).catch(() => console.warn("Notification actions unavailable"));
-  let { granted, status } = await api.getPermissionsAsync();
-  if (!granted && (ask || status === "undetermined"))
+  let { granted, canAskAgain } = await api.getPermissionsAsync();
+  if (!granted && ask && canAskAgain)
     granted = (await api.requestPermissionsAsync()).granted;
   if (!granted) {
     await unregisterPush();

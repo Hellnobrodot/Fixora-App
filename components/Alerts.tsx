@@ -1,3 +1,4 @@
+import {tapData} from "../data/notificationTap";
 import {registrationDelay} from "../data/registrationDelay";
 import {cachedActivity} from "../data/screenCache";
 import {allowBanner} from "../data/localPreferences"
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Pressable } from "./TouchFeedback";
 import { AppState, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRootNavigationState, useRouter } from "expo-router";
 import A, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
@@ -22,6 +23,7 @@ import { FilledIcon } from "./FilledIcon";
 export function Alerts() {
   const { session } = useAuth(),
     uid = session?.user.id,
+    ready = !!useRootNavigationState()?.key,
     readUpdate=useUpdateReader(), router = useRouter(),
     insets = useSafeAreaInsets();
   const [notice, set] = useState<
@@ -34,7 +36,7 @@ export function Alerts() {
   }
   useEffect(() => {
     set(null);
-    if (!uid) return;
+    if (!uid || !ready) return;
     let live = true;
     const channel = supabase
       .channel("activity-" + uid)
@@ -96,13 +98,17 @@ export function Alerts() {
     };
     void refreshPhone();
     const resume=AppState.addEventListener("change", state=>{
-      if(state==="active" && Date.now()-registeredAt>300000) void refreshPhone();
+      if(state==="active") {
+        void api?.getLastNotificationResponseAsync().then(handle).catch(()=>{});
+        if(Date.now()-registeredAt>300000) void refreshPhone();
+      }
     });
     let last = "";
     const handle = async (
       r: import("expo-notifications").NotificationResponse | null,
     ) => {
-      const payload = r?.notification.request.content.data;
+      if(!live || !r)return;
+      const payload = tapData(r);
       if (live && payload?.recipient === uid && typeof payload.room === "string" && /^[0-9a-f-]{36}$/.test(payload.room)) {
         if(last === r?.notification.request.identifier) return;
         last = r!.notification.request.identifier;
@@ -114,7 +120,7 @@ export function Alerts() {
       if (typeof id !== "string" || id === last) return;
       last = id;
       const cached = cachedActivity(uid,id);
-      if(live && cached){
+      if(live && cached && !r.actionIdentifier?.startsWith("fx")){
         void api?.clearLastNotificationResponseAsync();
         return open(cached);
       }
@@ -149,6 +155,9 @@ export function Alerts() {
           return;
         }
         open(data);
+      } else if(live) {
+        last="";
+        router.push("/notifications");
       }
     };
     const taps = api?.addNotificationResponseReceivedListener(handle);
@@ -168,7 +177,7 @@ export function Alerts() {
       refresh?.remove();
       void supabase.removeChannel(channel);
     };
-  }, [uid]);
+  }, [uid,ready]);
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => set(null), 4800);

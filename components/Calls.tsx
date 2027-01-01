@@ -1,3 +1,6 @@
+import {tapData} from "../data/notificationTap";
+import {useRouter} from "expo-router";
+import { PermissionSheet } from "./PermissionSheet";
 import { nativePush } from "../data/push";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
@@ -11,12 +14,10 @@ import React, {
 } from "react";
 import {
   AppState,
-  Animated,
-  PanResponder,
-  useWindowDimensions,
+  Platform,
   Modal,
   Text,
-  Vibration,
+
   View,
   StyleSheet,
 } from "react-native";
@@ -45,6 +46,7 @@ type Peer = {
 const Dial = createContext<(peer: Peer, video: boolean) => void>(() => {});
 export const useDial = () => useContext(Dial);
 export function Calls({ children }: React.PropsWithChildren) {
+  const router = useRouter();
   const uid = useAuth().session?.user.id;
   const [call, set] = useState<Call | null>(null),
     [peer, identify] = useState<Peer>(),
@@ -140,22 +142,43 @@ export function Calls({ children }: React.PropsWithChildren) {
     check();
     // A notification is only a wake-up hint. Recheck the signed-in callee and expiry.
     const api = nativePush();
-    const handle = (response: import("expo-notifications").NotificationResponse | null) => {
-      const id = response?.notification.request.content.data.callId;
+    let lastTap="";
+    const handle = async (response: import("expo-notifications").NotificationResponse | null) => {
+      const id = tapData(response).callId;
       if (!live || typeof id !== "string" || !response) return;
       const action = response.actionIdentifier;
+      if(lastTap===id+action)return;
+      lastTap=id+action;
+      const {data,error}=await supabase.from("fixora_calls").select("*").eq("id",id).eq("callee",uid).maybeSingle();
+      if(!live)return;
+      if(error){lastTap="";check();return}
+      if(!data)return;
+      if(data.state!=="ringing" || Date.parse(data.created_at)+45000<=Date.now()){
+        void api?.clearLastNotificationResponseAsync();
+        if(!active.current && action!=="fxDecline")
+          router.push(("/chat?messageTo="+data.caller) as never);
+        return;
+      }
+      update(data);
       if (action === "fxAnswer" || action === "fxDecline")
         request({id,accept:action === "fxAnswer"});
       void api?.dismissNotificationAsync(response.notification.request.identifier).catch(()=>{});
       void api?.clearLastNotificationResponseAsync();
       check();
     };
+    const incoming = api?.addNotificationReceivedListener(n => {
+      if (n.request.content.data?.callId) check();
+    });
     const tap = api?.addNotificationResponseReceivedListener(handle);
     if(api) void api.getLastNotificationResponseAsync().then(handle).catch(()=>{});
-    const sub = AppState.addEventListener("change", check);
+    const sub = AppState.addEventListener("change",state=>{
+      check(state);
+      if(state==="active")void api?.getLastNotificationResponseAsync().then(handle).catch(()=>{});
+    });
     return () => {
       live = false;
       sub.remove();
+      incoming?.remove();
       tap?.remove();
       void supabase.removeChannel(ch);
     };
@@ -182,7 +205,12 @@ export function Calls({ children }: React.PropsWithChildren) {
   const outgoing = call?.caller === uid;
   useEffect(() => {
     if (!call || call.state !== "ringing") return;
-    if (!outgoing) Vibration.vibrate([0, 400, 250, 400, 1300], true);
+    // Keep media setup separate so accepting a call never restarts its tone.
+    const audio = Platform.OS === "android" && require("react-native").NativeModules.InCallManager
+      ? require("react-native-incall-manager").default : null;
+    const remaining = Math.max(1, Math.ceil((Date.parse(call.created_at)+45000-Date.now())/1000));
+    if (outgoing) audio?.startRingback("_DTMF_");
+    else audio?.startRingtone("_DEFAULT_", [0,600,350,600,1450], "default", remaining);
     const poll = setInterval(() => {
       void supabase
         .from("fixora_calls")
@@ -209,8 +237,9 @@ export function Calls({ children }: React.PropsWithChildren) {
     return () => {
       clearInterval(poll);
       clearTimeout(timer);
-      if (!outgoing) {
-        Vibration.cancel();
+      if (outgoing) audio?.stopRingback();
+      else {
+        audio?.stopRingtone();
         const api=nativePush();
         if(api) void api.getPresentedNotificationsAsync().then(list=>Promise.all(list
           .filter(n=>n.request.content.data?.callId===call.id)
@@ -250,6 +279,7 @@ export function Calls({ children }: React.PropsWithChildren) {
   return (
     <Dial.Provider value={dial}>
       {children}
+      {uid && <PermissionSheet key={uid} uid={uid} calling={!!call}/>}
       {call && (
         <Modal
           animationType="slide"
@@ -301,7 +331,7 @@ export function Calls({ children }: React.PropsWithChildren) {
                     ? call.video
                       ? "Video call"
                       : "Voice call"
-                    : "The caller can invite up to four guests"}
+                    : "Incoming call"}
               </Text>
               {!outgoing && call.video && (
                 <Pressable
@@ -323,27 +353,19 @@ export function Calls({ children }: React.PropsWithChildren) {
                   <Text style={s.decline}>Join audio only</Text>
                 </Pressable>
               )}
-              {!outgoing && (
-                <Slide
-                  pending={pending}
-                  video={call.video}
-                  answer={() => answer(true)}
-                />
-              )}
-              <Pressable
-                accessibilityLabel={outgoing ? "Cancel call" : "Decline"}
-                disabled={pending}
-                style={s.end}
-                onPress={() => answer(false)}
-              >
-                <Ionicons
-                  name="call"
-                  size={24}
-                  color="white"
-                  style={{ transform: [{ rotate: "135deg" }] }}
-                />
-                <Text style={s.decline}>{outgoing ? "Cancel" : "Decline"}</Text>
-              </Pressable>
+              <View style={s.actions}>
+                {(outgoing ? [false] : [false,true]).map(accept => {
+                  const label = outgoing ? "Cancel" : accept ? "Answer" : "Reject";
+                  return <Pressable key={label} accessibilityRole="button" accessibilityLabel={label}
+                    disabled={pending} style={s.control} onPress={() => answer(accept)}>
+                    <View style={[s.circle,{backgroundColor:accept ? "#12b86a" : "#ed364d"}]}>
+                      <Ionicons name={accept && call.video ? "videocam" : "call"} size={32}
+                        color="white" style={accept ? undefined : {transform:[{rotate:"135deg"}]}}/>
+                    </View>
+                    <Text style={s.decline}>{label}</Text>
+                  </Pressable>
+                })}
+              </View>
             </View>
           )}
         </Modal>
@@ -352,68 +374,10 @@ export function Calls({ children }: React.PropsWithChildren) {
   );
 }
 
-function Slide({
-  answer,
-  pending,
-  video,
-}: {
-  answer: () => void;
-  pending: boolean;
-  video: boolean;
-}) {
-  const offset = useRef(new Animated.Value(0)).current;
-  const width = Math.min(useWindowDimensions().width - 48, 370);
-  const travel = width - 64;
-  function reset() {
-    Animated.spring(offset, { toValue: 0, useNativeDriver: true }).start();
-  }
-  const responder = React.useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !pending,
-        onPanResponderMove: (_, g) =>
-          offset.setValue(Math.min(travel, Math.max(0, g.dx))),
-        onPanResponderRelease: (_, g) => {
-          if (g.dx >= travel * 0.72) {
-            offset.setValue(travel);
-            answer();
-          } else reset();
-        },
-        onPanResponderTerminate: reset,
-      }),
-    [pending, travel, answer],
-  );
-  return (
-    <View
-      style={[s.track, { width }]}
-      accessible
-      accessibilityLabel="Answer call"
-      accessibilityRole="button"
-      accessibilityActions={[{ name: "activate" }]}
-      onAccessibilityAction={() => {
-        if (!pending) answer();
-      }}
-    >
-      <Text style={s.decline}>
-        {pending ? "Connecting…" : "Slide to answer   ››"}
-      </Text>
-      <Animated.View
-        {...responder.panHandlers}
-        style={[s.thumb, { transform: [{ translateX: offset }] }]}
-      >
-        <Ionicons
-          name={video ? "videocam" : "call"}
-          size={26}
-          color="#139d63"
-        />
-      </Animated.View>
-    </View>
-  );
-}
 const s = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#16132c",
+    backgroundColor: "#101a32",
     paddingTop: 64,
     paddingBottom: 34,
     paddingHorizontal: 24,
@@ -441,31 +405,8 @@ const s = StyleSheet.create({
     overflow: "hidden",
     borderRadius: 38,
   },
-  track: {
-    height: 64,
-    borderRadius: 34,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#37314d",
-  },
-  thumb: {
-    position: "absolute",
-    left: 5,
-    width: 54,
-    height: 54,
-    borderRadius: 30,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "white",
-  },
-  end: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    backgroundColor: "#d93c54",
-    borderRadius: 32,
-  },
+  actions: {flexDirection:"row",width:"100%",maxWidth:380,justifyContent:"space-around"},
+  control: {alignItems:"center",gap:10,padding:6},
+  circle: {width:74,height:74,borderRadius:37,alignItems:"center",justifyContent:"center"},
   decline: { color: "white", fontSize: 15, fontFamily: "JakartaSemi" },
 });

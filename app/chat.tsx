@@ -10,17 +10,18 @@ import { MessagesPage } from "../components/MainPager";
 import { getOrCreateConversation } from "../data/fixoraRepository";
 import { ChatWallpaper } from "../components/ChatWallpaper";
 export default function Chat() {
-  const { messageTo } = useLocalSearchParams<{ messageTo: string }>();
+  const { messageTo, thread } = useLocalSearchParams<{ messageTo: string; thread?:string }>();
+  const threadId = typeof thread==="string" && /^[a-f0-9-]{36}$/i.test(thread) ? thread : "";
   const uid = useAuth().session?.user.id || "";
   const peer =
     typeof messageTo === "string" ? messageTo.trim().toLowerCase() : "";
-  return <DirectChat key={uid + ":" + peer} uid={uid} messageTo={peer} />;
+  return <DirectChat key={uid + ":" + peer + threadId} thread={threadId} uid={uid} messageTo={peer} />;
 }
 
-function DirectChat({ uid, messageTo }: { uid: string; messageTo: string }) {
+function DirectChat({ uid, messageTo,thread }: {thread:string; uid: string; messageTo: string }) {
   const router = useRouter();
-  const unavailable = !messageTo || uid === messageTo;
-  const cached =
+  const unavailable = !thread && (!messageTo || uid === messageTo);
+  const cached = thread ||
     inbox.get(uid)?.find((m) => m.other_user?.id === messageTo)?.id || "";
   const [id, set] = useState(cached),
     [error, fail] = useState(false),
@@ -51,7 +52,7 @@ function DirectChat({ uid, messageTo }: { uid: string; messageTo: string }) {
           <MessagesPage
             direct
             initialSelected={id}
-            onClose={() => router.back()}
+            onClose={() => router.canGoBack()?router.back():router.replace("/")}
             onOpenProfile={(uid) => router.push(("/profile/" + uid) as never)}
             onUnreadCountChange={() => {}}
           />

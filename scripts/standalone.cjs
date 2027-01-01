@@ -4,7 +4,7 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!key?.startsWith("sb_publishable_"))
   throw Error("Missing mobile publishable key");
 config.expo.android.package = "com.fixora.standalone";
-config.expo.android.versionCode = 6;
+config.expo.android.versionCode = 7;
 config.expo.scheme = "fixora-standalone";
 config.expo.runtimeVersion = "fixora-android-6";
 config.expo.updates = {

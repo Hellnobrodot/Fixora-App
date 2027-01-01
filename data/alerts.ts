@@ -20,7 +20,7 @@ export function target(n: Notice) {
     case "support_delivery":
       return "/report-order?kind=" + n.entity_type.slice(8) + "&id=" + id;
     case "conversation":
-      return "/community?conversation=" + id;
+      return id ? "/chat?thread=" + id : "/notifications";
     case "repair":
       return !id && n.message === "New repair request"
         ? "/repairer/dashboard"

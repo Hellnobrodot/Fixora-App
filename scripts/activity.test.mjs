@@ -28,7 +28,7 @@ test("a product with no brand only enters matching filters", () => {
 test("repair, sale and conversation alerts open the corresponding destinations", () => {
   assert.equal(
     target({ entity_type: "conversation", entity_id: "c" }),
-    "/community?conversation=c",
+    "/chat?thread=c",
   );
   assert.equal(
     target({ entity_type: "repair", message: "New repair request" }),
@@ -65,3 +65,11 @@ test('order support notices open the matching case history',()=>{
  for(const kind of ['repair','order','delivery'])assert.equal(target({entity_type:'support_'+kind,entity_id:'id'}),'/report-order?kind='+kind+'&id=id')
 })
 test("offer alerts open the offer inbox",()=>assert.equal(target({entity_type:"best_offer",entity_id:"b"}),"/offers"));
+import { tapData } from "../data/notificationTap.ts";
+test("notification taps survive Android cold launch and local chat previews",()=>{
+  const tap = request=>tapData({notification:{request}});
+  assert.equal(tap({content:{data:{notificationId:"notice"}}}).notificationId,"notice");
+  assert.equal(tap({trigger:{remoteMessage:{data:{body:'{"callId":"ring"}'}}}}).callId,"ring");
+  assert.equal(tap({identifier:"msg",content:{data:{actions:"fixoraChat"}}}).notificationId,"msg");
+  assert.deepEqual(tap({content:{data:{body:"invalid"}}}).notificationId,undefined);
+});
