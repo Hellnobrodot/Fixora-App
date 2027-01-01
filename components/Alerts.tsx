@@ -13,6 +13,7 @@ import A, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { supabase } from "../supabase";
 import { useAuth } from "../data/AuthContext";
 import {
+  addComment,
   sendConversationMessage,
   getMySettings,
   updateNotificationRead,
@@ -120,7 +121,7 @@ export function Alerts() {
       if (typeof id !== "string" || id === last) return;
       last = id;
       const cached = cachedActivity(uid,id);
-      if(live && cached && !r.actionIdentifier?.startsWith("fx")){
+      if(live && cached && r.actionIdentifier!=="commentReply" && !r.actionIdentifier?.startsWith("fx")){
         void api?.clearLastNotificationResponseAsync();
         return open(cached);
       }
@@ -133,6 +134,19 @@ export function Alerts() {
       if (live && data && (data.type !== "message" || data.entity_type === "conversation")) {
         void api?.clearLastNotificationResponseAsync();
         const action = r?.actionIdentifier;
+        if (action==="commentReply" && data.entity_type==="post" && data.source_comment_id) {
+          const body=r.userText?.trim();
+          if(!body)return open(data);
+          try {
+            await addComment(data.entity_id,body,data.source_comment_id);
+          } catch {
+            require("react-native").Alert.alert("Reply couldn’t be sent","Open the post to try again.");
+            return open(data);
+          }
+          await updateNotificationRead(id,true).catch(()=>{});
+          await api?.dismissNotificationAsync(r.notification.request.identifier).catch(()=>{});
+          return;
+        }
         if (data.type === "message" && data.entity_id && r && action?.startsWith("fx")) {
           try {
             if (action === "fxMute") {

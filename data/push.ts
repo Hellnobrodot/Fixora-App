@@ -80,7 +80,12 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
     sound: "default",
     importance: api.AndroidImportance.HIGH,
   });
-  await Promise.all([
+  const interactive = await Promise.all([
+    api.setNotificationCategoryAsync("brelapComment", [
+      {identifier:"commentReply",buttonTitle:"Reply",
+       textInput:{placeholder:"Reply to comment",submitButtonTitle:"Send"},
+       options:{opensAppToForeground:true}},
+    ]),
     api.setNotificationCategoryAsync("fixoraChat", [
       {
         identifier: "fxReply",
@@ -98,7 +103,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
       },
       { identifier: "fxAnswer", buttonTitle: "Answer" },
     ]),
-  ]).catch(() => console.warn("Notification actions unavailable"));
+  ]).then(()=>true).catch(()=>false);
   let { granted, canAskAgain } = await api.getPermissionsAsync();
   if (!granted && ask && canAskAgain)
     granted = (await api.requestPermissionsAsync()).granted;
@@ -121,7 +126,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   const prior = token || (await Storage.getItem(registrationKey));
   if (start !== generation) return false;
   if (expired()) return false;
-  const { error } = await supabase.rpc("fixora_register_phone", {
+  const { error } = await supabase.rpc(interactive && preview ? "fixora_register_interactive" : "fixora_register_phone", {
     device_token: value,
     compact,
     preview,

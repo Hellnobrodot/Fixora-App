@@ -23,7 +23,7 @@ if (compact) {
         return;
       }
       if (!hint) return;
-      if (!hint.localPreview || !hint.notificationId) return;
+      if (!hint.localPreview || (!hint.notificationId && !hint.callId)) return;
       const user = (await supabase.auth.getSession()).data.session?.user.id;
       if (
         !user ||
@@ -32,6 +32,32 @@ if (compact) {
       )
         return;
       if (!currentAccount()) activate(user);
+      const api: typeof import("expo-notifications") = require("expo-notifications");
+      if (hint.callId) {
+        if (Number(hint.expiresAt) <= Date.now()) return;
+        const {data:call,error:lookupError}=await supabase.from("fixora_calls")
+          .select("state").eq("id",hint.callId).eq("callee",user).maybeSingle();
+        if ((!lookupError && call?.state!=="ringing") || Number(hint.expiresAt)<=Date.now() || currentAccount()!==user)return;
+        await api.scheduleNotificationAsync({
+          identifier:hint.callId,
+          content:{title:hint.sender || "Brelap",body:hint.video?"Incoming video call":"Incoming voice call",
+            sticky:true,autoDismiss:false,sound:"default",priority:api.AndroidNotificationPriority.MAX,
+            categoryIdentifier:"fixoraCall",
+            data:{callId:hint.callId,actions:"fixoraCall",video:!!hint.video,expiresAt:hint.expiresAt}},
+          trigger:{channelId:"incoming-calls"}
+        });
+        return;
+      }
+      if (typeof hint.commentPreview==="string") {
+        await api.scheduleNotificationAsync({
+          identifier:hint.notificationId,
+          content:{title:hint.sender || "Brelap",body:preferences().preview ? hint.commentPreview : "New comment",
+            sound:"default",categoryIdentifier:"brelapComment",
+            data:{notificationId:hint.notificationId,actions:"brelapComment"}},
+          trigger:{channelId:"activity"}
+        });
+        return;
+      }
       let body = "New message";
       if (preferences().preview) {
         try {
@@ -70,7 +96,6 @@ if (compact) {
         body = "New message";
       if ((await supabase.auth.getSession()).data.session?.user.id !== user)
         return;
-      const api: typeof import("expo-notifications") = require("expo-notifications");
       await api.scheduleNotificationAsync({
         identifier: hint.notificationId,
         content: {
