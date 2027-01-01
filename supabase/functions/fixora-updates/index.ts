@@ -34,7 +34,14 @@ Deno.serve(async request => {
   const res = await fetch(base + runtime + ".json?minute=" + Math.floor(Date.now()/60000), {signal:AbortSignal.timeout(8000)});
   if (res.status === 404) return empty();
   if (!res.ok) return new Response(null,{status:502,headers});
-  const data = await res.json();
+  let data = await res.json();
+  // Some GitHub edges still serve the previous branch head even with a query string.
+  // Only advance that exact release. Leave newer manifests untouched.
+  if (runtime === "fixora-android-6" && data.id === "d9f57774-4915-4375-9a5b-6bf363035058") {
+    const pinned = base.replace("/android-ota/","/77fd618b3942cb431de946378be3d31e90281765/");
+    const fresh = await fetch(pinned + runtime + ".json",{signal:AbortSignal.timeout(4000)}).catch(()=>null);
+    if (fresh?.ok) data = await fresh.json();
+  }
   const current=request.headers.get("expo-current-update-id") || "";
   console.log("Android update check",runtime,/^[a-f0-9-]{36}$/i.test(current)?current.slice(0,8):"unknown",data.id.slice(0,8));
   if (data.runtimeVersion !== runtime || data.id === request.headers.get("expo-current-update-id")) return empty();
