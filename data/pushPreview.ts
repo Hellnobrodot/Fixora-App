@@ -22,6 +22,10 @@ if (compact) {
       } catch {
         return;
       }
+      // Restored Android tasks may carry the original FCM JSON in body.
+      if (!hint?.localPreview && typeof hint?.body==="string") {
+        try {hint=JSON.parse(hint.body)} catch {return}
+      }
       if (!hint) return;
       if (!hint.localPreview || (!hint.notificationId && !hint.callId)) return;
       const user = (await supabase.auth.getSession()).data.session?.user.id;
@@ -35,8 +39,12 @@ if (compact) {
       const api: typeof import("expo-notifications") = require("expo-notifications");
       if (hint.callId) {
         if (Number(hint.expiresAt) <= Date.now()) return;
+        // A stalled status request must not consume the entire ringing window.
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),1800);
         const {data:call,error:lookupError}=await supabase.from("fixora_calls")
-          .select("state").eq("id",hint.callId).eq("callee",user).maybeSingle();
+          .select("state").eq("id",hint.callId).eq("callee",user).abortSignal(controller.signal).maybeSingle();
+        clearTimeout(timeout);
         if ((!lookupError && call?.state!=="ringing") || Number(hint.expiresAt)<=Date.now() || currentAccount()!==user)return;
         await api.scheduleNotificationAsync({
           identifier:hint.callId,

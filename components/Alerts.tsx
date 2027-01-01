@@ -121,7 +121,7 @@ export function Alerts() {
       if (typeof id !== "string" || id === last) return;
       last = id;
       const cached = cachedActivity(uid,id);
-      if(live && cached && r.actionIdentifier!=="commentReply" && !r.actionIdentifier?.startsWith("fx")){
+      if(live && cached && !r.actionIdentifier?.startsWith("comment") && !r.actionIdentifier?.startsWith("fx")){
         void api?.clearLastNotificationResponseAsync();
         return open(cached);
       }
@@ -134,6 +134,13 @@ export function Alerts() {
       if (live && data && (data.type !== "message" || data.entity_type === "conversation")) {
         void api?.clearLastNotificationResponseAsync();
         const action = r?.actionIdentifier;
+        if(action==="commentRead" && data.source_comment_id){
+          try{
+            await updateNotificationRead(id,true);
+            await api?.dismissNotificationAsync(r.notification.request.identifier);
+          }catch{if(live)open(data)}
+          return;
+        }
         if (action==="commentReply" && data.entity_type==="post" && data.source_comment_id) {
           const body=r.userText?.trim();
           if(!body)return open(data);

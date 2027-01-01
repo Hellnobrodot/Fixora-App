@@ -8,6 +8,8 @@ const registrationKey = "fixora.notification.registration";
 let generation = 0;
 let token = "";
 export function nativePush(): typeof import("expo-notifications") | null {
+  if (Platform.OS==="ios" && requireOptionalNativeModule("ExpoNotificationPermissionsModule"))
+    return require("expo-notifications");
   if (
     Platform.OS !== "android" ||
     !(
@@ -54,7 +56,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   const start = generation;
   const api = nativePush();
   if (!api) return false;
-  if (compact)
+  if (compact || Platform.OS==="ios")
     api.setNotificationHandler({
       handleNotification: async (n) => {
         const ring =
@@ -69,6 +71,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
         };
       },
     });
+  if (Platform.OS==="android") {
   await api.setNotificationChannelAsync("incoming-calls", {
     name: "Incoming calls",
     importance: api.AndroidImportance.MAX,
@@ -80,30 +83,44 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
     sound: "default",
     importance: api.AndroidImportance.HIGH,
   });
-  const interactive = await Promise.all([
-    api.setNotificationCategoryAsync("brelapComment", [
+  }
+  const categories: [string,import("expo-notifications").NotificationAction[]][] = [
+    ["brelapComment", [
       {identifier:"commentReply",buttonTitle:"Reply",
        textInput:{placeholder:"Reply to comment",submitButtonTitle:"Send"},
        options:{opensAppToForeground:true}},
-    ]),
-    api.setNotificationCategoryAsync("fixoraChat", [
+      {identifier:"commentRead",buttonTitle:"Mark as read"},
+    ]],
+    ["fixoraChat", [
       {
         identifier: "fxReply",
         buttonTitle: "Reply",
         textInput: { placeholder: "Reply", submitButtonTitle: "Send" },
       },
       { identifier: "fxRead", buttonTitle: "Mark as read" },
-      { identifier: "fxMute", buttonTitle: "Mute 1h" },
-    ]),
-    api.setNotificationCategoryAsync("fixoraCall", [
+    ]],
+    ["fixoraCall", [
       {
         identifier: "fxDecline",
         buttonTitle: "Decline",
         options: { isDestructive: true },
       },
       { identifier: "fxAnswer", buttonTitle: "Answer" },
-    ]),
-  ]).then(()=>true).catch(()=>false);
+    ]],
+  ];
+  // Read back the persisted actions. A failed category must not disable the others.
+  let mask=0;
+  for(let attempt=0;attempt<2 && mask!==7;attempt++){
+    for(const [name,actions] of categories){
+      await api.setNotificationCategoryAsync(name,actions,{}).catch(()=>null);
+    }
+    const saved=await api.getNotificationCategoriesAsync().catch(()=>[]);
+    mask=categories.reduce((bits,[name,expected])=>{
+      const found=saved.find(c=>c.identifier===name);
+      if(!expected.every(action=>found?.actions?.some(a=>a.identifier===action.identifier)))return bits;
+      return bits | (name==="fixoraChat"?1:name==="brelapComment"?2:4);
+    },0);
+  }
   let { granted, canAskAgain } = await api.getPermissionsAsync();
   if (!granted && ask && canAskAgain)
     granted = (await api.requestPermissionsAsync()).granted;
@@ -111,7 +128,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
     await unregisterPush();
     return false;
   }
-  const channel = await api.getNotificationChannelAsync("activity");
+  const channel = Platform.OS==="android" ? await api.getNotificationChannelAsync("activity") : null;
   if (channel?.importance === api.AndroidImportance.NONE) return false;
   const value = (
     await api.getExpoPushTokenAsync({
@@ -126,7 +143,8 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   const prior = token || (await Storage.getItem(registrationKey));
   if (start !== generation) return false;
   if (expired()) return false;
-  const { error } = await supabase.rpc(interactive && preview ? "fixora_register_interactive" : "fixora_register_phone", {
+  const { error } = await supabase.rpc("brelap_register_actions", {
+    action_mask:mask,
     device_token: value,
     compact,
     preview,

@@ -13,7 +13,7 @@ export function PermissionSheet({uid,calling}:{uid:string;calling:boolean}) {
     {title:"Notifications",icon:"notifications",detail:"Incoming calls, messages and orders",
       read:async()=> {
         const p=await api!.getPermissionsAsync();
-        const channel=await api!.getNotificationChannelAsync("activity");
+        const channel=await api!.getNotificationChannelAsync("activity").catch(()=>null);
         return channel?.importance===api!.AndroidImportance.NONE ? {granted:false,canAskAgain:false}:p;
       },ask:()=>api!.requestPermissionsAsync()},
     {title:"Camera",icon:"camera",detail:"Video calls and listing photos",
