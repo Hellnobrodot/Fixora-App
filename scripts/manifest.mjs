@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 const { expo } = JSON.parse(readFileSync("app.json"));
@@ -21,6 +22,9 @@ if (!projectUrl || projectUrl + "/functions/v1/fixora-updates" !== expo.updates.
 const binary = readFileSync("dist/" + bundle);
 if (!binary.includes(projectUrl) || !binary.includes(publicKey))
   throw Error("Android bundle is missing mobile project settings");
+for(const marker of ["brelap_register_actions","fixora_ring","commentReply","fxAnswer"]){
+  if (!binary.includes(marker)) throw Error("Missing Android entry point: "+marker);
+}
 const mime = {
   wav: "audio/wav",
   mp3: "audio/mpeg",
@@ -41,6 +45,7 @@ function add(path, ext) {
   if (!/^[a-f0-9]{32,64}$/.test(key) || !/^\w+$/.test(ext))
     throw Error("Bad asset " + path);
   writeFileSync(dir + "/assets/" + key, data);
+  if (ext === "hbc") writeFileSync(dir + "/assets/" + key + ".gz",gzipSync(data));
   return {
     key,
     hash: digest.toString("base64url"),
@@ -55,8 +60,8 @@ const manifest = {
   runtimeVersion: expo.runtimeVersion,
   launchAsset: add(bundle, "hbc"),
   assets: assets.map((a) => add(a.path, a.ext)),
-  metadata: {},
-  extra: { expoClient: expo },
+  metadata: {compressedLaunch:true},
+  extra: { expoClient: expo, eas:expo.extra.eas, scopeKey:"@"+expo.owner+"/"+expo.slug },
 };
 writeFileSync(
   dir + "/" + expo.runtimeVersion + ".json",

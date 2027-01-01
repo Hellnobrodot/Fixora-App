@@ -32,12 +32,14 @@ let bytes = 0;
 async function verify() {
   while (queue.length) {
     const item = queue.shift();
+    const launch = item === manifest.launchAsset && manifest.metadata?.compressedLaunch;
     assert.equal(
       item.url,
+      launch ? url + "?bundle=" + item.key :
       "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/android-ota/assets/" +
         item.key,
     );
-    const res = await fetch(item.url, { signal: AbortSignal.timeout(45000) });
+    const res = await fetch(item.url, { headers: launch ? headers : {}, signal: AbortSignal.timeout(45000) });
     assert.equal(res.status, 200, item.key);
     const body = Buffer.from(await res.arrayBuffer());
     assert.equal(
