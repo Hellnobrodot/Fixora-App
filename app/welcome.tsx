@@ -47,8 +47,9 @@ function Intro({ engine }: { engine: typeof import("expo-video") }) {
   );
 }
 const pages = [
+  [require("../assets/brelap-icon.png"), "Brelap introduction", ""],
   [
-    require("../assets/brelap-icon.png"),
+    require("../assets/boulevard.png"),
     "Welcome to Brelap",
     "Meet the people who repair, sell and share the tech you use every day.",
   ],
@@ -68,6 +69,7 @@ const pages = [
     "Brelap handles your delivery from pickup to your door.",
   ],
 ] as const;
+const lastPage = pages.length - 1;
 // Small, independently decodable rlottie frames for Android.
 const frames = [
   require("../assets/delivery/frame0.png"),
@@ -207,7 +209,7 @@ function Scene({
   const style = useAnimatedStyle((): import("react-native").ViewStyle => {
     const delta = p.value - i,
       d = Math.abs(delta);
-    const t = i === 1 && delta < 0 ? Math.min(1, d * 1.65) : Math.min(1, d);
+    const t = i === 2 && delta < 0 ? Math.min(1, d * 1.65) : Math.min(1, d);
     return {
       opacity: interpolate(t, [0, 0.6, 1], [1, 0.95, 0], "clamp"),
       zIndex: Math.round((1 - t) * 10),
@@ -217,14 +219,14 @@ function Scene({
             { perspective: 1200 },
             {
               translateX:
-                -delta * w * (i === 0 || (i === 1 && delta < 0) ? 0.1 : 0.91),
+                -delta * w * (i <= 1 || (i === 2 && delta < 0) ? 0.1 : 0.91),
             },
-            { translateY: i === 0 ? -t * h * 0.13 : t * hero * 0.09 },
-            { rotateZ: (i === 0 ? 42 * t : -delta * 12) + "deg" },
+            { translateY: i <= 1 ? -t * h * 0.13 : t * hero * 0.09 },
+            { rotateZ: (i <= 1 ? 42 * t : -delta * 12) + "deg" },
             {
-              rotateY: (i === 0 ? -Math.min(88, 115 * t) : -delta * 28) + "deg",
+              rotateY: (i <= 1 ? -Math.min(88, 115 * t) : -delta * 28) + "deg",
             },
-            { rotateX: (i === 0 ? 28 * t : 22 * t) + "deg" },
+            { rotateX: (i <= 1 ? 28 * t : 22 * t) + "deg" },
             { scale: 1 - 0.46 * t },
           ],
     };
@@ -232,14 +234,14 @@ function Scene({
   const copyStyle = useAnimatedStyle(() => {
     const d = p.value - i;
     return {
-      opacity: Math.max(0, 1 - Math.abs(d) * (i === 0 ? 4 : 1.75)),
+      opacity: Math.max(0, 1 - Math.abs(d) * (i <= 1 ? 4 : 1.75)),
       transform: [{ translateX: reduced ? 0 : -w * d }],
     };
   });
   const side = Math.floor(Math.min(w, ((hero - top) * 580) / 400));
   const frame = useAnimatedStyle(() => ({
-    borderWidth: Math.min(10, p.value * 42),
-    borderRadius: Math.min(44, p.value * 170),
+    borderWidth: Math.min(10, Math.abs(p.value - i) * 42),
+    borderRadius: Math.min(44, Math.abs(p.value - i) * 170),
   }));
   return (
     <>
@@ -258,6 +260,56 @@ function Scene({
             />
           )}
         </A.View>
+      ) : i === 1 ? (
+        <A.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            s.cover,
+            { backgroundColor: "#B7D5FC" },
+            style,
+            frame,
+          ]}
+        >
+          <A.View
+            style={[
+              {
+                paddingHorizontal: 34,
+                paddingTop: top + Math.max(16, h * 0.085),
+                zIndex: 1,
+              },
+              copyStyle,
+            ]}
+          >
+            <Text
+              style={[
+                s.title,
+                {
+                  textAlign: "center",
+                  fontSize: Math.min(37, Math.max(24, h * 0.052)),
+                },
+              ]}
+            >
+              {"Welcome to\nBrelap"}
+            </Text>
+            <Text style={[s.copy, { textAlign: "center" }]}>{copy}</Text>
+            <View style={{ height: 30 }} />
+          </A.View>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: "flex-end",
+              backgroundColor: "#B7D5FC",
+            }}
+          >
+            <Image
+              source={art}
+              resizeMode="stretch"
+              fadeDuration={0}
+              style={{ width: "100%", height: "100%", maxHeight: w * 0.94 }}
+            />
+          </View>
+        </A.View>
       ) : (
         <>
           <A.View
@@ -274,9 +326,9 @@ function Scene({
               style,
             ]}
           >
-            {i === 3 ? (
+            {i === 4 ? (
               <SceneLoop side={side} active={active} />
-            ) : i === 1 ? (
+            ) : i === 2 ? (
               <RepairFox source={art} active={active} />
             ) : (
               <Image
@@ -343,7 +395,7 @@ export default function Welcome() {
     .onUpdate((e) => {
       p.value = Math.max(
         0,
-        Math.min(3, origin.value - e.translationX / (w * 0.79)),
+        Math.min(lastPage, origin.value - e.translationX / (w * 0.79)),
       );
     })
     .onEnd((e) => {
@@ -354,29 +406,32 @@ export default function Welcome() {
           : Math.abs(e.translationX) > w * 0.19
             ? -Math.sign(e.translationX)
             : 0);
-      go(Math.max(0, Math.min(3, target)));
+      go(Math.max(0, Math.min(lastPage, target)));
     })
     .onFinalize((_, ok) => {
       if (!ok) go(Math.round(p.value));
       runOnJS(setTouch)(false);
     });
   useEffect(() => {
-    if (touch || reduce || !focused || page === 3) return;
-    const id = setTimeout(() => go(page + 1), page === 0 ? 6550 : 4800);
+    if (touch || reduce || !focused || page === lastPage) return;
+    const id = setTimeout(
+      () => go(page + 1),
+      page === 0 ? 6550 : page === 1 ? 4200 : 4800,
+    );
     return () => clearTimeout(id);
   }, [page, touch, reduce, focused]);
   const bg = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       p.value,
-      [0, 0.38, 1, 2, 3],
-      [colors.blue, "#1178ff", colors.blue, colors.blue, colors.blue],
+      [0, 1, 1.38, 2, 4],
+      ["#1178ff", "#B7D5FC", "#B7D5FC", colors.blue, colors.blue],
     ),
   }));
   const foot = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       p.value,
-      [0, 0.48, 1],
-      ["#1178ff", colors.card, colors.card],
+      [0, 1, 1.48, 2],
+      ["#1178ff", "#398EFD", colors.card, colors.card],
     ),
   }));
   if (focused && session) return <Redirect href="/" />;
@@ -419,11 +474,7 @@ export default function Welcome() {
                 height: 8,
                 borderRadius: 4,
                 backgroundColor:
-                  page === i
-                    ? colors.ink
-                    : page === 0
-                      ? "#A4CCFF"
-                      : colors.line,
+                  page === i ? colors.ink : page <= 1 ? "#A4CCFF" : colors.line,
               }}
             />
           </Pressable>
@@ -443,7 +494,7 @@ export default function Welcome() {
               {
                 backgroundColor: i
                   ? colors.ink
-                  : page === 0
+                  : page <= 1
                     ? "transparent"
                     : colors.card,
                 opacity: pressed ? 0.8 : 1,
