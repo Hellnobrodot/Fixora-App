@@ -26,6 +26,7 @@ test("Android prebuild owns presentation and adds three native controls exactly 
   const src=[...files.values()].find(s=>s.includes("CallStyle"));
   for(const id of ["Reply","Read","Mute"])assert.equal(src.split('prefix+"'+id+'"').length,2);
   assert.match(src,/TextInputNotificationAction/);
+  assert.match(src,/category == "brelapView".*?"viewNotice","View"/s);
   assert.match(src,/DEFAULT_RINGTONE_URI/);
   assert.match(src,/FLAG_INSISTENT/);
   const metadata=manifest.manifest.application[0]["meta-data"];

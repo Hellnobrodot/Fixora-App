@@ -185,7 +185,6 @@ export function PostCard({
   const savedRef = useRef(initialSaved);
 
   const likeRevision = useRef(0);
-  const mediaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewerTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardY = useRef(0);
   const mediaFrame = useRef<{ y: number; height: number } | null>(null);
@@ -229,7 +228,6 @@ export function PostCard({
   const replyInput = useRef<TextInput>(null);
   useEffect(
     () => () => {
-      if (mediaTapTimer.current) clearTimeout(mediaTapTimer.current);
       if (viewerTapTimer.current) clearTimeout(viewerTapTimer.current);
     },
     [],
@@ -375,20 +373,8 @@ export function PostCard({
         if (!busy(postId)) changes.forEach((fn) => fn(postId));
       });
   };
-  const handleMediaTap = (index: number) => {
-    const uri = imageUris[index];
-    if (!uri) return;
-    if (mediaTapTimer.current) {
-      clearTimeout(mediaTapTimer.current);
-      mediaTapTimer.current = null;
-      if (!likedRef.current) toggleLike(index);
-      else animateImageHeart(index);
-      return;
-    }
-    mediaTapTimer.current = setTimeout(() => {
-      mediaTapTimer.current = null;
-      if (onMediaOpen) onMediaOpen(index);
-    }, 240);
+  const handleMediaTap = (index:number) => {
+    if(imageUris[index])onMediaOpen?.(index);
   };
   const imageHeartOverlay = (index: number) => (
     <Animated.View
@@ -577,14 +563,15 @@ export function PostCard({
   const renderActionBar = (inViewer = false) => {
     const inactiveColor = inViewer ? "#fff" : colors.muted;
     const countStyle = inViewer ? styles.viewerCount : styles.count;
-    return (
-      <View style={[styles.actions, inViewer && styles.viewerActions]}>
+    const action=inViewer?[styles.action,{flexDirection:"column" as const,gap:1,minWidth:48}]:styles.action;
+  return (
+      <View style={[styles.actions, inViewer && [styles.viewerActions,{bottom:Math.max(62,insets.bottom+48)}]]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={liked ? "Unlike post" : "Like post"}
           onPress={() => toggleLike()}
           hitSlop={8}
-          style={styles.action}
+          style={action}
         >
           <Animated.View style={{ transform: [{ scale: likeScale }] }}>
             <Heart
@@ -603,7 +590,7 @@ export function PostCard({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={commentsOpen ? "Hide comments" : "View comments"}
-          style={[styles.action, commentsOpen && styles.commentAction]}
+          style={[action, commentsOpen && styles.commentAction]}
         >
           <Animated.View style={{ transform: [{ scale: commentScale }] }}>
             <MessageCircle
@@ -623,7 +610,7 @@ export function PostCard({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={reposted ? "Remove reshare" : "Reshare post"}
-          style={[styles.action, styles.repostButton]}
+          style={[action, styles.repostButton]}
         >
           <Animated.View style={{ transform: [{ scale: repostScale }] }}>
             <Repeat2
@@ -638,7 +625,7 @@ export function PostCard({
           </Text>
         </Pressable>
         <Pressable
-          style={styles.action}
+          style={action}
           accessibilityRole="button"
           hitSlop={8}
           accessibilityLabel="Post insights"
@@ -663,7 +650,7 @@ export function PostCard({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={saved ? "Remove saved post" : "Save post"}
-          style={styles.action}
+          style={action}
         >
           <Bookmark
             size={21}
@@ -674,7 +661,7 @@ export function PostCard({
         </Pressable>
         <Pressable
           hitSlop={8}
-          style={styles.action}
+          style={action}
           accessibilityRole="button"
           accessibilityLabel="Share post"
           onPress={() => {
@@ -873,7 +860,6 @@ export function PostCard({
                   ? "Open video full screen"
                   : "Open photo full screen"
               }
-              accessibilityHint="Double tap to like"
               testID="post-media-open-0"
               style={[styles.postImageTap, { height: mediaHeight }]}
             >
@@ -923,7 +909,6 @@ export function PostCard({
                       ? "Open video full screen"
                       : "Open photo full screen"
                   }
-                  accessibilityHint="Double tap to like"
                   testID={"post-media-open-" + index}
                   style={[
                     styles.postImageMultipleTap,
@@ -999,30 +984,8 @@ export function PostCard({
             edges={["top", "bottom"]}
             style={styles.mediaViewerSafeArea}
           >
-            <View style={styles.mediaViewerHeader}>
-              <View style={styles.mediaViewerIdentity}>
-                {authorImage ? (
-                  <Image
-                    source={identitySource(authorImage)}
-                    style={styles.mediaViewerAvatar}
-                  />
-                ) : (
-                  <View
-                    style={[styles.mediaViewerAvatar, styles.avatarFallback]}
-                  >
-                    <Ionicons name="person" size={17} color="#fff" />
-                  </View>
-                )}
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.mediaViewerName} numberOfLines={1}>
-                    {name}
-                  </Text>
-                  <Text style={styles.mediaViewerMeta} numberOfLines={1}>
-                    {aiLabel&&"AI content · "}{handle}
-                    <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
-                  </Text>
-                </View>
-              </View>
+            <View style={[styles.mediaViewerHeader,{top:insets.top}]}>
+              <Text style={{color:"white",fontSize:20,fontWeight:"700",flex:1}}>{fullscreenMedia.isVideo?"Reels":"Photos"}</Text>
               {fullscreenMedia?.isVideo && (
                 <Pressable
                   onPress={() => viewerMedia?.setMuted(!viewerMuted)}
@@ -1086,12 +1049,36 @@ export function PostCard({
                 style={styles.viewerCarouselIndicator}
               />
             </Motion.View>
+            {renderActionBar(true)}
             <View
               style={[
                 styles.mediaViewerDetails,
-                styles.mediaViewerDetailsContent,
+                styles.mediaViewerDetailsContent,{bottom:Math.max(12,insets.bottom)},
               ]}
             >
+              <View style={styles.mediaViewerIdentity}>
+                {authorImage ? (
+                  <Image
+                    source={identitySource(authorImage)}
+                    style={styles.mediaViewerAvatar}
+                  />
+                ) : (
+                  <View
+                    style={[styles.mediaViewerAvatar, styles.avatarFallback]}
+                  >
+                    <Ionicons name="person" size={17} color="#fff" />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.mediaViewerName} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  <Text style={styles.mediaViewerMeta} numberOfLines={1}>
+                    {aiLabel&&"AI content · "}{handle}
+                    <RelativeTime value={createdAt} prefix=" · "/>{(editedAt||edited!==undefined)&&<Text style={{color:"#81909f",fontSize:11}}> · Edited</Text>}
+                  </Text>
+                </View>
+              </View>
               {!!text.trim() && (
                 <ScrollView
                   nestedScrollEnabled
@@ -1100,7 +1087,7 @@ export function PostCard({
                   <Text style={styles.mediaViewerCaption}>{text}</Text>
                 </ScrollView>
               )}
-              {renderActionBar(true)}
+              <Pressable onPress={toggleComments} style={{borderRadius:22,backgroundColor:"#ffffff25",padding:12}}><Text style={{color:"white"}}>Add a comment…</Text></Pressable>
             </View>
           </SafeAreaView>
         </View>
@@ -1250,7 +1237,7 @@ const styles = StyleSheet.create({
   mediaViewerRoot: { flex: 1, backgroundColor: "#101114" },
   mediaViewerContent: { width: "100%", height: "100%" },
   mediaViewerSafeArea: { flex: 1 },
-  mediaViewerHeader: {
+  mediaViewerHeader: {position:"absolute",left:0,right:0,zIndex:3,backgroundColor:"#0003",
     minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
@@ -1258,7 +1245,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   mediaViewerIdentity: {
-    flex: 1,
+    minHeight:42,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
@@ -1306,7 +1293,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   mediaViewerDetails: {
-    flexShrink: 0,
+    position:"absolute",bottom:20,left:0,right:66,gap:6,borderRadius:15,backgroundColor:"#0007",
     borderTopWidth: 1,
     borderTopColor: "rgba(255,255,255,.15)",
   },
@@ -1352,7 +1339,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingTop: 12,
   },
-  viewerActions: { paddingTop: 5, minHeight: 46, alignItems: "center" },
+  viewerActions: {position:"absolute",right:5,bottom:74,flexDirection:"column",alignItems:"center",backgroundColor:"#0004",borderRadius:26,paddingVertical:4},
   action: {
     flexDirection: "row",
     alignItems: "center",

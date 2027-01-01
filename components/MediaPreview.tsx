@@ -340,6 +340,7 @@ function AutoplayVideoPlayer({
   const VideoView = videoModule.VideoView;
   return (
     <VideoView
+      pointerEvents={nativeControls ? "auto" : "none"}
       onFirstFrameRender={onFirstFrame}
       player={player}
       style={style}

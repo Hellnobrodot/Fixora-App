@@ -1,3 +1,6 @@
+import * as Picker from "expo-image-picker";
+import {File} from "expo-file-system";
+import {randomUUID} from "expo-crypto";
 import {ContentSkeleton} from "../components/ContentSkeleton";
 import {useCachedRows} from "../data/screenCache";
 import { ShopContact } from "../components/ShopContact";
@@ -48,7 +51,7 @@ const names: Record<string, string> = {
   placed: "Order placed",
   assigned: "Rider assigned",
   transit: "On the way",
-  arrived: "Rider arrived",
+  arrived: "Arrival reported",
   delivered: "Delivered",
   cancelled: "Order closed",
 };
@@ -97,21 +100,49 @@ function Package({
   x: Parcel;
   refresh: () => void;
 }) {
-  const [handle, setHandle] = useState(""),
+  const {session}=useAuth();
+  const [availability, setAvailability]=useState<"search"|"none"|"error">("search"),
+    [photo,setPhoto]=useState(""),
     [place, setPlace] = useState(""),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
-    [auto, share] = useState(false),
-    [confirm, setConfirm] = useState(false);
+    [auto, share] = useState(false);
   const last = useRef(0);
   const seller = x.role === "seller",
     rider = x.role === "rider",
     assign = seller && x.status === "placed",
     travel = rider && x.status === "transit";
+  useEffect(()=>{
+    if(!assign)return;
+    let live=true;
+    setAvailability("search");
+    void supabase.rpc("brelap_find_rider",{parcel_key:x.id}).then(({data,error})=>{
+      if(!live)return;
+      if(error)setAvailability("error");
+      else if(data)refresh();
+      else setAvailability("none");
+    });
+    return ()=>{live=false};
+  },[x.id,assign]);
+  async function choosePhoto(){
+    try{
+      const result=await Picker.launchImageLibraryAsync({mediaTypes:["images"],quality:0.8});
+      if(!result.canceled)setPhoto(result.assets[0].uri);
+    }catch{fail("Couldn’t open photos. Check photo access and try again.")}
+  }
   async function move(action: string, location = place) {
     setBusy(true);
     fail("");
     try {
+      let handle="";
+      if(action==="receive"){
+        if(!photo||!session)throw Error("Add a photo of the received package first.");
+        const file=new File(photo);
+        if(!file.size||file.size>10485760)throw Error("Choose a photo up to 10 MB.");
+        handle=session.user.id+"/"+x.id+"/"+randomUUID();
+        const {error}=await supabase.storage.from("parcel-receipts").upload(handle,await file.arrayBuffer(),{contentType:file.type||"image/jpeg"});
+        if(error)throw error;
+      }
       const { error } = await supabase.rpc("fixora_move", {
         parcel_key: x.id,
         action,
@@ -120,7 +151,7 @@ function Package({
       });
       if (error) throw error;
       setPlace("");
-      setConfirm(false);
+
       refresh();
       return true;
     } catch (e: any) {
@@ -283,69 +314,21 @@ function Package({
           </View>
         ))}
       </View>
-      {(assign || travel) && (
+      {assign&&<View style={s.card}>
+        <Text style={s.title}>{availability==="search"?"Searching for riders…":availability==="none"?"No available riders":"Couldn’t check rider availability"}</Text>
+        {availability==="search"?<ActivityIndicator/>:<>
+          <Text style={s.text}>Send the package manually using your own courier. Mark it sent only after handoff.</Text>
+          <Button disabled={busy} label="Package sent" onPress={()=>Alert.alert("Have you sent this package?","The buyer will be notified that it’s on the way.",[{text:"Cancel"},{text:"Confirm",onPress:()=>void move("send","")}])}/>
+        </>}
+      </View>}
+      {seller&&!x.rider&&x.status==="transit"&&<Button disabled={busy} label="Report delivered" onPress={()=>Alert.alert("Has the package arrived?","The buyer still needs to confirm receipt with a photo.",[{text:"Cancel"},{text:"Report arrival",onPress:()=>void move("arrive","")}])}/>}
+      {travel && (
         <View style={s.card}>
-          <Text style={s.title}>
-            {assign ? "Rider handoff" : "Add a checkpoint"}
-          </Text>
-          {assign && (
-            <TextInput
-              style={s.input}
-              placeholder="Rider’s Brelap username"
-              value={handle}
-              autoCapitalize="none"
-              onChangeText={(v) => {
-                setHandle(v);
-                setConfirm(false);
-              }}
-            />
-          )}
-          {travel&&<><TextInput
-            style={s.input}
-            value={place}
-            multiline
-            placeholder={
-              "Current town or landmark"
-            }
-            onChangeText={(v) => {
-              setPlace(v);
-              setConfirm(false);
-            }}
-          />
-          <Button
-            disabled={busy}
-            light
-            label="Use current GPS coordinates"
-            onPress={() => {
-              setConfirm(false);
-              void gps();
-            }}
-          />
-          </>}<Text style={s.text}>
-            {assign
-              ? "The buyer’s address is already on the order. Confirm the handoff only after giving the package to this rider."
-              : "The buyer and seller see each checkpoint. Automatic updates share town names only while this screen is open."}
-          </Text>
-          {confirm && (
-            <Text style={s.title}>
-              Have you handed the package to @{handle}?
-            </Text>
-          )}
-          <Button
-            disabled={busy || (assign ? !handle.trim() : !place.trim())}
-            label={
-              assign
-                ? confirm
-                  ? "Confirm package handed over"
-                  : "Review rider"
-                : "Post checkpoint"
-            }
-            onPress={() =>
-              assign && !confirm
-                ? setConfirm(true)
-                : void move(assign ? "assign" : "checkpoint")
-            }
-          />
+          <Text style={s.title}>Add a checkpoint</Text>
+          <TextInput style={s.input} value={place} multiline placeholder="Current town or landmark" onChangeText={setPlace}/>
+          <Button disabled={busy} light label="Use current GPS coordinates" onPress={()=>void gps()}/>
+          <Text style={s.text}>The buyer and seller see each checkpoint. Automatic updates share town names only while this screen is open.</Text>
+          <Button disabled={busy||!place.trim()} label="Post checkpoint" onPress={()=>void move("checkpoint")}/>
           {travel && (
             <Button
               light
@@ -380,13 +363,13 @@ function Package({
           onPress={() => move("arrive")}
         />
       )}
-      {x.role === "buyer" && x.status === "arrived" && (
-        <Button
-          disabled={busy}
-          label="Confirm I received the package"
-          onPress={() => move("receive")}
-        />
-      )}
+      {x.role==="buyer"&&["transit","arrived"].includes(x.status)&&<View style={s.card}>
+        <Text style={s.title}>Confirm receipt</Text>
+        <Text style={s.text}>Only confirm once you have the package. Add a photo of the item without address labels or personal details.</Text>
+        {!!photo&&<Image source={{uri:photo}} style={{height:150,width:"100%",borderRadius:12}} resizeMode="contain"/>}
+        <Button light disabled={busy} label={photo?"Change photo":"Add delivery photo"} onPress={()=>void choosePhoto()}/>
+        <Button disabled={busy||!photo} label="Confirm I received the package" onPress={()=>Alert.alert("Confirm delivery?","This completes delivery for this package.",[{text:"Cancel"},{text:"I received it",onPress:()=>void move("receive","")}])}/>
+      </View>}
       {!!error && <Text style={{ color: "#af2929" }}>{error}</Text>}
     </View>
   );

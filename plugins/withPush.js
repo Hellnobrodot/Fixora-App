@@ -8,6 +8,8 @@ const nativeActions = `      val category = fx?.optString("actions")?.takeIf { i
         builder.addAction(buildTextInputAction(TextInputNotificationAction(prefix+"Reply","Reply",true,"Reply")))
         builder.addAction(buildButtonAction(NotificationAction(prefix+"Read","Mark as read",true)))
         builder.addAction(buildButtonAction(NotificationAction(prefix+"Mute","Mute 1h",true)))
+      } else if (category == "brelapView") {
+        builder.addAction(buildButtonAction(NotificationAction("viewNotice","View",true)))
       } else {
         category?.let { addActionsToBuilder(builder,it) }
       }`;
@@ -29,7 +31,14 @@ module.exports=config=>withDangerousMod(ownPresentation(config),['android',async
     const dest=path.join(base,file+'.kt');
     const src=fs.readFileSync(dest,'utf8');
     if(src.includes('// Brelap notifications')) {
-      if(file.endsWith('/ExpoNotificationBuilder') && !src.includes('prefix+"Mute"')){
+      if(file.endsWith('/ExpoNotificationBuilder') && !src.includes('category == "brelapView"')){
+        if(src.includes('prefix+"Mute"')){
+          const start=src.indexOf('      val category = fx?.optString("actions")');
+          const end=src.indexOf('\n    }',start);
+          if(start<0||end<0)throw Error('Unexpected Android action block');
+          fs.writeFileSync(dest,src.slice(0,start)+nativeActions+src.slice(end));
+          return;
+        }
         const prior='      (content.categoryId ?: fx?.optString("actions")?.takeIf { it.isNotBlank() })?.let { addActionsToBuilder(builder,it) }';
         if(!src.includes(prior)) throw Error("Unexpected previous Brelap notification patch");
         fs.writeFileSync(dest,src.replace(prior,nativeActions));

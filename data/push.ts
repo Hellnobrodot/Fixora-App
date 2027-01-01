@@ -85,6 +85,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   });
   }
   const categories: [string,import("expo-notifications").NotificationAction[]][] = [
+    ["brelapView", [{identifier:"viewNotice",buttonTitle:"View",options:{opensAppToForeground:true}}]],
     ["brelapComment", [
       {identifier:"commentReply",buttonTitle:"Reply",
        textInput:{placeholder:"Reply to comment",submitButtonTitle:"Send"},
@@ -120,6 +121,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
     mask=categories.reduce((bits,[name,expected])=>{
       const found=saved.find(c=>c.identifier===name);
       if(!expected.every(action=>found?.actions?.some(a=>a.identifier===action.identifier)))return bits;
+      if(name==="brelapView")return bits;
       return bits | (name==="fixoraChat"?1:name==="brelapComment"?2:4);
     },0);
   }

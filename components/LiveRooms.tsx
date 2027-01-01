@@ -271,6 +271,21 @@ export function LiveRooms({
   function card(r: Room) {
     const mine = r.host === uid;
     if (r.live && !mine && !r.following && hidden.includes(r.id)) return null;
+    if(!profile && !settings && !composer){
+      const art=r.flyer || faces[r.host];
+      return <Pressable key={r.id} accessibilityLabel={r.title}
+        onPress={()=>mine||r.live?void launch(r):Alert.alert(r.title,new Date(r.starts).toLocaleString())}
+        style={{width:92,height:136,overflow:"hidden",borderRadius:16,backgroundColor:"#20293b",justifyContent:"space-between",padding:7}}>
+        {!!art&&<Image source={{uri:art}} style={StyleSheet.absoluteFillObject} resizeMode="cover"/>}
+        <View style={[StyleSheet.absoluteFillObject,{backgroundColor:"#07132666"}]}/>
+        <Text numberOfLines={1} style={{color:"white",alignSelf:"flex-start",backgroundColor:r.live?"#cc1246":"#22314e",padding:4,borderRadius:7,fontWeight:"700",fontSize:11}}>
+          {r.live?"● LIVE":new Date(r.starts).toLocaleDateString(undefined,{month:"short",day:"numeric"})}
+        </Text>
+        {mine?<Text onPress={e=>{e.stopPropagation();promote(r.id)}} style={{color:"white",fontSize:12,fontWeight:"700",paddingVertical:6}}>{r.live?"Boost Live":"Promote"}</Text>:
+          r.live&&!r.following?<Text onPress={e=>{e.stopPropagation();dismiss(v=>[...v,r.id])}} style={{color:"white",fontSize:11}}>Suggested ✕</Text>:null}
+        <Text numberOfLines={2} style={{color:"white",fontSize:12,fontWeight:"700"}}>{mine?r.title:r.display_name}</Text>
+      </Pressable>
+    }
     if (r.live)
       return (
         <Pressable
@@ -395,13 +410,7 @@ export function LiveRooms({
         </Text>
       </Pressable>
       {!composer && !settings && rooms.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8 }}
-        >
-          {rooms.map(card)}
-        </ScrollView>
+        <>{rooms.map(card)}</>
       )}
       {open && (
         <Modal
@@ -675,7 +684,7 @@ const s = StyleSheet.create({
     backgroundColor: "#f5f6f8",
   },
   entry: {
-    width: 74,
+    width: 92,height:136,
     borderRadius: 20,
     backgroundColor: "#f4f5f8",
     alignItems: "center",

@@ -390,7 +390,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     jump.current=null;Alert.alert("Earlier message unavailable")
   },[messages,earlier,loadingOlder])
   const messageOffsets=useRef(new Map<string,number>());
-  const messagesScroll = useRef<ScrollView | null>(null),nearBottom=useRef(true);
+  const messagesScroll = useRef<ScrollView | null>(null);
   const [recipients, setRecipients] = useState<MessageRecipient[]>([]);
   const [recipientSearch, setRecipientSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -442,10 +442,6 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     const unsubscribe=subscribeMyConversationMessages(()=>{clearTimeout(timer);timer=setTimeout(()=>void loadConversations(),120)});
     return ()=>{clearTimeout(timer);unsubscribe()};
   }, [user]);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => messagesScroll.current?.scrollToEnd({ animated: false }));
-    return () => cancelAnimationFrame(frame);
-  }, [messages[messages.length-1]?.id, selected]);
   useEffect(() => {
     if(!selected)setMessages([]);
     else if(!expanded.current){
@@ -520,7 +516,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const visibleMessages=rawMessages.filter(m=>m?.id).map(m=>typeof m.body==="string"?m:{...m,body:""});
   const sendMessage = async (body:string) => {
     if(!selected||!body||sending||currentThread.current!==selected)return false;
-    try{setError("");nearBottom.current=true;await enqueue(user,selected,body);return true}
+    try{setError("");await enqueue(user,selected,body);if(currentThread.current===selected)messagesScroll.current?.scrollTo({y:0,animated:false});return true}
     catch(e){setError(e instanceof Error?e.message:"Could not save message.");return false}
   };
   const inboxSwipe=useSwipe(["Chats","Calls","Groups","Menu"],tab,v=>changeTab(v as typeof tab))
@@ -575,26 +571,21 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         {!!mode&&<View style={{backgroundColor:"white",paddingHorizontal:16,paddingVertical:10,flexDirection:"row",alignItems:"center",gap:12}}>
         {mode==="Search"?<TextInput placeholder="Search loaded messages" autoFocus value={findText} onChangeText={queryChat} style={{flex:1,fontSize:16,padding:8}}/>:<Text style={{flex:1,fontSize:16,fontWeight:"600"}}>{mode} · {messages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)).length}</Text>}
         <Pressable hitSlop={10} onPress={()=>{Keyboard.dismiss();filterChat("")}}><Ionicons name="close" size={21}/></Pressable></View>}
-        <ScrollView maintainVisibleContentPosition={{minIndexForVisible:1}} ref={messagesScroll} scrollEventThrottle={64} onScroll={({nativeEvent:e})=>{nearBottom.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<72}} onContentSizeChange={()=>{if(nearBottom.current)messagesScroll.current?.scrollToEnd({animated:false})}} onLayout={()=>messagesScroll.current?.scrollToEnd({animated:false})} style={feedStyles.sentMessages} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
-          <View style={{alignItems:"center",gap:9,paddingTop:12,marginBottom:"auto",paddingBottom:10}}>
-
-            <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Brelap manages the keys.</Text>
-          </View>
-          {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
+        <ScrollView key={selected} maintainVisibleContentPosition={{minIndexForVisible:0,autoscrollToTopThreshold:72}} ref={messagesScroll} style={[feedStyles.sentMessages,feedStyles.upright]} contentContainerStyle={feedStyles.chatMessages} keyboardShouldPersistTaps="always">
           {timeline(visibleMessages.filter(m=>m.conversation_id===selected&&matchesChat(m.body)),mode?[]:expanded.current?callRows:callRows.slice(0,40),mode?[]:repairs.items).map((message:any,i,rows) => {
             const separator=(!i||new Date(rows[i-1].created_at).toDateString()!==new Date(message.created_at).toDateString())&&<Text style={{backgroundColor:"white",paddingVertical:6,paddingHorizontal:12,alignSelf:"center",borderRadius:9,fontSize:12,color:"#4d535a",marginVertical:4}}>{dayLabel(message.created_at)}</Text>
-            if(message.repair)return <Fragment key={"repair-"+message.repair.id}>{separator}<RepairBubble uid={user} r={message.repair} update={repairs.update}/></Fragment>
-            if(message.call)return <Fragment key={'call-'+message.call.id}>{separator}<CallCard user={user} peer={active?.other_user} call={message.call}/></Fragment>
+            if(message.repair)return <View style={feedStyles.upright} key={"repair-"+message.repair.id}>{separator}<RepairBubble uid={user} r={message.repair} update={repairs.update}/></View>
+            if(message.call)return <View style={feedStyles.upright} key={'call-'+message.call.id}>{separator}<CallCard user={user} peer={active?.other_user} call={message.call}/></View>
             const photo=!message.deleted_at&&message.body?.startsWith("fxmedia:photo:")
 
             const storyReply = message.deleted_at?null:parseReply(message.body);
             const sticker=message.body?.startsWith("fxsticker:")||message.body?.startsWith("fxmedia:sticker:");
             const short=!storyReply&&!message.body?.startsWith("fx")&&message.body?.length<=12&&!message.body.includes("\n");
-            return <Fragment key={message.id}>{separator}<Pressable onLayout={e=>{const y=e.nativeEvent.layout.y;messageOffsets.current.set(message.id,y);if(jump.current===message.id){jump.current=null;nearBottom.current=false;requestAnimationFrame(()=>messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true}))}}} onPress={storyReply?async()=>{
+            return <View style={feedStyles.upright} key={message.id} onLayout={e=>{const y=e.nativeEvent.layout.y;messageOffsets.current.set(message.id,y);if(jump.current===message.id){jump.current=null;requestAnimationFrame(()=>messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true}))}}}>{separator}<Pressable onPress={storyReply?async()=>{
  if(storyReply.kind==="message"){
  const y=messageOffsets.current.get(storyReply.id)
- if(y==null){if(!earlier)return Alert.alert("Earlier message unavailable");jump.current=storyReply.id;nearBottom.current=false;await loadOlder();return}
- nearBottom.current=false;messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true});return
+ if(y==null){if(!earlier)return Alert.alert("Earlier message unavailable");jump.current=storyReply.id;await loadOlder();return}
+ messagesScroll.current?.scrollTo({y:Math.max(0,y-46),animated:true});return
  }
  if(storyReply.kind==="comment"){
  const {data}=await supabase.from("comments").select("post_id").eq("id",storyReply.id).maybeSingle()
@@ -617,8 +608,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
               <Text style={{flexShrink:1,fontSize:14,fontStyle:"italic",color:message.is_mine?"#ffffffcc":"#6d7886"}}>{message.body}</Text>
             </View>:<ContentBoundary label="this message"><ChatContent menu={()=>{Keyboard.dismiss();Vibration.vibrate(28);!message.pending&&showMenu(message)}} mine={message.is_mine} body={message.body} thread={selected}><Text style={[feedStyles.sentText, !message.is_mine && feedStyles.receivedText]}>{storyReply ? storyReply.text : message.body}</Text></ChatContent></ContentBoundary>}
             <View style={{flexDirection:"row",alignItems:"center",alignSelf:"flex-end",gap:3,...(photo?{position:"absolute" as const,bottom:7,right:8,backgroundColor:"#0008",borderRadius:10,paddingVertical:2,paddingHorizontal:6}:sticker?{backgroundColor:"#0006",borderRadius:10,paddingHorizontal:6}:null)}}><Text style={{fontSize:10,color:message.is_mine||photo||sticker?"#ffffffdf":colors.muted}}>{message.edited_at?"Edited · ":""}{new Date(message.created_at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</Text>{message.failed?<Pressable onPress={()=>{try{retryPending(message.id)}catch{setError("Could not retry message")}}}><Text style={{color:"white",fontSize:12}}>Failed · Retry</Text></Pressable>:message.pending?<Ionicons name="time-outline" size={13} color="white"/>:message.is_mine&&!message.deleted_at&&<Ticks at={message.created_at}/>}</View>
-          </Pressable></Fragment>;
-          })}
+          </Pressable></View>;
+          }).reverse()}
+          <View style={{alignItems:"center",gap:9,paddingTop:12,transform:[{scaleY:-1}],paddingBottom:10}}>
+
+            <Text style={{maxWidth:"85%",textAlign:"center",backgroundColor:"#fff0cf",borderRadius:10,padding:10,fontSize:12,color:"#645942"}}>🔒 This version encrypts new messages and attachments. Brelap manages the keys.</Text>
+          </View>
+          {earlier&&<Pressable disabled={loadingOlder} onPress={loadOlder} style={{transform:[{scaleY:-1}],alignSelf:"center",padding:9,borderRadius:15,backgroundColor:"white"}}><Text style={{color:colors.blue}}>{loadingOlder?"…":"Earlier messages"}</Text></Pressable>}
         </ScrollView>
         {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
         {!!preview&&<Modal transparent animationType="fade" onRequestClose={()=>showPreview("")}><Pressable onPress={()=>showPreview("")} style={{flex:1,alignItems:"center",justifyContent:"center",backgroundColor:"#08152970"}}><View pointerEvents="none" style={{transform:[{scale:1.65}]}}><ChatContent body={preview} thread={selected}><View/></ChatContent></View></Pressable></Modal>}
@@ -953,7 +949,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       {!initialFeed && followingOnly && !visiblePosts.length && <Text style={{padding:22,color:colors.muted}}>{following?"No matching posts from people you follow.":"Loading…"}</Text>}
       {visiblePosts.map((post, index) => {
         return <Fragment key={post.id}><ContentBoundary label="this post"><PostCard onRemove={()=>setFeedRows(rows=>rows.filter(r=>r.id!==post.id))} onEdit={body=>setFeedRows(rows=>rows.map(r=>r.id===post.id?{...r,body,edited_at:new Date().toISOString()}:r))} gutter={18} key={post.id} postId={post.id} authorId={post.authorId} authorImage={post.authorImage} commenterAvatar={commenterAvatar} verified={post.verified} createdAt={post.createdAt} editedAt={post.editedAt} initialLiked={post.liked} initialReposted={post.reposted} initialSaved={post.saved} likes={post.likes} comments={post.comments} reposts={post.reposts} views={post.views} delay={Math.min(index, 5) * 80} name={post.name} handle={post.handle} text={post.text} image={post.image} images={post.images} initialComments={post.initialComments}
-          onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images[mediaIndex] || "")}
+          onMediaOpen={mediaIndex => openPostMedia(post.id, mediaIndex, post.images?.[mediaIndex] || post.image || "")}
           onPostLayout={(postId, y, cardHeight) => { postLayouts.current.set(postId, { y, height: cardHeight }); checkVisiblePostViews(); }}
           mediaPlaybackActive={playFeed && communityIsActive && activeFeedPostId === post.id && !messagesOpen && !composeOpen && !storyPickerOpen}
           pausePreviewPlayback={Boolean(story || mediaViewer || messagesOpen || composeOpen || storyPickerOpen)}
@@ -1177,7 +1173,8 @@ const feedStyles = StyleSheet.create({
   chatName: { color: colors.ink, fontSize: 17, fontWeight: "800", marginTop: 10 },
   chatIntroText: { color: colors.muted, fontSize: 12, marginTop: 5 },
   sentMessages: { flex: 1,paddingHorizontal:9 },
-  chatMessages: { flexGrow: 1, justifyContent: "flex-end", gap: 8, paddingBottom: 12 },
+  upright: { transform: [{scaleY:-1}] },
+  chatMessages: { flexGrow: 1, gap: 8, paddingTop: 12 },
   sentBubble: { alignSelf: "flex-end", maxWidth: "82%", backgroundColor: colors.blue, borderRadius: 11, borderBottomRightRadius: 4, paddingHorizontal: 9, paddingVertical: 5 },
   receivedBubble: { alignSelf: "flex-start", backgroundColor: "white", borderBottomRightRadius: 18, borderBottomLeftRadius: 5 },
   storyReplyMessage: { minWidth: 170, borderTopLeftRadius: 10 },

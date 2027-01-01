@@ -22,6 +22,11 @@
     ],
     "ios": {
       "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Use your camera for video calls and to photograph items for sale.",
+        "NSMicrophoneUsageDescription": "Use your microphone for calls and voice messages.",
+        "NSPhotoLibraryUsageDescription": "Choose photos for listings, chats and delivery confirmations."
+      },
       "bundleIdentifier": "com.fixora.app"
     },
     "android": {
