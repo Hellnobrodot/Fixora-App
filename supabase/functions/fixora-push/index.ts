@@ -23,12 +23,21 @@ Deno.serve(async req => {
   try {
     const results:string[]=[];
     for(let i=0;i<data.batch.length;i+=100){
-      const tickets=await post("send",data.batch.slice(i,i+100));
+      const batch=data.batch.slice(i,i+100);
+      const sentAt=new Date().toISOString();
+      const tickets=await post("send",batch);
+      async function retire(tokens:string[]){
+        if(!tokens.length)return;
+        const {error}=await db.rpc("retire_invalid_push_tokens",{invalid_tokens:tokens,sent_before:sentAt});
+        if(error)console.warn("Push registration cleanup failed");
+      }
+      await retire(batch.filter((_:unknown,j:number)=>describe(tickets[j])==="DeviceNotRegistered").map((item:any)=>item.to));
       results.push(...tickets.map(describe));
       const ids=tickets.filter((t:any)=>t.status==="ok").map((t:any)=>t.id);
       if(ids.length) EdgeRuntime.waitUntil((async()=>{
         await new Promise(done=>setTimeout(done,12000));
         const receipts=await post("getReceipts",{ids});
+        await retire(batch.filter((_:unknown,j:number)=>describe(receipts[tickets[j]?.id])==="DeviceNotRegistered").map((item:any)=>item.to));
         console.log("Push receipts",ids.map((id:string)=>receipts[id]?describe(receipts[id]):"pending"));
       })().catch(()=>console.warn("Push receipt unavailable")));
     }

@@ -20,13 +20,24 @@ export function nativePush(): typeof import("expo-notifications") | null {
     return null;
   return require("expo-notifications");
 }
-export async function registerPush(uid: string, ask = false) {
+const registrations=new Map<string,Promise<boolean>>();
+export function registerPush(uid: string, ask = false) {
+  const key=uid+":"+generation;
+  const current=registrations.get(key);
+  if(current)return current;
+  const work=timedRegistration(uid,ask).finally(()=>registrations.delete(key));
+  registrations.set(key,work);
+  return work;
+}
+async function timedRegistration(uid:string,ask:boolean) {
+  let expired=false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      register(uid, ask),
+      register(uid, ask,()=>expired),
       new Promise<boolean>((_, reject) => {
         timer = setTimeout(() => {
+          expired=true;
           reject(
             new Error("Notification registration timed out. Please retry."),
           );
@@ -37,7 +48,7 @@ export async function registerPush(uid: string, ask = false) {
     clearTimeout(timer);
   }
 }
-async function register(uid: string, ask: boolean) {
+async function register(uid: string, ask: boolean, expired:()=>boolean) {
   const start = generation;
   const api = nativePush();
   if (!api) return false;
@@ -107,6 +118,7 @@ async function register(uid: string, ask: boolean) {
   if (start !== generation) return false;
   const prior = token || (await Storage.getItem(registrationKey));
   if (start !== generation) return false;
+  if(expired())return false;
   const { error } = await supabase.rpc("fixora_register_phone", {
     device_token: value,
     compact,

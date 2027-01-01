@@ -1,3 +1,4 @@
+import {registrationDelay} from "../data/registrationDelay";
 import {cachedActivity} from "../data/screenCache";
 import {allowBanner} from "../data/localPreferences"
 import {useUpdateReader} from "./UpdateReader";
@@ -90,10 +91,10 @@ export function Alerts() {
         if(await registerPush(uid)) registeredAt=Date.now();
         attempts=0;
       } catch {
-        if(live && attempts < 4) retry=setTimeout(refreshPhone,5000*2**attempts++);
+        if(live && AppState.currentState==="active") retry=setTimeout(refreshPhone,registrationDelay(attempts++));
       } finally { running=false; }
     };
-    void refreshPhone();
+    retry=setTimeout(refreshPhone,Math.random()*4500);
     const resume=AppState.addEventListener("change", state=>{
       if(state==="active" && Date.now()-registeredAt>300000) void refreshPhone();
     });
