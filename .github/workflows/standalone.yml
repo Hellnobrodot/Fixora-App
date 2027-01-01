@@ -45,12 +45,38 @@ jobs:
         run: |
           node scripts/standalone.cjs
           npx expo prebuild --platform android --no-install
-          cd android/app
-          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Brelap Test"
-          sed -i "s/debug.keystore/test.jks/g" build.gradle
       - name: Assemble bundled APK
+        env:
+          SIGNING_STORE: ${{ secrets.BRELAP_TEST_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.BRELAP_TEST_KEYSTORE_PASSWORD }}
         run: |
           cd android
+          if [[ -n "$SIGNING_STORE" || -n "$SIGNING_PASSWORD" ]]; then
+            : "${SIGNING_STORE:?Missing test keystore}" "${SIGNING_PASSWORD:?Missing test password}"
+            umask 077
+            printf %s "$SIGNING_STORE" | base64 -d > "$RUNNER_TEMP/brelap.jks"
+            unset SIGNING_STORE
+            export ORG_GRADLE_PROJECT_brelapStore="$RUNNER_TEMP/brelap.jks"
+            export ORG_GRADLE_PROJECT_brelapPassword="$SIGNING_PASSWORD"
+            unset SIGNING_PASSWORD
+            cat >>app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  brelapTest {
+                      storeFile file(project.property("brelapStore"))
+                      storePassword project.property("brelapPassword")
+                      keyAlias "brelap"
+                      keyPassword project.property("brelapPassword")
+                  }
+              }
+              buildTypes.release.signingConfig signingConfigs.brelapTest
+          }
+          GRADLE
+          else
+            echo "::warning::Disposable test signing. Configure BRELAP_TEST_KEYSTORE_BASE64 and BRELAP_TEST_KEYSTORE_PASSWORD for upgrades."
+            keytool -genkeypair -keystore app/test.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Brelap Test"
+            sed -i "s/debug.keystore/test.jks/g" app/build.gradle
+          fi
           ./gradlew :app:assembleRelease --max-workers=3 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
           cp app/build/outputs/apk/release/app-release.apk ../Brelap.apk
       - uses: actions/upload-artifact@v4
