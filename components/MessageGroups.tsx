@@ -519,7 +519,7 @@ function Panel({
               busy={busy}
               send={async body=>{
                 try{
-                  enqueue(uid,room.id,body,epoch)
+                  await enqueue(uid,room.id,body,epoch)
                   list.current?.scrollToOffset({offset:0})
                   setNotice("")
                   return true

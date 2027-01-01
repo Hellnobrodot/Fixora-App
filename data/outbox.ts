@@ -41,7 +41,7 @@ function commit(next: Pending[], sent?: any) {
   queue = next;
   notify(sent);
 }
-export function enqueue(
+export async function enqueue(
   user: string,
   thread: string,
   body: string,
@@ -49,9 +49,7 @@ export function enqueue(
 ) {
   if (!user || currentAccount() !== user || !body.trim())
     throw Error("Conversation unavailable");
-  commit([
-    ...queue,
-    {
+  const item:Pending={
       sender_id: user,
       conversation_id: thread,
       id: randomUUID(),
@@ -60,9 +58,25 @@ export function enqueue(
       created_at: new Date().toISOString(),
       is_mine: true,
       pending: true,
-    },
-  ]);
-  void flush();
+    };
+  const next=[...queue,item];
+  if(save(key,next)){
+    queue=next;
+    notify();
+    void flush();
+    return;
+  }
+  // No durable copy. Keep the draft until the encrypted insert is confirmed.
+  if(queue.some(m=>m.conversation_id===thread && !m.failed))
+    throw Error("Earlier messages are still pending. Try again shortly.");
+  try {
+    const row=await transmit(item,true);
+    if(row?.id!==item.id || currentAccount()!==user)throw Error();
+    notify({...item,pending:false});
+    if(!epoch)void sentSound(user);
+  } catch {
+    throw Error("Couldn’t confirm delivery. Check the chat before retrying.");
+  }
 }
 export function discardFailed(id: string) {
   if (queue.some((m) => m.failed && m.id === id))
@@ -73,7 +87,8 @@ export function retryPending(id: string) {
   commit(queue.map((m) => (m.id === id ? { ...m, failed: false } : m)));
   void flush();
 }
-async function transmit(m: Pending) {
+async function transmit(m: Pending,direct=false) {
+  const active=()=>direct ? currentAccount()===m.sender_id : queue.includes(m);
   const { id, sender_id, conversation_id } = m;
   const session = await supabase.auth.getSession();
   if (session.data.session?.user.id !== sender_id) return;
@@ -84,7 +99,7 @@ async function transmit(m: Pending) {
       sender_id,
       m.body,
     );
-    if (!queue.includes(m)) return;
+    if (!active()) return;
     const { data, error } = await supabase.rpc("brelap_group_send", {
       request_id: id,
       room_id: conversation_id,
@@ -95,7 +110,7 @@ async function transmit(m: Pending) {
     return data === true ? { id } : undefined;
   }
   const body = await encodeBody(conversation_id, sender_id, m.body);
-  if (!queue.includes(m)) return;
+  if (!active()) return;
   const result = await supabase
     .from("messages")
     .insert({ id, sender_id, conversation_id, body, message_type: "text" })

@@ -1,3 +1,4 @@
+import { backgroundRing, ringtone } from "./callSound";
 import { NativeModules, Platform } from "react-native";
 import { supabase } from "../supabase";
 import { messagePreview } from "./alerts";
@@ -27,7 +28,14 @@ if (compact) {
         try {hint=JSON.parse(hint.body)} catch {return}
       }
       if (!hint) return;
-      if (!hint.localPreview || (!hint.notificationId && !hint.callId)) return;
+      if (!hint.localPreview) return;
+      const soundId = typeof hint.ringAudioId==="string" &&
+        /^[a-f0-9-]{36}$/i.test(hint.ringAudioId) ? hint.ringAudioId : null;
+      if(soundId && hint.ringAudioEvent==="stop"){
+        ringtone.finish(soundId);
+        return;
+      }
+      if (!hint.notificationId && !hint.callId && !soundId) return;
       const user = (await supabase.auth.getSession()).data.session?.user.id;
       if (
         !user ||
@@ -36,6 +44,10 @@ if (compact) {
       )
         return;
       if (!currentAccount()) activate(user);
+      if(soundId){
+        if(hint.ringAudioEvent==="start") await backgroundRing(soundId,user);
+        return;
+      }
       const api: typeof import("expo-notifications") = require("expo-notifications");
       if (hint.callId) {
         if (Number(hint.expiresAt) <= Date.now()) return;
@@ -114,7 +126,6 @@ if (compact) {
           categoryIdentifier: "fixoraChat",
           data: {
             notificationId: hint.notificationId,
-            avatar: hint.avatar,
             actions: "fixoraChat",
           },
         },

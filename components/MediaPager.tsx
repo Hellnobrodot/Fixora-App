@@ -1,3 +1,4 @@
+import {useMediaSwipe} from "./useMediaSwipe";
 import { ReelBreak } from "./ReelBreak";
 import { useState } from "react";
 import { Modal, FlatList, View } from "react-native";
@@ -60,6 +61,7 @@ export function MediaPager({
       return true;
     });
   });
+  const swipe=useMediaSwipe("y",items.length);
   const [active, setActive] = useState(0);
   const [height, setHeight] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -75,7 +77,7 @@ export function MediaPager({
             key={height}
             data={items}
             pagingEnabled
-            disableIntervalMomentum
+            {...swipe}
             decelerationRate="fast"
             initialScrollIndex={active}
             getItemLayout={(_, index) => ({

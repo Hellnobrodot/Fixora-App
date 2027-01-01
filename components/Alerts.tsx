@@ -134,8 +134,12 @@ export function Alerts() {
       if (live && data && (data.type !== "message" || data.entity_type === "conversation")) {
         void api?.clearLastNotificationResponseAsync();
         const action = r?.actionIdentifier;
-        if(action==="commentRead" && data.source_comment_id){
+        if((action==="commentRead" || action==="commentMute") && data.source_comment_id){
           try{
+            if(action==="commentMute"){
+              const {error}=await supabase.rpc("brelap_mute_comments",{notice_id:id});
+              if(error)throw error;
+            }
             await updateNotificationRead(id,true);
             await api?.dismissNotificationAsync(r.notification.request.identifier);
           }catch{if(live)open(data)}

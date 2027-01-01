@@ -1,3 +1,4 @@
+import {useMediaSwipe} from "./useMediaSwipe";
 import {TrustBadge} from "./TrustBadge";
 import {getOrCreateConversation,sendConversationMessage} from "../data/fixoraRepository";import {BottomSheetTextInput} from "@gorhom/bottom-sheet";
 import {ScrollView as FullRail} from "react-native";
@@ -219,6 +220,8 @@ export function PostCard({
   const viewerCarouselUris = fullscreenMedia
     ? imageUris.filter((uri) => isVideoMedia(uri) === fullscreenMedia.isVideo)
     : [];
+  const viewerSwipe=useMediaSwipe("x",viewerCarouselUris.length);
+  const feedSwipe=useMediaSwipe("x",imageUris.length);
   const [viewerPage,swipeViewer]=useState<number>();const viewerCarouselIndex = viewerPage??Math.max(
     0,
     viewerCarouselUris.indexOf(fullscreenMedia?.uri || ""),
@@ -900,14 +903,7 @@ export function PostCard({
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.postImageRow}
-              onScrollEndDrag={(event) =>
-                setPreviewMediaIndex(
-                  Math.max(
-                    0,
-                    Math.round(event.nativeEvent.contentOffset.x / width),
-                  ),
-                )
-              }
+              {...feedSwipe}
               onMomentumScrollEnd={(event) =>
                 setPreviewMediaIndex(
                   Math.max(
@@ -1071,7 +1067,7 @@ export function PostCard({
                   paused={commentsOpen || insights}
                 />
               ) : fullscreenMedia ? (
-                <FullRail key={windowWidth} style={{flex:1,width:windowWidth}} horizontal pagingEnabled nestedScrollEnabled showsHorizontalScrollIndicator={false} contentOffset={{x:windowWidth*viewerCarouselIndex,y:0}} onMomentumScrollEnd={e=>swipeViewer(Math.round(e.nativeEvent.contentOffset.x/windowWidth))}>
+                <FullRail {...viewerSwipe} key={windowWidth} style={{flex:1,width:windowWidth}} horizontal pagingEnabled nestedScrollEnabled showsHorizontalScrollIndicator={false} contentOffset={{x:windowWidth*viewerCarouselIndex,y:0}} onMomentumScrollEnd={e=>swipeViewer(Math.round(e.nativeEvent.contentOffset.x/windowWidth))}>
 {viewerCarouselUris.map(uri=><Pressable key={uri} quiet onPress={handleFullscreenMediaTap} style={{width:windowWidth,height:"100%"}}><Image source={{uri}} resizeMode="contain" style={{width:"100%",height:"100%"}}/></Pressable>)}</FullRail>
               ) : null}
               {fullscreenMedia?.isVideo&&<>

@@ -1,3 +1,4 @@
+import { backgroundRingAvailable } from "./callSound";
 import { compact, enablePreviews } from "./pushPreview";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
@@ -61,8 +62,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
       handleNotification: async (n) => {
         const ring =
           !!n.request.content.data?.phoneTest ||
-          AppState.currentState !== "active" ||
-          !!n.request.content.data?.callId;
+          AppState.currentState !== "active";
         return {
           shouldShowBanner: true,
           shouldShowList: true,
@@ -90,6 +90,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
        textInput:{placeholder:"Reply to comment",submitButtonTitle:"Send"},
        options:{opensAppToForeground:true}},
       {identifier:"commentRead",buttonTitle:"Mark as read"},
+      {identifier:"commentMute",buttonTitle:"Mute 1h"},
     ]],
     ["fixoraChat", [
       {
@@ -98,6 +99,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
         textInput: { placeholder: "Reply", submitButtonTitle: "Send" },
       },
       { identifier: "fxRead", buttonTitle: "Mark as read" },
+      { identifier: "fxMute", buttonTitle: "Mute 1h" },
     ]],
     ["fixoraCall", [
       {
@@ -144,7 +146,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   if (start !== generation) return false;
   if (expired()) return false;
   const { error } = await supabase.rpc("brelap_register_actions", {
-    action_mask:mask,
+    action_mask:mask | (preview && backgroundRingAvailable ? 8 : 0),
     device_token: value,
     compact,
     preview,

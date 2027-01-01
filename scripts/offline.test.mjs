@@ -474,3 +474,29 @@ test("encrypted snapshots and pinned covers reopen offline and are purged on acc
   assert.equal(api.offlineCopy(url), undefined);
   assert.equal(files.size, 0);
 });
+
+test("a failed local save requires a confirmed encrypted send", async () => {
+  const disk = new Map();
+  disk.set = () => false;
+  let online = true;
+  const d = boot("outbox",disk,{
+    "expo-crypto":{randomUUID},
+    "./chat":{encodeBody:async ()=>"sealed"},
+    "./chatSound":{sentSound:()=>{}},
+    "../supabase":{supabase:{
+      auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
+      from:()=>({insert:row=>({select:()=>({single:async()=>{
+        assert.equal(row.body,"sealed");
+        if(!online)throw Error("offline");
+        return {data:row};
+      }})})})
+    }}
+  });
+  const sent=[];
+  d.listenQueue(row=>sent.push(row));
+  await d.enqueue("alice","chat","hi");
+  assert.equal(sent[0].body,"hi");
+  online=false;
+  await assert.rejects(d.enqueue("alice","chat","again"),/confirm delivery/);
+  assert.equal(sent.length,1);
+});

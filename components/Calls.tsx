@@ -1,3 +1,4 @@
+import {nativeCallAudio,ringtone} from "../data/callSound";
 import {tapData} from "../data/notificationTap";
 import {useRouter} from "expo-router";
 import { PermissionSheet } from "./PermissionSheet";
@@ -14,7 +15,6 @@ import React, {
 } from "react";
 import {
   AppState,
-  Platform,
   Modal,
   Text,
 
@@ -63,6 +63,7 @@ export function Calls({ children }: React.PropsWithChildren) {
   const update = useCallback(
     (c: Call) => {
       if (!uid || !c || ![c.caller, c.callee].includes(uid)) return;
+      if(c.callee===uid && c.state!=="ringing") ringtone.finish(c.id);
       const old = active.current;
       if (
         !old &&
@@ -206,11 +207,10 @@ export function Calls({ children }: React.PropsWithChildren) {
   useEffect(() => {
     if (!call || call.state !== "ringing") return;
     // Keep media setup separate so accepting a call never restarts its tone.
-    const audio = Platform.OS === "android" && require("react-native").NativeModules.InCallManager
-      ? require("react-native-incall-manager").default : null;
+    const audio = nativeCallAudio;
     const remaining = Math.max(1, Math.ceil((Date.parse(call.created_at)+45000-Date.now())/1000));
     if (outgoing) audio?.startRingback("_DTMF_");
-    else audio?.startRingtone("_DEFAULT_", [0,600,350,600,1450], "default", remaining);
+    else ringtone.start(call.id,remaining);
     const poll = setInterval(() => {
       void supabase
         .from("fixora_calls")
@@ -239,7 +239,7 @@ export function Calls({ children }: React.PropsWithChildren) {
       clearTimeout(timer);
       if (outgoing) audio?.stopRingback();
       else {
-        audio?.stopRingtone();
+        ringtone.finish(call.id);
         const api=nativePush();
         if(api) void api.getPresentedNotificationsAsync().then(list=>Promise.all(list
           .filter(n=>n.request.content.data?.callId===call.id)
@@ -255,6 +255,7 @@ export function Calls({ children }: React.PropsWithChildren) {
   }, [call,uid,pending,requested]);
   async function answer(accept: boolean, audioOnly = false) {
     if (!call || pending || answering.current) return;
+    if (!outgoing) ringtone.finish(call.id);
     if (accept) {
       answering.current = call.id;
       audioJoin.current = audioOnly ? call.id : null;

@@ -520,7 +520,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   const visibleMessages=rawMessages.filter(m=>m?.id).map(m=>typeof m.body==="string"?m:{...m,body:""});
   const sendMessage = async (body:string) => {
     if(!selected||!body||sending||currentThread.current!==selected)return false;
-    try{setError("");nearBottom.current=true;enqueue(user,selected,body);return true}
+    try{setError("");nearBottom.current=true;await enqueue(user,selected,body);return true}
     catch(e){setError(e instanceof Error?e.message:"Could not save message.");return false}
   };
   const inboxSwipe=useSwipe(["Chats","Calls","Groups","Menu"],tab,v=>changeTab(v as typeof tab))
