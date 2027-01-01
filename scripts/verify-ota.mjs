@@ -9,6 +9,14 @@ const headers = {
   "expo-runtime-version": runtime,
   apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 };
+// Mirror Expo Android FileDownloader.createRequestForAsset, which omits runtime.
+const assetHeaders = {
+  "expo-platform": "android",
+  "expo-protocol-version": "1",
+  "expo-api-version": "1",
+  "expo-updates-environment": "BARE",
+  apikey: headers.apikey,
+};
 const response = await fetch(url, { headers });
 assert.equal(response.status, 200);
 assert.equal(response.headers.get("expo-protocol-version"), "1");
@@ -39,7 +47,7 @@ async function verify() {
       "https://raw.githubusercontent.com/Hellnobrodot/Fixora-App/android-ota/assets/" +
         item.key,
     );
-    const res = await fetch(item.url, { headers: launch ? headers : {}, signal: AbortSignal.timeout(45000) });
+    const res = await fetch(item.url, { headers: launch ? assetHeaders : {}, signal: AbortSignal.timeout(45000) });
     assert.equal(res.status, 200, item.key);
     const body = Buffer.from(await res.arrayBuffer());
     assert.equal(
