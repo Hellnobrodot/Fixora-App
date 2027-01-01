@@ -66,7 +66,9 @@ export function Offers({
         style={{ flexGrow: 1, gap: 7 }}
         onPress={() => router.push(("/services-manage?id=" + o.id) as never)}
       >
-        <Art cover title={o.title} image={o.image} />
+        <View style={market ? {height:136, width:"100%", overflow:"hidden",borderRadius:14} : undefined}>
+          <Art cover title={o.title} image={o.image} />
+        </View>
         <View
           style={{
             paddingHorizontal: 3,
@@ -78,7 +80,7 @@ export function Offers({
           <Text style={[ui.title, { fontSize: 15 }]} numberOfLines={2}>
             {o.title}
           </Text>
-          {!!o.details && (
+          {!market && !!o.details && (
             <Text style={ui.meta} numberOfLines={2}>
               {o.details}
             </Text>
@@ -124,7 +126,7 @@ export function Offers({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 10 }}
+        contentContainerStyle={{ gap: 10, alignItems:"flex-start" }}
       >
         {cards}
       </ScrollView>

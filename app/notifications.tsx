@@ -20,7 +20,7 @@ import { Scene } from "../components/Scene";
 import { useCachedRows } from "../data/screenCache";
 import { type Notice, plainNotice, noticeTitle, target } from "../data/alerts";
 import { supabase } from "../supabase";
-import { nativePush, registerPush } from "../data/push";
+import { nativePush, testPhoneAlert } from "../data/push";
 import { colors } from "../constants/theme";
 type Row = Notice & {
   k: string;
@@ -221,7 +221,7 @@ export default function Notifications() {
     [busy, lock] = useState(!cached),
     [more, allow] = useState(false),
     [fresh, pull] = useState(false),
-    [phone, enable] = useState(false);
+    [testing, test] = useState(false), [phoneInfo, info]=useState("");
   const version = useRef(0),
     running = useRef(false);
   const load = useCallback(
@@ -331,18 +331,26 @@ export default function Notifications() {
             {!!error && (
               <Text style={{ padding: 16, color: "#a42b36" }}>{error}</Text>
             )}
-            {uid && nativePush() && !phone && (
-              <Pressable
-                onPress={() =>
-                  registerPush(uid, true)
-                    .then((ok) => (ok ? enable(true) : Linking.openSettings()))
-                    .catch(() => fail("Phone alerts unavailable"))
-                }
-              >
-                <Text style={[s.link, { paddingHorizontal: 20 }]}>
-                  Enable phone alerts
-                </Text>
-              </Pressable>
+            {uid && (
+              <View style={{paddingHorizontal:20,paddingVertical:10}}>
+                <Pressable disabled={testing} onPress={async()=>{
+                  if(!nativePush()){info("This installation cannot register Android push alerts. Check your Brelap build and Google Play services.");return;}
+                  test(true);info("");
+                  try{
+                    const result=await testPhoneAlert(uid);
+                    if(result==="settings"){
+                      info("Allow notifications and turn on Brelap activity in Android settings.");
+                      await Linking.openSettings();
+                    }else info(result==="sent"?"Test queued. Check the Android notification tray.":"Please wait a minute between tests.");
+                  }catch(e){
+                    const message=String(e);
+                    info(/firebase|fcm|sender/i.test(message)?"Firebase registration failed. Check Google Play services.":/timeout|timed out/i.test(message)?"Registration timed out. Check your connection and retry.":"Could not connect this phone to alerts. Tap to retry.");
+                  }finally{test(false)}
+                }}>
+                  <Text style={s.link}>{testing?"Connecting…":"Test phone alerts"}</Text>
+                </Pressable>
+                {!!phoneInfo && <Text accessibilityLiveRegion="polite">{phoneInfo}</Text>}
+              </View>
             )}
           </>
         }

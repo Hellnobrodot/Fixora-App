@@ -81,12 +81,13 @@ export function Alerts() {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts=0;
     let running=false;
+    let registeredAt=0;
     const refreshPhone = async () => {
       if(!live || !api || running) return;
       running=true;
       clearTimeout(retry);
       try {
-        await registerPush(uid);
+        if(await registerPush(uid)) registeredAt=Date.now();
         attempts=0;
       } catch {
         if(live && attempts < 4) retry=setTimeout(refreshPhone,5000*2**attempts++);
@@ -94,7 +95,7 @@ export function Alerts() {
     };
     void refreshPhone();
     const resume=AppState.addEventListener("change", state=>{
-      if(state==="active") void refreshPhone();
+      if(state==="active" && Date.now()-registeredAt>300000) void refreshPhone();
     });
     let last = "";
     const handle = async (

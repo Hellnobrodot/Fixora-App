@@ -194,7 +194,7 @@ export function Art({
   const scale = Math.max(1, ((cover ? 1.42 : 1) * h) / 158);
   const [failed, setFailed] = useState<string>();
   const dimensions = cover
-    ? { width: "100%" as const, aspectRatio: 1.42, borderRadius: 14 }
+    ? { width: "100%" as const, height: undefined, aspectRatio: 1.42, borderRadius: 14 }
     : { width: 68, height: 68, borderRadius: 15 };
   if (!image || failed === image) {
     if (carrier && (logos[carrier] || ["MTN", "Telecel"].includes(carrier))) {

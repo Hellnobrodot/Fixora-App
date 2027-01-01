@@ -7,6 +7,14 @@ import { secretbox, hash } from "tweetnacl";
 
 // Per-installation sandbox. Do not put conversation contents in AsyncStorage.
 let account = "";
+// Bound the in-memory copy of frequently read JSON. Parse fresh objects for each caller.
+const hot = new Map<string,string>();
+function remember(key:string, raw:string){
+  hot.delete(key);
+  if(raw.length>64000)return;
+  if(hot.size>=32)hot.delete(hot.keys().next().value!);
+  hot.set(key,raw);
+}
 let cachedKey: Uint8Array | undefined;
 const listeners = new Set<() => void>();
 export function currentAccount() {
@@ -24,6 +32,7 @@ function directory(uid: string) {
 export function activate(uid: string) {
   if (uid === account) return;
   const old = account;
+  hot.clear();
   account = uid;
   cachedKey = undefined;
   if (old) {
@@ -85,20 +94,27 @@ export function writeBytes(key: string, bytes: Uint8Array, uid = account) {
     tmp.write(out);
     if (f.exists) f.delete();
     tmp.move(f);
+    hot.delete(key);
     return true;
   } catch {}
 }
 export function read<T>(key: string): T | undefined {
+  if(account && hot.has(key))return JSON.parse(hot.get(key)!);
   const data = readBytes(key);
   if (data)
     try {
-      return JSON.parse(Buffer.from(data).toString());
+      const raw=Buffer.from(data).toString();
+      const value=JSON.parse(raw);
+      remember(key,raw);
+      return value;
     } catch {}
 }
 export function save(key: string, value: unknown, uid = account) {
   if (uid && uid === account)
     try {
-      return writeBytes(key, Buffer.from(JSON.stringify(value)), uid);
+      const raw=JSON.stringify(value);
+      if(raw!==undefined && hot.get(key)===raw)return true;
+      if(writeBytes(key, Buffer.from(raw), uid)){remember(key,raw);return true;}
     } catch {}
 }
 export class StoredMap<T> extends Map<string, T> {

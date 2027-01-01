@@ -118,7 +118,7 @@ export function BottomNav({
         },
       ]}
     >
-      <BlurView experimentalBlurMethod="dimezisBlurView" intensity={58} tint="light"
+      <BlurView intensity={58} tint="light"
         style={styles.bar}
         onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         {...swipePanHandlers}
