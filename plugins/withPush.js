@@ -1,7 +1,26 @@
 // Expo SDK 54. Extend its notification builder while retaining Expo's response intents.
-const {withDangerousMod}=require('@expo/config-plugins');
+const {withDangerousMod,withAndroidManifest,AndroidConfig}=require('@expo/config-plugins');
 const fs=require('fs'), path=require('path');
-module.exports=config=>withDangerousMod(config,['android',async mod=>{
+const nativeActions = `      val category = fx?.optString("actions")?.takeIf { it.isNotBlank() } ?: content.categoryId
+      if (category == "fixoraChat" || category == "brelapComment") {
+        val prefix = if (category == "fixoraChat") "fx" else "comment"
+        builder.setCategory(if (prefix == "fx") NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
+        builder.addAction(buildTextInputAction(TextInputNotificationAction(prefix+"Reply","Reply",true,"Reply")))
+        builder.addAction(buildButtonAction(NotificationAction(prefix+"Read","Mark as read",true)))
+        builder.addAction(buildButtonAction(NotificationAction(prefix+"Mute","Mute 1h",true)))
+      } else {
+        category?.let { addActionsToBuilder(builder,it) }
+      }`;
+function ownPresentation(config) {
+  return withAndroidManifest(config, mod=>{
+    const app=AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    AndroidConfig.Manifest.addMetaDataItemToMainApplication(
+      app,"firebase_messaging_notification_delegation_enabled","false"
+    );
+    return mod;
+  });
+}
+module.exports=config=>withDangerousMod(ownPresentation(config),['android',async mod=>{
 
   const gradle=path.join(mod.modRequest.projectRoot,"node_modules/expo-notifications/android/build.gradle");
   fs.writeFileSync(gradle,fs.readFileSync(gradle,"utf8").replace("androidx.core:core:1.6.0","androidx.core:core:1.15.0"));
@@ -9,7 +28,14 @@ module.exports=config=>withDangerousMod(config,['android',async mod=>{
   function patch(file,anchor,code){
     const dest=path.join(base,file+'.kt');
     const src=fs.readFileSync(dest,'utf8');
-    if(src.includes('// Brelap notifications')) return;
+    if(src.includes('// Brelap notifications')) {
+      if(file.endsWith('/ExpoNotificationBuilder') && !src.includes('prefix+"Mute"')){
+        const prior='      (content.categoryId ?: fx?.optString("actions")?.takeIf { it.isNotBlank() })?.let { addActionsToBuilder(builder,it) }';
+        if(!src.includes(prior)) throw Error("Unexpected previous Brelap notification patch");
+        fs.writeFileSync(dest,src.replace(prior,nativeActions));
+      }
+      return;
+    }
     if(!src.includes(anchor)) throw Error('Review Expo notification changes in '+file);
     fs.writeFileSync(dest,src.replace(anchor,'// Brelap notifications\n'+code));
   }
@@ -52,7 +78,7 @@ module.exports=config=>withDangerousMod(config,['android',async mod=>{
       builder.setTimeoutAfter(((fx?.optLong("expiresAt") ?: 0L)-System.currentTimeMillis()).coerceIn(1000L,40000L))
       builder.extras.putString("fixoraCallId",callId)
     } else {
-      (content.categoryId ?: fx?.optString("actions")?.takeIf { it.isNotBlank() })?.let { addActionsToBuilder(builder,it) }
+${nativeActions}
     }`);
   const builder=path.join(base,'notifications/presentation/builders/ExpoNotificationBuilder.kt');
   const source=fs.readFileSync(builder,'utf8');
