@@ -69,8 +69,10 @@ for x in (450,989):
 layer('Box fins',[path([(206,191),(251,191),(295,246),(246,246)],F),path([(424,246),(464,190),(511,190),(469,246)],F)],0,-9)
 layer('Cargo',[P('M245 245 L397 245 L427 381 L301 381 Q273 383 270 359Z',W),P('M294 245 L471 245 L497 375 L319 375Z',R),rect(398,378,201,13,B,6)],0,-9)
 font=TTFont('node_modules/@expo-google-fonts/plus-jakarta-sans/800ExtraBold/PlusJakartaSans_800ExtraBold.ttf')
-x=329;scale=43/font['head'].unitsPerEm
-for char in 'Fixora':
+wordmark='Brelap'
+scale=40/font['head'].unitsPerEm
+x=395-sum(font['hmtx'][font.getBestCmap()[ord(c)]][0] for c in wordmark)*scale/2
+for char in wordmark:
  name=font.getBestCmap()[ord(char)];pen=Pen(lambda p:[x+p[0]*scale,322-p[1]*scale]);font.getGlyphSet()[name].draw(pen)
  layer(char,[rect(0,0,1,1,W)],0,-9)
  it=layers[0]['shapes'][0]['it'];it[:1]=pen.shapes;it[-2]['r']=2
@@ -84,7 +86,7 @@ for item in layers:
  for prop in item['ks'].values():
   if prop['a']: prop['k'][-1]={'t':prop['k'][-1]['t']}
 file=dst/'delivery.json'
-file.write_text(json.dumps(dict(v='5.12.2',fr=30,ip=0,op=30,w=1160,h=800,nm='Fixora delivery',ddd=0,assets=[],layers=layers),separators=(',',':')))
+file.write_text(json.dumps(dict(v='5.12.2',fr=30,ip=0,op=30,w=1160,h=800,nm='Brelap delivery',ddd=0,assets=[],layers=layers),separators=(',',':')))
 lot=LottieAnimation.from_file(str(file.resolve()))
 frames=[]
 Path('assets/delivery').mkdir(exist_ok=True)
