@@ -7,7 +7,9 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
  const db=new PGlite();
  try {
   await db.exec(`
-    create schema auth; create schema private;
+    create schema auth; create schema private; create role authenticated; create role anon;
+    create table public.notifications(id uuid default gen_random_uuid(),source_message_id uuid,entity_id uuid,actor_id uuid,recipient_id uuid,is_read boolean default false,type text,entity_type text);
+    create table public.messages(id uuid,conversation_id uuid,sender_id uuid,body text,message_type text,created_at timestamptz,edited_at timestamptz,deleted_at timestamptz,story_id uuid);
     create function auth.uid() returns uuid language sql as $$ select 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid $$;
     create table private.fixora_devices(token text primary key, owner_id uuid, refreshed_at timestamptz default now(), compact boolean, preview boolean, interactive boolean, visible_chat_fallback boolean, action_mask integer);
     create function public.set_fixora_push(text,boolean) returns void language sql as $$ insert into private.fixora_devices(token,owner_id) values ($1,auth.uid()) on conflict do nothing $$;
@@ -19,6 +21,7 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
   `);
   await db.exec(readFileSync("supabase/migrations/20270109150000_native_incoming_calls.sql","utf8"));
   await db.exec(readFileSync("supabase/migrations/20270109160000_android_background_actions.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20270109170000_local_view_and_call_actions.sql","utf8"));
   await db.exec(`
     create trigger ring after insert or update on public.calls for each row execute function private.fixora_ring_alert();
     select public.brelap_register_actions('native',true,true,63);
@@ -87,5 +90,37 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
     insert into test_notices select * from test_notices where type='comment';
   `);
   assert.equal((await sent()).length,0);
+  await db.exec(`
+    truncate private.fixora_devices,public.user_settings,private.sent;
+    select public.brelap_register_actions('updated',true,true,127);
+    insert into public.calls(video) values(false);
+    insert into test_notices(type,entity_type,message) values
+      ('order_update','sale','New order'),('order_update','best_offer','New offer'),
+      ('like','post','Like'),('repair_update','repair','New repair'),('follow','profile','Follow');
+  `);
+  const upgraded=await sent();
+  assert.equal(upgraded.length,6);
+  assert.equal(upgraded[0].data.localCard,true);
+  assert.equal(upgraded[0].data.ringAudioEvent,"start");
+  for(const item of upgraded.slice(1)){
+    assert.equal(item.data.actions,"brelapView");
+    assert.ok(item.data.viewId && item.data.viewText && item.data.localPreview);
+    assert.ok(!item.data.notificationId && !item.channelId && !item.title);
+  }
+  await db.exec(`
+    truncate private.sent;
+    update public.calls set video=true;
+    insert into messages(id,conversation_id,sender_id,body) values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'sealed');
+    insert into notifications(source_message_id,entity_id,actor_id,recipient_id,type,entity_type)
+      select id,conversation_id,sender_id,auth.uid(),'message','conversation' from messages;
+  `);
+  const after=await sent();
+  assert.ok(after.every(m=>m.data.ringAudioEvent==="stop"));
+  const preview=async()=> (await db.query("select brelap_preview_message(id) as result from notifications")).rows[0].result;
+  assert.equal((await preview()).body,"sealed");
+  await db.exec("update messages set deleted_at=now()");
+  assert.deepEqual(await preview(),{dismiss:true});
+  await db.exec("update notifications set recipient_id=gen_random_uuid()");
+  assert.equal(await preview(),null);
  } finally {await db.close()}
 });

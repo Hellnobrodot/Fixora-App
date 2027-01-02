@@ -110,6 +110,7 @@ async function register(uid: string, expired: () => boolean) {
     ]],
   ];
   // Read back the persisted actions. A failed category must not disable the others.
+  let viewReady=false;
   let mask=0;
   for(let attempt=0;attempt<2 && mask!==7;attempt++){
     for(const [name,actions] of categories){
@@ -119,7 +120,7 @@ async function register(uid: string, expired: () => boolean) {
     mask=categories.reduce((bits,[name,expected])=>{
       const found=saved.find(c=>c.identifier===name);
       if(!expected.every(action=>found?.actions?.some(a=>a.identifier===action.identifier)))return bits;
-      if(name==="brelapView")return bits;
+      if(name==="brelapView"){viewReady=true;return bits;}
       return bits | (name==="fixoraChat"?1:name==="brelapComment"?2:4);
     },0);
   }
@@ -139,7 +140,7 @@ async function register(uid: string, expired: () => boolean) {
   if (start !== generation) return false;
   if (expired()) return false;
   const { error } = await supabase.rpc("brelap_register_actions", {
-    action_mask:mask | (NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 32 : 0) | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
+    action_mask:mask | (preview && viewReady && NativeModules.FixoraLiveEffects?.nativeActions ? 64 : 0) | (NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 32 : 0) | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
     device_token: value,
     compact,
     preview,

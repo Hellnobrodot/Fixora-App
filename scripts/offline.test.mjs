@@ -654,7 +654,7 @@ test("APK9 registers native calls even if the optional preview task fails and ac
 test("background tasks produce readable chat and comment alerts with correct Android categories",async()=>{
   const shown=[],ring=[];
   const id="12345678-1234-1234-1234-123456789012";
-  let task,preview=true;
+  let task,preview=true,attempt=0;
   const d=boot("pushPreview",new Map(),{
     "./callSound":{backgroundRing:async(id,user)=>ring.push(["start",id,user]),stopBackgroundRing:async id=>ring.push(["stop",id])},
     "react-native":{Platform:{OS:"android"},NativeModules:{FixoraLiveEffects:{pushStyle:2}}},
@@ -665,8 +665,8 @@ test("background tasks produce readable chat and comment alerts with correct And
     "expo-task-manager":{defineTask:(_,fn)=>{task=fn}},
     "expo-notifications":{AndroidNotificationPriority:{HIGH:"high"},scheduleNotificationAsync:async input=>shown.push(input)},
     "../supabase":{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
-      from(table){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="notifications"?
-        {entity_id:"thread",actor_id:"sender",source_message_id:"message"}:{id:"message",body:"sealed"}})}}}}
+      rpc(name){assert.equal(name,"brelap_preview_message");return {abortSignal:async()=>++attempt===1?
+        {error:"timeout"}:{data:{id:"message",conversation_id:"thread",body:"sealed"}}}}}}
   });
   const receive=(props,key="dataString")=>task({data:{data:{[key]:JSON.stringify({recipient:"alice",sender:"Sender",localPreview:true,...props})}}});
   await receive({notificationId:"dm"});
@@ -685,6 +685,12 @@ test("background tasks produce readable chat and comment alerts with correct And
   await receive({ringAudioId:id,ringAudioEvent:"stop"});
   assert.deepEqual(ring,[["start",id,"alice"],["stop",id]]);
   assert.equal(shown.length,3);
+  for(const kind of ["Shop order","Offer","Post like"]){
+    await receive({viewId:kind,viewText:kind+" test",actions:"brelapView"});
+    assert.equal(shown.at(-1).content.body,kind+" test");
+    assert.equal(shown.at(-1).content.categoryIdentifier,"brelapView");
+    assert.equal(shown.at(-1).content.data.notificationId,kind);
+  }
 });
 
 test("background ring restores missing controls once and releases ringtone on hang-up",async()=>{
@@ -720,4 +726,12 @@ test("background ring restores missing controls once and releases ringtone on ha
   await s.stopBackgroundRing(id);
   await existing;
   assert.equal(restored.length,1);
+  api.getNotificationChannelAsync=async()=>({importance:7,sound:null});
+  const muted=s.backgroundRing(id,"alice",{sender:"Caller",localCard:true});
+  await wait(100);
+  assert.equal(restored.length,2);
+  assert.equal(restored[1].content.categoryIdentifier,"fixoraCall");
+  await s.stopBackgroundRing(id);
+  await muted;
+  assert.deepEqual(events,["_DEFAULT_","stop","_DEFAULT_","stop"]);
 });

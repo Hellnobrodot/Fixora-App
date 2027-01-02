@@ -35,7 +35,7 @@ if (compact) {
         await stopBackgroundRing(soundId);
         return;
       }
-      if (!hint.notificationId && !hint.callId && !soundId) return;
+      if (!hint.notificationId && !hint.viewId && !hint.callId && !soundId) return;
       const sender = typeof hint.sender==="string" && hint.sender.trim() ? hint.sender.trim() : "Brelap";
       const user = (await supabase.auth.getSession()).data.session?.user.id;
       if (
@@ -50,6 +50,17 @@ if (compact) {
         return;
       }
       const api: typeof import("expo-notifications") = require("expo-notifications");
+      if(hint.actions==="brelapView" && typeof hint.viewId==="string" && hint.viewId){
+        await api.scheduleNotificationAsync({
+          identifier:hint.viewId,
+          content:{title:sender,body:hint.viewText?.trim() || "Check your Brelap updates",
+            sound:"default",priority:api.AndroidNotificationPriority.HIGH,
+            categoryIdentifier:"brelapView",
+            data:{notificationId:hint.viewId,actions:"brelapView"}},
+          trigger:{channelId:"activity"}
+        });
+        return;
+      }
       if (hint.callId) {
         if (Number(hint.expiresAt) <= Date.now()) return;
         // A stalled status request must not consume the entire ringing window.
@@ -80,47 +91,30 @@ if (compact) {
         return;
       }
       let body = "New message";
-      {
+      // Read both rows in one authenticated request. No cached notification
+      // snapshot or message text is taken from the remote push payload.
+      for(let attempt=0;attempt<2;attempt++){
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),2800);
         try {
-          const { data: notice } = await supabase
-            .from("notifications")
-            .select("entity_id,actor_id,source_message_id,is_read")
-            .eq("id", hint.notificationId)
-            .eq("recipient_id", user)
-            .eq("type", "message")
-            .maybeSingle();
-          if (notice?.is_read) {
+          const {data:row,error}=await supabase.rpc("brelap_preview_message",{
+            notice:hint.notificationId
+          }).abortSignal(controller.signal);
+          if(currentAccount()!==user)return;
+          if(error||!row)throw Error("Preview not ready");
+          if(row.dismiss){
             await api.dismissNotificationAsync(hint.notificationId).catch(()=>{});
             return;
           }
-          if (!notice?.source_message_id) throw Error("No preview source");
-          const { data: row } = await supabase
-            .from("messages")
-            .select("id,conversation_id,body,sender_id,message_type,deleted_at,created_at,edited_at")
-            .eq("conversation_id", notice.entity_id)
-            .eq("sender_id", notice.actor_id)
-            .eq("id", notice.source_message_id)
-            .maybeSingle();
-          if (row?.deleted_at) {
-            await api.dismissNotificationAsync(hint.notificationId).catch(()=>{});
-            return;
-          }
-          if (row) {
-            const text = await require("./chat").decodeBody(
-              notice.entity_id,
-              row,
-            );
-            if(currentAccount()!==user)return;
-            // A failed local write must not hide a successfully decoded message.
-            try { require("./incomingChat").cacheIncoming(user,row,text,hint.notificationId); } catch {}
-            body =
-              preferences().preview && text && !text.startsWith("🔒")
-                ? messagePreview(text).slice(0, 240)
-                : "New message";
-          }
+          const text=await require("./chat").decodeBody(row.conversation_id,row);
+          if(currentAccount()!==user)return;
+          if(!text || text.startsWith("🔒"))throw Error("Message unavailable");
+          if(preferences().preview)body=messagePreview(text).slice(0,240);
+          try { require("./incomingChat").cacheIncoming(user,row,text,hint.notificationId); } catch {}
+          break;
         } catch {
-          /* Keep the private fallback on transient failures. */
-        }
+          if(!attempt)await new Promise(resolve=>setTimeout(resolve,240));
+        } finally {clearTimeout(timeout)}
       }
       if (currentAccount() !== user) return;
       if (!preferences().preview || !body?.trim()) body = "New message";

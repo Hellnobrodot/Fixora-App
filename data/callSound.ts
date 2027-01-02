@@ -27,11 +27,12 @@ async function remaining(id:string) {
   finally { clearTimeout(timer); }
 }
 
-type CallHint = { nativeCard?:boolean; sender?:string; video?:boolean; expiresAt?:number };
+type CallHint = { localCard?:boolean; nativeCard?:boolean; sender?:string; video?:boolean; expiresAt?:number };
 type Alerts = typeof import("expo-notifications");
 const wait = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
 
 export async function stopBackgroundRing(id:string){
+  pending.delete(id);
   ringtone.finish(id);
   const api:Alerts=require("expo-notifications");
   await api.dismissNotificationAsync(id).catch(()=>{});
@@ -41,18 +42,18 @@ export async function stopBackgroundRing(id:string){
 // cards. The fallback uses the persisted Answer/Decline category, without
 // re-entering the CallStyle builder that may have failed on this device.
 async function ensureCallCard(api:Alerts,id:string,hint:CallHint,live:()=>boolean){
-  await wait(650);
+  if(!hint.localCard)await wait(650);
   if(!live())return;
-  const visible=await api.getPresentedNotificationsAsync().catch(()=>[]);
+  const visible=hint.localCard ? [] : await api.getPresentedNotificationsAsync().catch(()=>[]);
   if(visible.some(n=>n.request.identifier===id && n.request.content.title?.trim()))return;
-  if(!live() || (await remaining(id))===0 || !live())return;
+  if(!live())return;
   await api.scheduleNotificationAsync({
     identifier:id,
     content:{
       title:hint.sender?.trim()||"Brelap",
       body:hint.video?"Incoming video call":"Incoming voice call",
       priority:api.AndroidNotificationPriority.MAX,
-      sticky:true,autoDismiss:false,categoryIdentifier:"fixoraCall",
+      sticky:false,autoDismiss:true,categoryIdentifier:"fixoraCall",
       data:{ringId:id,actions:"fixoraCall",video:!!hint.video,expiresAt:hint.expiresAt},
       sound:"default"
     },
@@ -61,28 +62,41 @@ async function ensureCallCard(api:Alerts,id:string,hint:CallHint,live:()=>boolea
   if(!live())await api.dismissNotificationAsync(id).catch(()=>{});
 }
 
-// Keep ringing bounded by the server's call state even if Android loses a
-// stop signal. A foreground call takes ownership when the app opens.
+// A muted ringtone must never prevent Answer and Decline from appearing.
+// One task owns each call. A stop arriving during a lookup invalidates it.
+const pending=new Set<string>();
 export async function backgroundRing(id:string,uid:string,hint:CallHint={}){
-  const eligible=()=>backgroundRingAvailable && currentAccount()===uid &&
-    AppState.currentState!=="active";
-  if(!eligible() || ringtone.current())return;
+  if(currentAccount()!==uid || pending.has(id))return;
   const api:Alerts=require("expo-notifications");
-  const [allowed,standard,voice]=await Promise.all([
-    api.getPermissionsAsync(),api.getNotificationChannelAsync("incoming-calls"),
-    api.getNotificationChannelAsync("brelap-voice-v2"),
-  ]);
-  if(!allowed.granted || [standard,voice].some(c=>c &&
-      (c.importance<api.AndroidImportance.DEFAULT || c.sound===null)))return;
-  await ringtone.wake(id,async()=> (await remaining(id)) ?? 0,eligible,
-    (voice ?? standard)?.enableVibrate ?? true);
-  const live=()=>ringtone.current()===id && eligible();
-  if(!live())return;
-  if(hint.nativeCard)await ensureCallCard(api,id,hint,live).catch(()=>{});
-  while(live()){
-    await wait(2500);
-    if(live() && await remaining(id)===0)ringtone.finish(id);
+  const live=()=>pending.has(id) && currentAccount()===uid;
+  const eligible=()=>live() && AppState.currentState!=="active";
+  const card=!!(hint.localCard||hint.nativeCard);
+  pending.add(id);
+  try {
+    const [state,allowed]=await Promise.all([
+      remaining(id),api.getPermissionsAsync().catch(()=>null)
+    ]);
+    const seconds=state ?? Math.floor(((hint.expiresAt||0)-Date.now())/1000);
+    if(!live() || !allowed?.granted || seconds<1 || seconds>45)return;
+    const deadline=Date.now()+seconds*1000;
+    const display=card ? ensureCallCard(api,id,hint,live).catch(()=>{}) : Promise.resolve();
+    try{
+      const [standard,voice]=await Promise.all([
+        api.getNotificationChannelAsync("incoming-calls"),
+        api.getNotificationChannelAsync("brelap-voice-v2"),
+      ]);
+      const muted=[standard,voice].some(c=>c && (c.importance<api.AndroidImportance.DEFAULT || c.sound===null));
+      if(backgroundRingAvailable && eligible() && !muted && !ringtone.current())
+        ringtone.start(id,seconds,(voice??standard)?.enableVibrate??true);
+    }catch{/* Keep the displayed controls if Android can't start audio. */}
+    await display;
+    while(live() && Date.now()<deadline){
+      await wait(Math.min(2400,Math.max(0,deadline-Date.now())));
+      if(!live() || await remaining(id)===0)break;
+    }
+  }finally{
+    pending.delete(id);
+    if(ringtone.current()===id && AppState.currentState!=="active")ringtone.finish(id);
+    if(card)await api.dismissNotificationAsync(id).catch(()=>{});
   }
-  if(hint.nativeCard && ringtone.current()!==id)
-    await api.dismissNotificationAsync(id).catch(()=>{});
 }
