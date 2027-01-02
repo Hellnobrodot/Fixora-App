@@ -50,6 +50,7 @@ jobs:
             jq -n '{existing:true}' > "$dir/request"
           done
           cmp "$dir/1.cert" "$dir/2.cert"
+          grep -iF "df76e575da587bae2927774f9c16fc7d9ded11fb4d6f29d25c9ece76615fb384" "$dir/2.cert"
           cat "$dir/2.cert"
           cp "$dir/2.apk" Brelap.apk
           unzip -tq Brelap.apk

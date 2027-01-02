@@ -1,4 +1,4 @@
-name: Brelap standalone Android test
+name: Brelap Android build input (use sign-android for download)
 on:
   workflow_dispatch:
     inputs:
