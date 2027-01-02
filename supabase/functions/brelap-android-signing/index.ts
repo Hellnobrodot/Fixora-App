@@ -11,7 +11,7 @@ Deno.serve(async req=>{
   const jwt=req.headers.get("x-brelap-identity")?.match(/^Bearer (\S+)$/)?.[1];
   if(!jwt)return new Response(null,{status:401});
   try{
-    const {payload:p}=await jwtVerify(jwt,keys,{issuer,audience,algorithms:["RS256"],maxTokenAge:"90s",subject:"repo:"+repo+":ref:"+ref});
+    const {payload:p}=await jwtVerify(jwt,keys,{issuer,audience,algorithms:["RS256"],maxTokenAge:"90s",subject:"repo:Hellnobrodot@371323510/Fixora-App@1512862071:ref:"+ref});
     if(p.repository!==repo||p.repository_id!=="1512862071"||p.repository_owner_id!=="371323510"||
        p.actor_id!=="371323510"||p.ref!==ref||p.event_name!=="workflow_dispatch"||
        p.workflow_ref!==workflow||p.job_workflow_ref!==workflow||p.runner_environment!=="github-hosted"){
