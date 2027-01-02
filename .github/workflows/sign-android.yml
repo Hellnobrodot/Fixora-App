@@ -1,0 +1,61 @@
+name: Brelap signed Android download
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful standalone.yml build on main
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main' && github.actor_id == '371323510'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check source and retrieve the unsigned input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e '.conclusion=="success" and .event=="workflow_dispatch" and .path==".github/workflows/standalone.yml" and .head_branch=="main" and .head_repository.id==1512862071' >/dev/null
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n Brelap -D input
+          test -f input/Brelap.apk && test ! -L input/Brelap.apk
+      - name: Sign using the persistent standalone key
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump badging input/Brelap.apk > "$dir/info"
+          grep "^package: name='com.fixora.standalone'" "$dir/info"
+          openssl rand -hex 32 > "$dir/pw"
+          keytool -genkeypair -alias brelap -keyalg RSA -keysize 3072 -validity 11000 -dname 'CN=Brelap Android' -keystore "$dir/new.p12" -storetype PKCS12 -storepass:file "$dir/pw"
+          base64 -w0 "$dir/new.p12" > "$dir/store"
+          jq -n --rawfile store "$dir/store" --rawfile password "$dir/pw" '{store:$store,password:$password}' > "$dir/request"
+          jwt=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=brelap-android-release-1512862071" | jq -er .value)
+          echo "::add-mask::$jwt"
+          for pass in 1 2; do
+            curl -fsS -X POST -H "Authorization: Bearer $jwt" -H 'Content-Type: application/json' --data-binary @"$dir/request" https://epnlgpakpkydkcfhjohl.supabase.co/functions/v1/brelap-android-signing > "$dir/result"
+            jq -er .store "$dir/result" | base64 -d > "$dir/key.p12"
+            jq -er .password "$dir/result" > "$dir/pass"
+            "$tools/apksigner" sign --ks "$dir/key.p12" --ks-pass "file:$dir/pass" --ks-key-alias brelap --out "$dir/$pass.apk" input/Brelap.apk
+            "$tools/apksigner" verify --print-certs "$dir/$pass.apk" | grep 'certificate SHA-256 digest:' > "$dir/$pass.cert"
+            jq -n '{existing:true}' > "$dir/request"
+          done
+          cmp "$dir/1.cert" "$dir/2.cert"
+          cat "$dir/2.cert"
+          cp "$dir/2.apk" Brelap.apk
+          unzip -tq Brelap.apk
+          cmp <(unzip -p input/Brelap.apk assets/index.android.bundle) <(unzip -p Brelap.apk assets/index.android.bundle)
+          sha256sum Brelap.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Brelap
+          path: Brelap.apk
