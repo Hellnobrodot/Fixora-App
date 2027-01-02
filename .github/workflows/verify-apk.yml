@@ -19,7 +19,7 @@ jobs:
           run-id: ${{ inputs.run_id }}
       - run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --verbose Brelap.apk
+          "$tools/apksigner" verify --verbose --print-certs Brelap.apk
           "$tools/aapt" dump badging Brelap.apk > info
           grep "^package: name='com.fixora.standalone'" info
           grep '^native-code:' info
@@ -39,4 +39,15 @@ jobs:
           unzip -p Brelap.apk "classes*.dex" > classes.bin
           for marker in fixoraCallId localPreview fxDecline fxAnswer; do echo "$marker"; LC_ALL=C grep -aFq "$marker" classes.bin || missing=1; done
           test -z "$missing"
+          if grep -q "versionCode='8'" info; then
+            "$tools/apksigner" verify --print-certs Brelap.apk | grep -iF 'Signer #1 certificate SHA-256 digest: 296e7163b5a8a88559e5fa146fc732c87e1deb526c64e1d0c0b7a50c7eb9a289'
+            for marker in viewNotice 'Mute 1h' RNPurchases nativeActions brelap-voice-v2 startRingtoneWithVibration; do
+              echo "Native $marker"
+              LC_ALL=C grep -aFq "$marker" classes.bin
+            done
+            for marker in brelap_group_delta brelap_thread_delta brelap_call_delta fxReply commentMute ringAudioId 'Restore purchases'; do
+              echo "Bundle $marker"
+              LC_ALL=C grep -aFq "$marker" bundle
+            done
+          fi
           sha256sum Brelap.apk
