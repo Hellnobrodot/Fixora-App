@@ -1,4 +1,4 @@
-import {createRemoteJWKSet,jwtVerify} from "npm:jose@5.10.0";
+import {createRemoteJWKSet,jwtVerify} from "npm:jose@6.1.3";
 import {createClient} from "npm:@supabase/supabase-js@2";
 const issuer="https://token.actions.githubusercontent.com";
 const keys=createRemoteJWKSet(new URL(issuer+"/.well-known/jwks"));
@@ -8,7 +8,7 @@ const workflow=repo+"/.github/workflows/sign-android.yml@"+ref;
 const audience="brelap-android-release-1512862071";
 Deno.serve(async req=>{
   if(req.method!=="POST")return new Response(null,{status:405});
-  const jwt=req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  const jwt=req.headers.get("x-brelap-identity")?.match(/^Bearer (\S+)$/)?.[1];
   if(!jwt)return new Response(null,{status:401});
   try{
     const {payload:p}=await jwtVerify(jwt,keys,{issuer,audience,algorithms:["RS256"],maxTokenAge:"90s",subject:"repo:"+repo+":ref:"+ref});
@@ -17,7 +17,7 @@ Deno.serve(async req=>{
        p.workflow_ref!==workflow||p.job_workflow_ref!==workflow||p.runner_environment!=="github-hosted"){
       return new Response(null,{status:403});
     }
-  }catch{return new Response(null,{status:401});}
+  }catch(e:any){console.warn("OIDC verification failed",e.code||e.name,e.claim||"");return new Response(null,{status:401});}
   const candidate=await req.text();
   if(candidate.length>20000)return new Response(null,{status:400});
   const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

@@ -42,7 +42,7 @@ jobs:
           jwt=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=brelap-android-release-1512862071" | jq -er .value)
           echo "::add-mask::$jwt"
           for pass in 1 2; do
-            curl -fsS -X POST -H "Authorization: Bearer $jwt" -H 'Content-Type: application/json' --data-binary @"$dir/request" https://epnlgpakpkydkcfhjohl.supabase.co/functions/v1/brelap-android-signing > "$dir/result"
+            curl -fsS -X POST -H "X-Brelap-Identity: Bearer $jwt" -H 'Content-Type: application/json' --data-binary @"$dir/request" https://epnlgpakpkydkcfhjohl.supabase.co/functions/v1/brelap-android-signing > "$dir/result"
             jq -er .store "$dir/result" | base64 -d > "$dir/key.p12"
             jq -er .password "$dir/result" > "$dir/pass"
             "$tools/apksigner" sign --ks "$dir/key.p12" --ks-pass "file:$dir/pass" --ks-key-alias brelap --out "$dir/$pass.apk" input/Brelap.apk
