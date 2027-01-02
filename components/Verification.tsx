@@ -68,6 +68,7 @@ export function DeviceCheck() {
     let alive = true,
       checking = false;
     let removed = false;
+    let verifiedSession = false;
     const timerOffline = setTimeout(() => {
       if (alive && !removed) cover(false);
     }, 4000);
@@ -76,6 +77,7 @@ export function DeviceCheck() {
       checking = true;
       try {
         const { data, error } = await supabase.rpc("brelap_active");
+        if (alive && !error && data===true) verifiedSession=true;
         if (
           alive &&
           !error &&
@@ -95,7 +97,12 @@ export function DeviceCheck() {
     }
     void check();
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void check();
+      if (s === "active") {
+        // Keep the privacy cover in the app switcher. An already verified
+        // session can resume its mounted screen while revalidation runs.
+        if (verifiedSession && !removed) cover(false);
+        void check();
+      }
       else if (s === "background") cover(true);
     });
     const timer = setInterval(check, 60000);

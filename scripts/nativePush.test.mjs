@@ -29,6 +29,11 @@ test("Android prebuild owns presentation and adds three native controls exactly 
   assert.match(src,/category == "brelapView".*?"viewNotice","View"/s);
   assert.match(src,/DEFAULT_RINGTONE_URI/);
   assert.match(src,/FLAG_INSISTENT/);
+  const delegate=[...files.values()].find(s=>s.includes("nativeIncomingCall"));
+  assert.match(delegate,/left <= 0/);
+  assert.match(delegate,/NotificationRequest\(call,content,FirebaseNotificationTrigger/);
+  assert.match(delegate,/manager.cancel/);
+  assert.equal(delegate.split('optBoolean("nativeIncomingCall")').length,2);
   const metadata=manifest.manifest.application[0]["meta-data"];
   assert.equal(metadata.filter(x=>x.$["android:name"]==="firebase_messaging_notification_delegation_enabled"&&x.$["android:value"]==="false").length,1);
 });

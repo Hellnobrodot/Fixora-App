@@ -452,10 +452,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   }, [user]);
   useEffect(() => {
     if(!selected)setMessages([]);
-    else if(!expanded.current){
+    else if(focused&&foreground&&!expanded.current){
       requestAnimationFrame(()=>{if(currentThread.current===selected){
         const recent=threads.get(user+selected)||[];
-        if(recent.length)setMessages(recent.slice(-40));
+        if(recent.length)setMessages(old=>{
+          const next=recent.slice(-40);
+          return next.length===old.length&&old.every((r,i)=>r===next[i])?old:next;
+        });
       }});
       // A switch to another thread invalidates the scheduled cache read.
     }
@@ -695,6 +698,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const [renderLimit,showMorePosts]=useState(12);
   const [initialFeed,waitingFeed]=useState(true);
   const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
+  const refreshedFeed=useRef({at:0,key:"",retry:-1});
   const loadPage=useCallback(async(reset=false)=>{
     if(!reset&&(fetching.current||cursor.current<0))return
     const ticket=++epoch.current, offset=reset?0:cursor.current
@@ -728,7 +732,17 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   },[cacheKey])
   useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.filter(x=>x?.id && (!x.body||typeof x.body==="string")).slice(0,200))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
-  useFocusEffect(useCallback(()=>{let live=true;if(isActive){listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});void loadPage(true)}else if(cursor.current===0&&!fetching.current)void loadPage(true);return ()=>{live=false}},[isActive,retry,loadPage]))
+  useFocusEffect(useCallback(()=>{
+    if(!isActive)return;
+    let live=true;
+    const recent=refreshedFeed.current;
+    if(recent.key!==cacheKey||recent.retry!==retry||Date.now()-recent.at>30000){
+      refreshedFeed.current={at:Date.now(),key:cacheKey,retry};
+      listStories().then(rows=>{if(live)setStories(rows as CommunityStory[])}).catch(()=>{});
+      void loadPage(true);
+    }
+    return ()=>{live=false};
+  },[isActive,retry,loadPage,cacheKey]))
   const [story, setStory] = useState<CommunityStory | null>(null);
   const [stories, setStories] = useState<CommunityStory[]>(()=>storedStories());
   const watchedStory=useStoryRings();
@@ -797,7 +811,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const [groupCount,setGroupCount]=useState(0);
   const unreadCount=privateCount+groupCount;
   useEffect(()=>{
-    if(!session?.user.id||!communityIsActive){setGroupCount(0);return}
+    if(!session?.user.id){setGroupCount(0);return}
+    if(!communityIsActive)return
     let live=true
     const refresh=async()=>{const {data}=await supabase.rpc("fixora_groups",{action:"badge"});if(live&&typeof data==="number")setGroupCount(data)}
     void refresh()
@@ -843,19 +858,19 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
       const frame = requestAnimationFrame(checkVisiblePostViews);
       return () => cancelAnimationFrame(frame);
     }
-    setMediaViewer(null);
-    if(!isActive||!routeFocused)setStory(null);
+    if(!isActive||!routeFocused){setMediaViewer(null);setStory(null)}
     return undefined;
   }, [communityIsActive]);
   useEffect(() => {
     let mounted = true;
+    if(messagesOpen||!communityIsActive)return;
     const refreshUnread = () => listMyConversations().then(rows => {
       if (mounted) setUnreadCount((rows as MessageSummary[]).reduce((total, item) => total + Number(item.unread_count || 0), 0));
     }).catch(error => console.warn("Supabase conversations unavailable:", error instanceof Error ? error.message : error));
     void refreshUnread();
     const unsubscribe = subscribeMyConversationMessages(() => { void refreshUnread(); });
     return () => { mounted = false; unsubscribe(); };
-  }, []);
+  }, [messagesOpen,communityIsActive]);
   useEffect(() => {
     if (!session?.user.id) {
       setCommenterAvatar("");

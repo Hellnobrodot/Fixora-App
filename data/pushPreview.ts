@@ -79,7 +79,7 @@ if (compact) {
         return;
       }
       let body = "New message";
-      if (preferences().preview) {
+      {
         try {
           const { data: notice } = await supabase
             .from("notifications")
@@ -92,7 +92,7 @@ if (compact) {
           if (!notice?.source_message_id) throw Error("No preview source");
           const { data: row } = await supabase
             .from("messages")
-            .select("body,sender_id,message_type,deleted_at")
+            .select("id,conversation_id,body,sender_id,message_type,deleted_at,created_at,edited_at")
             .eq("conversation_id", notice.entity_id)
             .eq("sender_id", notice.actor_id)
             .eq("id", notice.source_message_id)
@@ -103,8 +103,10 @@ if (compact) {
               notice.entity_id,
               row,
             );
+            if(currentAccount()!==user)return;
+            require("./incomingChat").cacheIncoming(user,row,text);
             body =
-              text && !text.startsWith("🔒")
+              preferences().preview && text && !text.startsWith("🔒")
                 ? messagePreview(text).slice(0, 240)
                 : "New message";
           }

@@ -500,3 +500,74 @@ test("a failed local save requires a confirmed encrypted send", async () => {
   await assert.rejects(d.enqueue("alice","chat","again"),/confirm delivery/);
   assert.equal(sent.length,1);
 });
+
+test("direct and group send clear native text immediately and preserve a later draft", async()=>{
+  const {composerDraft}=boot("composerDraft",new Map());
+  let value="", cleared=0, finish;
+  const c=composerDraft(text=>value=text,()=>cleared++);
+  c.edit("I missed your call");
+  const response=c.submit(body=>{
+    assert.equal(body,"I missed your call");
+    return new Promise(resolve=>finish=resolve);
+  });
+  assert.equal(cleared,1);
+  assert.equal(value,"");
+  c.edit("Next message");
+  assert.equal(await c.submit(()=>assert.fail("double send")),false);
+  finish(true);
+  assert.equal(await response,true);
+  assert.equal(value,"Next message");
+  await c.submit(async()=>false);
+  assert.equal(value,"Next message");
+  await c.submit(async()=>{c.edit("changed");return false});
+  assert.equal(value,"changed");
+  await c.submit(async()=>true);
+  assert.equal(value,"");
+});
+
+test("local snapshot failure still sends likes and removes an unconfirmed offline change",async()=>{
+  let online=true;
+  const disk=new Map(), writes=[];
+  disk.set=()=>false;
+  const supabase={
+    auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
+    from:()=>({insert:async row=>{
+      if(!online)throw Error("offline");
+      writes.push(row);
+      return {error:null};
+    }})
+  };
+  const d=boot("watchSync",disk,{"../supabase":{supabase}});
+  const change={field:"product",id:"watch",row:{product:"watch"},wanted:true};
+  assert.equal(d.stageWatch("alice",change),true);
+  await d.flushWatches("alice",(_,ok)=>assert.ok(ok));
+  assert.deepEqual(writes,[{product:"watch"}]);
+  online=false;
+  d.stageWatch("alice",change);
+  let failed=false;
+  await d.flushWatches("alice",(_,ok,offline)=>{failed=!ok&&offline});
+  assert.ok(failed);
+  assert.deepEqual(d.watchChanges(),[]);
+  assert.equal(d.stageWatch("bob",change),false);
+});
+
+test("Android requests POST_NOTIFICATIONS once even when Expo initially says denied",async()=>{
+  for(const version of [31,33,35]){
+    let allowed=version<33, count=0;
+    const api={
+      AndroidImportance:{HIGH:4},setNotificationChannelAsync:async()=>{},
+      getPermissionsAsync:async()=>({granted:allowed,status:allowed?"granted":"denied"}),
+    };
+    const d=boot("notificationAccess",new Map(),{"react-native":{
+      Platform:{OS:"android",Version:version},
+      PermissionsAndroid:{
+        PERMISSIONS:{POST_NOTIFICATIONS:"post"},RESULTS:{GRANTED:"granted"},
+        check:async()=>allowed,request:async key=>{
+          assert.equal(key,"post");count++;allowed=true;return "granted";
+        }
+      }
+    }});
+    assert.deepEqual(await Promise.all([d.requestNotificationAccess(api),d.requestNotificationAccess(api)]),[true,true]);
+    assert.equal(count,version>=33?1:0);
+  }
+});

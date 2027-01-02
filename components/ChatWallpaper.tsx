@@ -8,7 +8,7 @@ export const ChatWallpaper = memo(function ChatWallpaper() {
     <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:prefs.wallpaper}]}>
       {prefs.pattern && <Image
         accessible={false}
-        source={require("../assets/chat-pattern@2x.png")}
+        source={require("../assets/chat-pattern.png")}
         resizeMode="repeat"
         fadeDuration={0}
         style={[StyleSheet.absoluteFill,{width:"100%",height:"100%"}]}
