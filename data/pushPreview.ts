@@ -35,6 +35,7 @@ if (compact) {
         await stopBackgroundRing(soundId);
         return;
       }
+      if(hint.actions==="fixoraChat" && hint.previewId)hint.notificationId=hint.previewId;
       if (!hint.notificationId && !hint.viewId && !hint.callId && !soundId) return;
       const sender = typeof hint.sender==="string" && hint.sender.trim() ? hint.sender.trim() : "Brelap";
       const user = (await supabase.auth.getSession()).data.session?.user.id;
@@ -90,6 +91,33 @@ if (compact) {
         });
         return;
       }
+      const presentMessage=(body:string)=>api.scheduleNotificationAsync({
+        identifier:hint.notificationId,
+        content:{autoDismiss:false,title:sender,body:body.trim()||"New message",sound:"default",
+          priority:api.AndroidNotificationPriority.HIGH,categoryIdentifier:"fixoraChat",
+          data:{notificationId:hint.notificationId,actions:"fixoraChat"}},
+        trigger:{channelId:"activity"}
+      });
+      if(hint.packet){
+        const text=await require("./previewKeys").readPreview(user,hint.packet).catch(()=>undefined);
+        if(currentAccount()!==user)return;
+        if(text || !preferences().preview){
+          await presentMessage(preferences().preview ? messagePreview(text).slice(0,240) : "New message");
+          const m=hint.packet;
+          if(text && m.id && m.created && currentAccount()===user){
+            try {
+              require("./incomingChat").cacheIncoming(user,{
+                id:m.id,conversation_id:m.thread,sender_id:m.sender,body:m.box,
+                created_at:m.created,message_type:m.kind,story_id:m.story
+              },text,hint.notificationId);
+            }catch{/* A cache write cannot prevent delivery. */}
+          }
+          return;
+        }
+        // Even a first-time conversation must remain visible if the OS
+        // suspends the process during a network lookup.
+        await presentMessage("New message");
+      }
       let body = "New message";
       // Read both rows in one authenticated request. No cached notification
       // snapshot or message text is taken from the remote push payload.
@@ -120,22 +148,7 @@ if (compact) {
       if (!preferences().preview || !body?.trim()) body = "New message";
       if ((await supabase.auth.getSession()).data.session?.user.id !== user)
         return;
-      await api.scheduleNotificationAsync({
-        identifier: hint.notificationId,
-        content: {
-          autoDismiss: false,
-          title: sender,
-          body,
-          sound: "default",
-          priority:api.AndroidNotificationPriority.HIGH,
-          categoryIdentifier: "fixoraChat",
-          data: {
-            notificationId: hint.notificationId,
-            actions: "fixoraChat",
-          },
-        },
-        trigger: { channelId: "activity" },
-      });
+      await presentMessage(body);
     },
   );
 }

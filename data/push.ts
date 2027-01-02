@@ -140,7 +140,7 @@ async function register(uid: string, expired: () => boolean) {
   if (start !== generation) return false;
   if (expired()) return false;
   const { error } = await supabase.rpc("brelap_register_actions", {
-    action_mask:mask | (preview && viewReady && NativeModules.FixoraLiveEffects?.nativeActions ? 64 : 0) | (NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 32 : 0) | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
+    action_mask:mask | (preview && NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 128 : 0) | (preview && viewReady && NativeModules.FixoraLiveEffects?.nativeActions ? 64 : 0) | (NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 32 : 0) | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
     device_token: value,
     compact,
     preview,
@@ -153,6 +153,8 @@ async function register(uid: string, expired: () => boolean) {
     });
     return false;
   }
+  if(preview && NativeModules.FixoraLiveEffects?.nativeIncomingCall)
+    void import("./previewKeys").then(m=>m.preparePreviews(uid)).catch(()=>{});
   token = value;
   await Storage.setItem(registrationKey, value);
   if (prior && prior !== value)
@@ -164,6 +166,7 @@ async function register(uid: string, expired: () => boolean) {
 }
 export async function unregisterPush() {
   generation++;
+  await import("./previewKeys").then(m=>m.forgetPreviews()).catch(()=>{});
   token ||= (await Storage.getItem(registrationKey)) || "";
   if (token) {
     const { error } = await supabase.rpc("set_fixora_push", {

@@ -73,20 +73,22 @@ export async function backgroundRing(id:string,uid:string,hint:CallHint={}){
   const card=!!(hint.localCard||hint.nativeCard);
   pending.add(id);
   try {
-    const [state,allowed]=await Promise.all([
-      remaining(id),api.getPermissionsAsync().catch(()=>null)
-    ]);
-    const seconds=state ?? Math.floor(((hint.expiresAt||0)-Date.now())/1000);
-    if(!live() || !allowed?.granted || seconds<1 || seconds>45)return;
+    // The authenticated recipient and short push lifetime allow us to
+    // present the incoming call immediately. Android can suspend fetch callbacks.
+    const seconds=hint.localCard && hint.expiresAt
+      ? Math.min(42,Math.ceil((hint.expiresAt-Date.now())/1000))
+      : (await remaining(id)) ?? 0;
+    if(!live() || !Number.isFinite(seconds) || seconds<1 || seconds>45)return;
     const deadline=Date.now()+seconds*1000;
     const display=card ? ensureCallCard(api,id,hint,live).catch(()=>{}) : Promise.resolve();
     try{
-      const [standard,voice]=await Promise.all([
+      const [allowed,standard,voice]=await Promise.all([
+        api.getPermissionsAsync(),
         api.getNotificationChannelAsync("incoming-calls"),
         api.getNotificationChannelAsync("brelap-voice-v2"),
       ]);
       const muted=[standard,voice].some(c=>c && (c.importance<api.AndroidImportance.DEFAULT || c.sound===null));
-      if(backgroundRingAvailable && eligible() && !muted && !ringtone.current())
+      if(allowed.granted && backgroundRingAvailable && eligible() && !muted && !ringtone.current())
         ringtone.start(id,seconds,(voice??standard)?.enableVibrate??true);
     }catch{/* Keep the displayed controls if Android can't start audio. */}
     await display;

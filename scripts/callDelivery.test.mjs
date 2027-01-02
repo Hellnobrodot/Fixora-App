@@ -9,6 +9,7 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
   await db.exec(`
     create schema auth; create schema private; create role authenticated; create role anon;
     create table public.notifications(id uuid default gen_random_uuid(),source_message_id uuid,entity_id uuid,actor_id uuid,recipient_id uuid,is_read boolean default false,type text,entity_type text);
+    create table public.conversation_members(conversation_id uuid,user_id uuid);
     create table public.messages(id uuid,conversation_id uuid,sender_id uuid,body text,message_type text,created_at timestamptz,edited_at timestamptz,deleted_at timestamptz,story_id uuid);
     create function auth.uid() returns uuid language sql as $$ select 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid $$;
     create table private.fixora_devices(token text primary key, owner_id uuid, refreshed_at timestamptz default now(), compact boolean, preview boolean, interactive boolean, visible_chat_fallback boolean, action_mask integer);
@@ -22,6 +23,7 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
   await db.exec(readFileSync("supabase/migrations/20270109150000_native_incoming_calls.sql","utf8"));
   await db.exec(readFileSync("supabase/migrations/20270109160000_android_background_actions.sql","utf8"));
   await db.exec(readFileSync("supabase/migrations/20270109170000_local_view_and_call_actions.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20270109173000_encrypted_dm_previews.sql","utf8"));
   await db.exec(`
     create trigger ring after insert or update on public.calls for each row execute function private.fixora_ring_alert();
     select public.brelap_register_actions('native',true,true,63);
@@ -66,7 +68,7 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
     create table private.brelap_comment_snooze(owner_id uuid,post_id uuid,until_at timestamptz);
     create table private.fixora_chat_snooze(owner_id uuid,conversation_id uuid,until_at timestamptz);
     create table profiles(id uuid,avatar_url text);
-    create table test_notices(id uuid default gen_random_uuid(),recipient_id uuid default auth.uid(),actor_id uuid default gen_random_uuid(),type text,entity_type text,entity_id uuid default gen_random_uuid(),source_comment_id uuid,message text,item_image text);
+    create table test_notices(source_message_id uuid,id uuid default gen_random_uuid(),recipient_id uuid default auth.uid(),actor_id uuid default gen_random_uuid(),type text,entity_type text,entity_id uuid default gen_random_uuid(),source_comment_id uuid,message text,item_image text);
     create trigger notify after insert on test_notices for each row execute function private.fixora_dispatch();
     insert into test_notices(type,entity_type,source_comment_id,message) values
       ('message','conversation',null,'private text'),('comment','post',gen_random_uuid(),'Hello'),('like','post',null,null);
@@ -122,5 +124,21 @@ test("native and legacy phones get distinct incoming and stop payloads", {skip:!
   assert.deepEqual(await preview(),{dismiss:true});
   await db.exec("update notifications set recipient_id=gen_random_uuid()");
   assert.equal(await preview(),null);
+  await db.exec(`
+    truncate private.sent;
+    select public.brelap_register_actions('updated',true,true,255);
+    update messages set deleted_at=null,body='fx1:sealed';
+    insert into public.conversation_members select conversation_id,auth.uid() from messages;
+    insert into test_notices(source_message_id,entity_id,actor_id,type,entity_type)
+      select id,conversation_id,sender_id,'message','conversation' from messages;
+    update messages set body='private plaintext';
+    insert into test_notices(source_message_id,entity_id,actor_id,type,entity_type)
+      select id,conversation_id,sender_id,'message','conversation' from messages;
+  `);
+  const [encrypted,legacy]=await sent();
+  assert.ok(encrypted.data.previewId && !encrypted.data.notificationId);
+  assert.equal(encrypted.data.packet.box,"fx1:sealed");
+  assert.ok(legacy.data.notificationId && !legacy.data.packet);
+  assert.ok(!JSON.stringify(legacy).includes('private plaintext'));
  } finally {await db.close()}
 });

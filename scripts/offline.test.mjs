@@ -727,11 +727,49 @@ test("background ring restores missing controls once and releases ringtone on ha
   await existing;
   assert.equal(restored.length,1);
   api.getNotificationChannelAsync=async()=>({importance:7,sound:null});
-  const muted=s.backgroundRing(id,"alice",{sender:"Caller",localCard:true});
+  const muted=s.backgroundRing(id,"alice",{sender:"Caller",localCard:true,expiresAt:Date.now()+35000});
   await wait(100);
   assert.equal(restored.length,2);
   assert.equal(restored[1].content.categoryIdentifier,"fixoraCall");
   await s.stopBackgroundRing(id);
   await muted;
   assert.deepEqual(events,["_DEFAULT_","stop","_DEFAULT_","stop"]);
+});
+
+test("a protected chat preview can be read with no background network access",async()=>{
+  const nacl=require("tweetnacl"),key=nacl.randomBytes(32),nonce=nacl.randomBytes(24);
+  const encoded=Buffer.from(key).toString("base64");
+  const clear=Buffer.from(JSON.stringify({thread:"demo",sender:"sender",body:"The green headphones are ready."}));
+  const box="fx1:"+Buffer.concat([nonce,nacl.secretbox(clear,nonce,key)]).toString("base64");
+  const vault=new Map();
+  const mocks={
+    "expo-secure-store":{getItemAsync:async k=>vault.get(k),setItemAsync:async(k,v)=>vault.set(k,v),deleteItemAsync:async k=>vault.delete(k)},
+    "../supabase":{supabase:{from(){return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[{id:"demo"}]})}},rpc:async()=>({data:encoded})}}
+  };
+  await boot("previewKeys",new Map(),mocks).preparePreviews("alice");
+  const phone=boot("previewKeys",new Map(),{...mocks,"../supabase":{}});
+  const packet={thread:"demo",sender:"sender",box};
+  assert.equal(await phone.readPreview("alice",packet),"The green headphones are ready.");
+  assert.equal(await phone.readPreview("bob",packet),undefined);
+  assert.equal(await phone.readPreview("alice",{...packet,sender:"other"}),undefined);
+  assert.equal(await phone.readPreview("alice",{...packet,box:"plaintext"}),undefined);
+  let task;
+  const notices=[];
+  boot("pushPreview",new Map(),{
+    "./callSound":{},"./previewKeys":phone,"./alerts":{messagePreview:t=>t},
+    "./localPreferences":{preferences:()=>({preview:true})},
+    "react-native":{Platform:{OS:"android"},NativeModules:{FixoraLiveEffects:{pushStyle:2}}},
+    "expo-task-manager":{defineTask:(_,fn)=>{task=fn}},
+    "expo-notifications":{AndroidNotificationPriority:{HIGH:"high"},scheduleNotificationAsync:async n=>notices.push(n)},
+    "../supabase":{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})}}}
+  });
+  await task({data:{data:{dataString:JSON.stringify({
+    localPreview:true,recipient:"alice",sender:"Sender",previewId:"alert",actions:"fixoraChat",packet
+  })}}});
+  assert.equal(notices.length,1);
+  assert.equal(notices[0].content.body,"The green headphones are ready.");
+  assert.equal(notices[0].content.categoryIdentifier,"fixoraChat");
+  assert.equal(notices[0].content.data.notificationId,"alert");
+  await phone.forgetPreviews();
+  assert.equal(await phone.readPreview("alice",packet),undefined);
 });

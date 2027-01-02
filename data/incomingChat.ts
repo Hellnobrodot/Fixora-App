@@ -2,7 +2,7 @@ import {currentAccount,read,save} from "./device";
 import {inbox, threads} from "./chat";
 import {messagePreview} from "./alerts";
 
-// Only authenticated, recipient-scoped query results can enter the encrypted
+// Only authenticated, recipient-scoped results or verified messages enter the encrypted
 // cache. Never use an unverified push payload as a chat message.
 export function cacheIncoming(user:string,row:any,text:string,noticeId?:string) {
   if(!user || currentAccount()!==user || !row?.id || !row.conversation_id ||
