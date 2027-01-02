@@ -150,6 +150,7 @@ export function Calls({ children }: React.PropsWithChildren) {
       const action = response.actionIdentifier;
       if(lastTap===id+action)return;
       lastTap=id+action;
+      if(action==="fxAnswer"||action==="fxDecline")ringtone.finish(id);
       const {data,error}=await supabase.from("fixora_calls").select("*").eq("id",id).eq("callee",uid).maybeSingle();
       if(!live)return;
       if(error){lastTap="";check();return}
@@ -168,7 +169,7 @@ export function Calls({ children }: React.PropsWithChildren) {
       check();
     };
     const incoming = api?.addNotificationReceivedListener(n => {
-      if (n.request.content.data?.callId) check();
+      if (tapData({notification:n}).callId) check();
     });
     const tap = api?.addNotificationResponseReceivedListener(handle);
     if(api) void api.getLastNotificationResponseAsync().then(handle).catch(()=>{});
@@ -242,7 +243,7 @@ export function Calls({ children }: React.PropsWithChildren) {
         ringtone.finish(call.id);
         const api=nativePush();
         if(api) void api.getPresentedNotificationsAsync().then(list=>Promise.all(list
-          .filter(n=>n.request.content.data?.callId===call.id)
+          .filter(n=>tapData({notification:n}).callId===call.id)
           .map(n=>api.dismissNotificationAsync(n.request.identifier)))).catch(()=>{});
       }
     };

@@ -650,3 +650,74 @@ test("APK9 registers native calls even if the optional preview task fails and ac
   assert.equal(await d.registerPush("alice"),false);
   assert.equal(calls.length,1);
 });
+
+test("background tasks produce readable chat and comment alerts with correct Android categories",async()=>{
+  const shown=[],ring=[];
+  const id="12345678-1234-1234-1234-123456789012";
+  let task,preview=true;
+  const d=boot("pushPreview",new Map(),{
+    "./callSound":{backgroundRing:async(id,user)=>ring.push(["start",id,user]),stopBackgroundRing:async id=>ring.push(["stop",id])},
+    "react-native":{Platform:{OS:"android"},NativeModules:{FixoraLiveEffects:{pushStyle:2}}},
+    "./localPreferences":{preferences:()=>({preview})},
+    "./alerts":{messagePreview:s=>s},
+    "./chat":{decodeBody:async()=>"Hello from the shop"},
+    "./incomingChat":{cacheIncoming(){throw Error("storage unavailable")}},
+    "expo-task-manager":{defineTask:(_,fn)=>{task=fn}},
+    "expo-notifications":{AndroidNotificationPriority:{HIGH:"high"},scheduleNotificationAsync:async input=>shown.push(input)},
+    "../supabase":{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
+      from(table){return {select(){return this},eq(){return this},maybeSingle:async()=>({data:table==="notifications"?
+        {entity_id:"thread",actor_id:"sender",source_message_id:"message"}:{id:"message",body:"sealed"}})}}}}
+  });
+  const receive=(props,key="dataString")=>task({data:{data:{[key]:JSON.stringify({recipient:"alice",sender:"Sender",localPreview:true,...props})}}});
+  await receive({notificationId:"dm"});
+  assert.equal(shown[0].content.body,"Hello from the shop");
+  assert.equal(shown[0].content.categoryIdentifier,"fixoraChat");
+  await receive({notificationId:"comment",commentPreview:"Thank you"},"body");
+  assert.equal(shown[1].content.body,"Thank you");
+  assert.equal(shown[1].content.categoryIdentifier,"brelapComment");
+  assert.equal(shown[1].content.data.actions,"brelapComment");
+  preview=false;
+  await receive({notificationId:"dm2",sender:"  "});
+  assert.equal(shown[2].content.body,"New message");
+  assert.equal(shown[2].content.title,"Brelap");
+  await receive({notificationId:"dm3",recipient:"bob"});
+  await receive({ringAudioId:id,ringAudioEvent:"start"});
+  await receive({ringAudioId:id,ringAudioEvent:"stop"});
+  assert.deepEqual(ring,[["start",id,"alice"],["stop",id]]);
+  assert.equal(shown.length,3);
+});
+
+test("background ring restores missing controls once and releases ringtone on hang-up",async()=>{
+  const id="12345678-1234-1234-1234-123456789012";
+  const restored=[],events=[];
+  const api={AndroidImportance:{DEFAULT:5},AndroidNotificationPriority:{MAX:"max"},
+    getPermissionsAsync:async()=>({granted:true}),
+    getNotificationChannelAsync:async()=>({importance:7,sound:"default",enableVibrate:true}),
+    getPresentedNotificationsAsync:async()=>[],
+    scheduleNotificationAsync:async input=>restored.push(input),
+    dismissNotificationAsync:async()=>{}};
+  const s=boot("callSound",new Map(),{
+    "react-native":{Platform:{OS:"android"},AppState:{currentState:"background"},NativeModules:{InCallManager:{startRingtoneWithVibration(){}}}},
+    "./ringSession":await import("../data/ringSession.ts"),
+    "react-native-incall-manager":{default:{startRingtone:(tone)=>events.push(tone),stopRingtone:()=>events.push("stop")}},
+    "expo-notifications":api,
+    "../supabase":{supabase:{rpc:()=>({abortSignal:async()=>({data:35})})}}
+  });
+  const run=s.backgroundRing(id,"alice",{sender:"Caller",nativeCard:true});
+  await wait(780);
+  await s.stopBackgroundRing(id);
+  await run;
+  assert.equal(restored.length,1);
+  assert.equal(restored[0].identifier,id);
+  assert.equal(restored[0].content.categoryIdentifier,"fixoraCall");
+  assert.equal(restored[0].content.data.callId,undefined);
+  const {tapData}=await import("../data/notificationTap.ts");
+  assert.equal(tapData({notification:{request:restored[0]}}).callId,id);
+  assert.deepEqual(events,["_DEFAULT_","stop"]);
+  api.getPresentedNotificationsAsync=async()=>[{request:{identifier:id,content:{title:"Caller"}}}];
+  const existing=s.backgroundRing(id,"alice",{sender:"Caller",nativeCard:true});
+  await wait(780);
+  await s.stopBackgroundRing(id);
+  await existing;
+  assert.equal(restored.length,1);
+});

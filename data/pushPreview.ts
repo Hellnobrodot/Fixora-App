@@ -1,4 +1,4 @@
-import { backgroundRing, ringtone } from "./callSound";
+import { backgroundRing, stopBackgroundRing } from "./callSound";
 import { NativeModules, Platform } from "react-native";
 import { supabase } from "../supabase";
 import { messagePreview } from "./alerts";
@@ -32,10 +32,11 @@ if (compact) {
       const soundId = typeof hint.ringAudioId==="string" &&
         /^[a-f0-9-]{36}$/i.test(hint.ringAudioId) ? hint.ringAudioId : null;
       if(soundId && hint.ringAudioEvent==="stop"){
-        ringtone.finish(soundId);
+        await stopBackgroundRing(soundId);
         return;
       }
       if (!hint.notificationId && !hint.callId && !soundId) return;
+      const sender = typeof hint.sender==="string" && hint.sender.trim() ? hint.sender.trim() : "Brelap";
       const user = (await supabase.auth.getSession()).data.session?.user.id;
       if (
         !user ||
@@ -45,7 +46,7 @@ if (compact) {
         return;
       if (!currentAccount()) activate(user);
       if(soundId){
-        if(hint.ringAudioEvent==="start") await backgroundRing(soundId,user);
+        if(hint.ringAudioEvent==="start") await backgroundRing(soundId,user,hint);
         return;
       }
       const api: typeof import("expo-notifications") = require("expo-notifications");
@@ -60,7 +61,7 @@ if (compact) {
         if ((!lookupError && call?.state!=="ringing") || Number(hint.expiresAt)<=Date.now() || currentAccount()!==user)return;
         await api.scheduleNotificationAsync({
           identifier:hint.callId,
-          content:{title:hint.sender || "Brelap",body:hint.video?"Incoming video call":"Incoming voice call",
+          content:{title:sender,body:hint.video?"Incoming video call":"Incoming voice call",
             sticky:true,autoDismiss:false,sound:"default",priority:api.AndroidNotificationPriority.MAX,
             categoryIdentifier:"fixoraCall",
             data:{callId:hint.callId,actions:"fixoraCall",video:!!hint.video,expiresAt:hint.expiresAt}},
@@ -71,8 +72,8 @@ if (compact) {
       if (typeof hint.commentPreview==="string") {
         await api.scheduleNotificationAsync({
           identifier:hint.notificationId,
-          content:{title:hint.sender || "Brelap",body:preferences().preview ? hint.commentPreview : "New comment",
-            sound:"default",categoryIdentifier:"brelapComment",
+          content:{title:sender,body:preferences().preview && hint.commentPreview.trim() || "New comment",
+            sound:"default",priority:api.AndroidNotificationPriority.HIGH,categoryIdentifier:"brelapComment",
             data:{notificationId:hint.notificationId,actions:"brelapComment"}},
           trigger:{channelId:"activity"}
         });
@@ -88,7 +89,10 @@ if (compact) {
             .eq("recipient_id", user)
             .eq("type", "message")
             .maybeSingle();
-          if (notice?.is_read) return;
+          if (notice?.is_read) {
+            await api.dismissNotificationAsync(hint.notificationId).catch(()=>{});
+            return;
+          }
           if (!notice?.source_message_id) throw Error("No preview source");
           const { data: row } = await supabase
             .from("messages")
@@ -97,14 +101,18 @@ if (compact) {
             .eq("sender_id", notice.actor_id)
             .eq("id", notice.source_message_id)
             .maybeSingle();
-          if (row?.deleted_at) return;
+          if (row?.deleted_at) {
+            await api.dismissNotificationAsync(hint.notificationId).catch(()=>{});
+            return;
+          }
           if (row) {
             const text = await require("./chat").decodeBody(
               notice.entity_id,
               row,
             );
             if(currentAccount()!==user)return;
-            require("./incomingChat").cacheIncoming(user,row,text,hint.notificationId);
+            // A failed local write must not hide a successfully decoded message.
+            try { require("./incomingChat").cacheIncoming(user,row,text,hint.notificationId); } catch {}
             body =
               preferences().preview && text && !text.startsWith("🔒")
                 ? messagePreview(text).slice(0, 240)
@@ -114,17 +122,18 @@ if (compact) {
           /* Keep the private fallback on transient failures. */
         }
       }
-      if (currentAccount() !== user || !preferences().preview)
-        body = "New message";
+      if (currentAccount() !== user) return;
+      if (!preferences().preview || !body?.trim()) body = "New message";
       if ((await supabase.auth.getSession()).data.session?.user.id !== user)
         return;
       await api.scheduleNotificationAsync({
         identifier: hint.notificationId,
         content: {
           autoDismiss: false,
-          title: hint.sender,
+          title: sender,
           body,
           sound: "default",
+          priority:api.AndroidNotificationPriority.HIGH,
           categoryIdentifier: "fixoraChat",
           data: {
             notificationId: hint.notificationId,
