@@ -804,19 +804,31 @@ async function fetchInbox(user_id:string) {
     }
     return item;
   }));
-  inbox.set(user_id,rows);
+  if(JSON.stringify(inbox.get(user_id))!==JSON.stringify(rows))inbox.set(user_id,rows);
   return rows;
 }
 
 export async function listConversationMessages(conversationId:string,before?:string,recentOnly=false){
  const user=await currentUserId();
- let query=supabase.from("messages").select("*").eq("conversation_id",conversationId).or("deleted_at.is.null,message_type.eq.system");
- if(before)query=query.lt("created_at",before);
- const limit=before||recentOnly?40:Math.max(40,threads.get(user+conversationId)?.length||0)
- const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(limit);
- if(error)throw error;
- const previous=new Map((threads.get(user+conversationId)||[]).map(m=>[m.id,m]))
- const rows=await Promise.all(data.reverse().map(async m=>{
+ const cachedRows=threads.get(user+conversationId)||[];
+ const previous=new Map(cachedRows.map(m=>[m.id,m]));
+ let page:any[];
+ if(before){
+   const local=cachedRows.filter(m=>m.created_at<before).slice(-40);
+   if(local.length===40)return local;
+   const {data,error}=await supabase.from("messages").select("*").eq("conversation_id",conversationId)
+    .or("deleted_at.is.null,message_type.eq.system").lt("created_at",before)
+    .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(40);
+   if(error)throw error;
+   page=data.reverse();
+ }else{
+   const known=Object.fromEntries(cachedRows.filter(m=>m.envelope&&!m.body?.startsWith("🔒")).map(m=>[m.id,m.edited_at||""]));
+   const {data,error}=await supabase.rpc("brelap_thread_delta",{thread_id:conversationId,known,page_size:Math.max(40,cachedRows.length)});
+   if(error)throw error;
+   page=data;
+ }
+ const rows=await Promise.all(page.map(async m=>{
+   if(!m.sender_id&&previous.has(m.id))return previous.get(m.id);
    const cached=previous.get(m.id)
    if(cached&&cached.sender_id===m.sender_id&&cached.envelope===m.body&&cached.edited_at===m.edited_at&&!cached.body?.startsWith("🔒"))return cached
    return {...m,envelope:m.body,body:await decodeBody(conversationId,m),is_mine:m.sender_id===user}
@@ -829,7 +841,7 @@ export async function listConversationMessages(conversationId:string,before?:str
  if(!threads.has(user+conversationId)&&threads.size>=12)threads.delete(threads.keys().next().value!);
  const prior=threads.get(user+conversationId)||[]
  if(prior.length!==rows.length||rows.some((r,i)=>r!==prior[i]))threads.set(user+conversationId,rows)
- return rows;
+ return recentOnly?rows.slice(-40):rows;
 }
 
 export async function sendConversationMessage(conversationId: string, body: string) {

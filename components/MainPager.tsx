@@ -1,3 +1,4 @@
+import {resolveStory} from "../data/replyStory";
 import {ImageBackground} from "react-native"
 import {ContentSkeleton} from "./ContentSkeleton";
 import {enqueue,listenQueue,queued,retryPending} from "../data/outbox"
@@ -341,6 +342,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     if(mode==="Photos and links")return body.startsWith("fxmedia:photo:")||/https?:\/\//i.test(body)
     return true
   }
+  const [replyStory,viewReplyStory]=useState<CommunityStory>();
   const [preview,showPreview]=useState("")
   const [menu,showMenu]=useState<any>(null)
   function returnToInbox(){
@@ -348,7 +350,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     if(menu)showMenu(null)
     else if(mode)filterChat("")
     else if(assistantOpen)setAssistantOpen(false)
-    else if(selected){setSelected(null);setNewMessageMode(false);setError("");void loadConversations()}
+    else if(selected){setSelected(null);setNewMessageMode(false);setError("")}
     else if(newMessageMode)setNewMessageMode(false)
     else if(tab!=="Chats")changeTab("Chats")
     else return false
@@ -357,8 +359,8 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
   usePreventRemove(focused&&!!(selected||assistantOpen||newMessageMode),()=>{returnToInbox()})
   useEffect(()=>{if(backRef){backRef.current=returnToInbox;return ()=>{backRef.current=null}}})
   const swipeBack=useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture:(event,g)=>event.nativeEvent.pageX-g.dx<32&&g.dx>12&&g.dx>Math.abs(g.dy)*1.5,
-    onPanResponderRelease:(_,g)=>{if(g.dx>64||g.vx>.65){Keyboard.dismiss();setSelected(null);setNewMessageMode(false);setError("")}}
+    onMoveShouldSetPanResponderCapture:(event,g)=>event.nativeEvent.pageX-g.dx<52&&g.dx>12&&g.dx>Math.abs(g.dy)*1.5,
+    onPanResponderRelease:(_,g)=>{if(g.dx>30||g.vx>.38){Keyboard.dismiss();setSelected(null);setNewMessageMode(false);setError("")}}
   })).current
   const prefs=usePreferences();const pins=usePinChoice(user,"chat"),msgPins=usePinChoice(user,"message:"+selected); const [filter,searchInbox]=useState(""); const [conversations, setConversations] = useState<MessageSummary[]>(()=>inbox.get(user)||[]);
   useEffect(()=>{setConversations(inbox.get(user)||[])},[user]);
@@ -530,7 +532,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="New message"><Ionicons name="create-outline" size={22} color={colors.ink} /></Pressable>}
       </View>
-  const chats=!assistantOpen&&!selected&&(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
+  const chats=(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Brelap member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
@@ -565,6 +567,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         </>}
       </ScrollView>)
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
+      {replyStory&&selected&&<StoryViewer key={replyStory.id} items={[replyStory]} start={replyStory.id} close={()=>viewReplyStory(undefined)} refresh={()=>{}}/>}
       <ChatDock>{controls.sheet}{pins.sheet}{msgPins.sheet}
       {(assistantOpen||selected||newMessageMode)&&header(tab)}
       {assistantOpen ? <RepairAssistant onOpenRepairer={onOpenProfile} /> : selected&&unavailable?<Unavailable mine={unavailable==="mine"} undo={()=>controls.block(peerId)}/>: selected ? <View {...swipeBack.panHandlers} style={feedStyles.chatBody}><ChatWallpaper/><Receipts.Provider value={ticks}><PinnedLine message={messages.find(m=>m.conversation_id===selected&&msgPins.has(m.id))} onPress={()=>{const m=messages.find(m=>msgPins.has(m.id));if(m)msgPins.choose(m.id)}}/>
@@ -593,11 +596,15 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
  router.push(("/community?post="+data.post_id+"&comment="+storyReply.id) as never);return
  }
  if(storyReply.kind==="story"){
- let q=supabase.from("stories").select("id").eq("author_id",message.is_mine?peerId:user).gt("expires_at",new Date().toISOString())
- if(!storyReply.id&&!storyReply.caption)return Alert.alert("Story unavailable")
- const {data}=await (storyReply.id?q.eq("id",storyReply.id):q.eq("caption",storyReply.caption).lte("created_at",message.created_at)).limit(2)
- if(data?.length!==1)return Alert.alert("Story expired or unavailable")
- router.push(("/community?storyId="+data[0].id) as never);return
+ const owner=message.is_mine?peerId:user
+ try{
+   const row=await resolveStory(owner,storyReply,message.created_at)
+   if(currentThread.current!==selected)return
+   if(!row)return Alert.alert("Story expired or removed")
+   Keyboard.dismiss()
+   viewReplyStory(row)
+ }catch{Alert.alert("Couldn’t load this story","Try again when connected.")}
+ return
  }
  if(!storyReply.id)return Alert.alert("Original unavailable")
  router.push(("/community?post="+storyReply.id) as never)
@@ -624,12 +631,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
           if(currentThread.current===selected)setMessages(apply)
           void loadConversations()
         }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
-      </View> : newMessageMode ? chats : <View style={{flex:1,marginHorizontal:-18}}>
+      </View> : newMessageMode ? chats : null}
+      <View style={{flex:1,marginHorizontal:-18,display:selected||assistantOpen||newMessageMode?"none":"flex"}}>
        <OrderPager swipe={inboxSwipe}>{page=><View style={{flex:1,paddingHorizontal:18}}>
        {header(page)}
-       {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
+       {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={!selected&&tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
        </View>}</OrderPager>
-      </View>}
+      </View>
       {!selected&&!assistantOpen&&!newMessageMode&&<BlurView tint="light" intensity={52} experimentalBlurMethod="dimezisBlurView" onLayout={e=>measureBar(e.nativeEvent.layout.width)} style={{flexDirection:"row",backgroundColor:"#ffffffdc",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
         {!!slot&&<Animated.View pointerEvents="none" style={{position:"absolute",top:8,height:32,width:64,borderRadius:18,left:(slot-64)/2,backgroundColor:"#deedff",transform:[{translateX:Animated.multiply(inboxSwipe.x,slot)},{scaleX:inboxSwipe.x.interpolate({inputRange:[0,.5,1,1.5,2,2.5,3],outputRange:[1,1.42,1,1.42,1,1.42,1]})}]}}/>}
         {(["Chats","Calls","Groups","Menu"] as const).map((t,i)=>{
@@ -1033,8 +1041,20 @@ function ProfilePage({ onScroll }: PageProps) {
       avatar_url: current.avatarUrl,
     } : value);
   }), []);
+  function shortcut(i:number,layout:"tile"|"feature"|"compact"|"row"){
+    const feature=layout==="feature",tile=layout==="tile";
+    const label=i===8?"Delivery address":i===0?"My orders":items[i];
+    const color=feature?"white":colors.ink;
+    return <Pressable key={i} accessibilityRole="button" onPress={()=>router.push((i===8?"/profile/address":profileRoutes[i]) as never)}
+      style={[profileStyles.shortcut,tile&&{flex:1,flexDirection:"column",minHeight:86,justifyContent:"center",paddingHorizontal:4},
+        feature&&{flex:1,flexDirection:"column",alignItems:"flex-start",justifyContent:"space-between",backgroundColor:colors.blue,padding:16}]}>
+      <Ionicons name={(i===8?"location":icons[i]) as keyof typeof Ionicons.glyphMap} size={feature?33:tile?23:19} color={feature?"white":colors.blue}/>
+      <Text style={{fontFamily:"JakartaSemi",fontSize:feature?17:layout==="row"?14:12,color,textAlign:tile?"center":"left",flexShrink:1}}>{label}</Text>
+      {layout==="row"&&<Ionicons style={{marginLeft:"auto"}} name="chevron-forward" size={16} color={colors.muted}/>}
+    </Pressable>
+  }
   return <ScrollView contentContainerStyle={profileStyles.content} onScroll={onScroll} scrollEventThrottle={16}>
-    <View style={profileStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={profileStyles.title}>Profile</Text><IconButton name="settings-outline" onPress={() => router.push("/profile/settings" as never)} /></View>
+    <View style={profileStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={profileStyles.title}>Profile</Text><View style={{width:40}}/></View>
     <Pressable accessibilityRole="button" onPress={()=>router.push("/profile/me" as never)} style={{flexDirection:"row",alignItems:"center",gap:14,paddingVertical:14}}>
       {profile?.avatar_url ? <Image source={{uri:profile.avatar_url}} style={{width:58,height:58,borderRadius:29}}/>:<View style={{width:58,height:58,borderRadius:29,alignItems:"center",justifyContent:"center",backgroundColor:colors.soft}}><Ionicons name="person" size={25}/></View>}
       <Text style={{flex:1,fontFamily:"JakartaSemi",fontSize:15,color:colors.ink}}>View profile</Text><Ionicons name="chevron-forward" size={18}/>
@@ -1048,8 +1068,17 @@ function ProfilePage({ onScroll }: PageProps) {
     {roleCheckLoaded && approvedRoles.length === 0 && <Pressable onPress={() => router.push("/profile/join" as never)} style={profileStyles.join}><View style={profileStyles.joinIcon}><Ionicons name="construct" size={21} color="#fff" /></View><View style={{ flex: 1 }}><Text style={profileStyles.joinTitle}>Join as a repairer or vendor</Text><Text style={profileStyles.joinSub}>Get jobs, sell products and publish courses.</Text></View></Pressable>}
 
     {approvedRoles.includes("repairer")&&<Pressable style={profileStyles.item} onPress={()=>router.push("/repairer/dashboard" as never)}><View style={profileStyles.itemIcon}><Ionicons name="construct" size={19}/></View><Text style={profileStyles.itemText}>Workshop and reviews</Text></Pressable>}
-    <Pressable style={profileStyles.item} onPress={()=>router.push("/profile/address" as never)}><View style={profileStyles.itemIcon}><Ionicons name="location" size={19}/></View><Text style={profileStyles.itemText}>Delivery address</Text></Pressable>
-    {items.map((item, index) => <Pressable key={item} onPress={() => router.push(profileRoutes[index] as never)} style={({ pressed }) => [profileStyles.item, pressed && { opacity: 0.76 }]}><View style={profileStyles.itemIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={19} color={colors.ink} /></View><Text style={profileStyles.itemText}>{item==="Orders"?"My orders":item}</Text></Pressable>)}
+    <View style={{gap:10,paddingVertical:12}}>
+      <View style={{flexDirection:"row",gap:8}}>{[0,1,5].map(i=>shortcut(i,"tile"))}</View>
+      <View style={{flexDirection:"row",gap:10}}>
+        {shortcut(8,"feature")}
+        <View style={{flex:1.45,gap:8}}>{[6,2,4].map(i=>shortcut(i,"compact"))}</View>
+      </View>
+      {[3,7].map(i=>shortcut(i,"row"))}
+      <Pressable accessibilityRole="button" onPress={()=>router.push("/profile/settings" as never)} style={profileStyles.shortcut}>
+        <Ionicons name="settings-outline" size={20} color={colors.blue}/><Text style={{flex:1,fontFamily:"JakartaSemi"}}>Settings</Text><Ionicons name="chevron-forward" size={16} color={colors.muted}/>
+      </Pressable>
+    </View>
   </ScrollView>;
 }
 
@@ -1082,7 +1111,8 @@ const homeTileStyles = StyleSheet.create({
 });
 const repairStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, carousel: { marginTop: 20 }, slide: { height: 178, borderRadius: 22, overflow: "hidden", marginRight: 12 }, slideImage: { width: "100%", height: "100%" }, slideShade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,.34)" }, slideCopy: { position: "absolute", left: 16, right: 16, bottom: 15 }, slideTitle: { color: "#fff", fontSize: 19, fontWeight: "800" }, slideText: { color: "rgba(255,255,255,.86)", fontSize: 12, lineHeight: 17, marginTop: 4 }, slideDots: { flexDirection: "row", justifyContent: "center", gap: 5, marginTop: 10 }, slideDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.line }, slideDotActive: { width: 17, backgroundColor: colors.ink }, head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { fontSize: 18, fontWeight: "800" }, step: { fontSize: 12, color: colors.accent, fontWeight: "800", marginTop: 28 }, h1: { fontSize: 29, fontWeight: "800", letterSpacing: -0.8, marginTop: 6 }, sub: { fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 7 }, device: { marginTop: 22, padding: 16, borderRadius: 18, backgroundColor: colors.soft, flexDirection: "row", alignItems: "center", gap: 12 }, deviceTitle: { fontWeight: "800", fontSize: 15 }, deviceSub: { fontSize: 12, color: colors.muted, marginTop: 3 }, grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 18 }, issue: { width: "48%", minHeight: 116, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: "hidden", backgroundColor: colors.card }, issueImage: { width: "100%", height: 82 }, issueEmoji: { position: "absolute", top: 56, right: 10, fontSize: 23 }, issueBody: { padding: 14, flex: 1, justifyContent: "space-between" }, issueIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, issueText: { fontSize: 14, fontFamily:"JakartaBold" }, cta: { height: 54, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, marginTop: 22 }, ctaText: { color: "#fff", fontSize: 15, fontWeight: "800" } });
 const communityStyles = StyleSheet.create({ content: { paddingHorizontal: 18, paddingBottom: 118 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 8 }, title: { fontSize: 25, fontWeight: "800", letterSpacing: -0.6 }, icons: { flexDirection: "row", gap: 8 }, tabs: { flexDirection: "row", gap: 28, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: 18 }, tab: { paddingBottom: 12, fontSize: 14, fontWeight: "700", color: colors.muted }, active: { color: colors.ink }, compose: { height: 64, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, placeholder: { flex: 1, color: colors.muted, fontSize: 14 } });
-const profileStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 38 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, title: { fontSize: 21, fontWeight: "800" }, profile: { alignItems: "center", paddingTop: 24, paddingBottom: 8 }, avatarPressable: { width: 96, height: 96, borderRadius: 48, overflow: "hidden", backgroundColor: colors.soft }, avatar: { width: 96, height: 96, borderRadius: 48 }, avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, viewProfile: { minHeight: 46, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 18 }, viewProfileText: { color: colors.ink, fontSize: 15, fontWeight: "700" }, error: { color: "#D74747", fontSize: 11, marginBottom: 10, textAlign: "center" }, repairerLink: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }, repairerLinkText: { color: colors.ink, fontSize: 14, fontWeight: "700" }, join: { padding: 15, borderRadius: 18, backgroundColor: colors.ink, flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 }, joinIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, joinTitle: { color:"#fff", fontSize: 14, fontWeight: "800" }, joinSub: { fontSize: 12, color: "#ddd", marginTop: 3 }, item: { height: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line }, itemIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, itemText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.ink }, vendorQuickActions: { flexDirection: "row", gap: 8, marginTop: 4, marginBottom: 12 }, vendorQuickAction: { flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", gap: 7 }, vendorQuickActionIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, vendorQuickActionText: { color: colors.ink, fontSize: 11, fontWeight: "700" } });
+const profileStyles = StyleSheet.create({
+  shortcut:{flexDirection:"row",alignItems:"center",gap:9,borderRadius:17,padding:12,minHeight:48,backgroundColor:"#f1f5fc"}, content: { padding: 18, paddingBottom: 38 }, head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, title: { fontSize: 21, fontWeight: "800" }, profile: { alignItems: "center", paddingTop: 24, paddingBottom: 8 }, avatarPressable: { width: 96, height: 96, borderRadius: 48, overflow: "hidden", backgroundColor: colors.soft }, avatar: { width: 96, height: 96, borderRadius: 48 }, avatarFallback: { backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, viewProfile: { minHeight: 46, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 18 }, viewProfileText: { color: colors.ink, fontSize: 15, fontWeight: "700" }, error: { color: "#D74747", fontSize: 11, marginBottom: 10, textAlign: "center" }, repairerLink: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }, repairerLinkText: { color: colors.ink, fontSize: 14, fontWeight: "700" }, join: { padding: 15, borderRadius: 18, backgroundColor: colors.ink, flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 10 }, joinIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }, joinTitle: { color:"#fff", fontSize: 14, fontWeight: "800" }, joinSub: { fontSize: 12, color: "#ddd", marginTop: 3 }, item: { height: 62, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line }, itemIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" }, itemText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.ink }, vendorQuickActions: { flexDirection: "row", gap: 8, marginTop: 4, marginBottom: 12 }, vendorQuickAction: { flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", gap: 7 }, vendorQuickActionIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }, vendorQuickActionText: { color: colors.ink, fontSize: 11, fontWeight: "700" } });
 const moreStyles = StyleSheet.create({ content: { padding: 18, paddingBottom: 118 }, title: { color: colors.ink, fontSize: 26, fontWeight: "800" }, copy: { color: colors.muted, fontSize: 13, marginTop: 10 } });
 
 

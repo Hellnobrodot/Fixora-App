@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {storeEnabled,membershipPackages,restoreMembership,purchaseMembership} from "../data/membershipStore";
+import { useState,useEffect } from "react";
 import { Text, View, Alert } from "react-native";
 import { CheckCircle2 } from "lucide-react-native";
 import { Badges } from "../components/BusinessCards";
@@ -15,6 +16,19 @@ export default function Membership() {
     periods = ["Weekly", "Monthly", "Yearly"],
     monthly = [50, 80, 120][plan],
     prices = [monthly * 0.3, monthly, monthly * 9.6];
+  const [packages,update]=useState<Awaited<ReturnType<typeof membershipPackages>>>([]);
+  useEffect(()=>{if(storeEnabled)void membershipPackages().then(update).catch(()=>{})},[]);
+  const offer=(i:number)=>packages.find(p=>p.identifier===("brelap_"+names[plan]+"_"+periods[i]).toLowerCase());
+  const current=offer(cycle);
+  async function checkout(restore=false){
+    if(busy)return;
+    set(true);
+    try{
+      const entitlements=restore?await restoreMembership():await purchaseMembership(current!.identifier);
+      Alert.alert(Object.keys(entitlements).length?"Store membership found":"No active membership","Membership benefits are applied after server verification.");
+    }catch(e:any){if(!e?.userCancelled)Alert.alert("Store unavailable","Please try again later.")}
+    finally{set(false)}
+  }
   async function quote() {
     set(true);
     try {
@@ -114,15 +128,16 @@ export default function Membership() {
                 </Text>
               )}
             </View>
-            <Text style={ui.title}>GH₵{prices[i]}</Text>
+            <Text style={ui.title}>{offer(i)?.product.priceString||"GH₵"+prices[i]}</Text>
           </Pressable>
         ))}
         <Btn
-          label={busy ? "Checking…" : "Review payment · GH₵" + prices[cycle]}
+          label={busy ? "Checking…" : current?"Subscribe · "+current.product.priceString:"Review payment · GH₵" + prices[cycle]}
           onPress={() => {
-            if (!busy) void quote();
+            if (!busy) void (current?checkout():quote());
           }}
         />
+        {storeEnabled&&<Btn light label="Restore purchases" onPress={()=>void checkout(true)}/>}
         <Btn
           light
           label="Check earnings eligibility"

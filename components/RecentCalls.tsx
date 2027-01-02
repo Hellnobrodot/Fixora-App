@@ -1,3 +1,4 @@
+import {callDelta} from "../data/callSync";
 import Storage from "@react-native-async-storage/async-storage";
 import { ArrowLeft, Star } from "./StudioIcons";
 import { Modal, Alert } from "react-native";
@@ -123,22 +124,18 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
     if (!uid) return;
     let live = true,
       version = 0;
+    let snapshot=rows;
     async function sync() {
-      const seq = ++version;
-      const { data, error } = await supabase
-        .from("chat_call_history")
-        .select("*")
-        .or("caller.eq." + uid + ",callee.eq." + uid)
-        .order("created_at", { ascending: false })
-        .limit(limit);
-      if (!live || seq !== version) return;
-      if (error) {
-        fail(true);
-        return;
-      }
+      const seq=++version;
+      const data=await callDelta(null,snapshot,limit).catch(()=>null);
+      if(!live||seq!==version)return;
+      if(!data){fail(true);return}
+      allow(data.length===limit&&limit<1000);
+      fail(false);
+      if(snapshot.length===data.length&&data.every((r,i)=>r===snapshot[i]))return;
       const other = (r: CallRecord) => (r.caller === uid ? r.callee : r.caller);
-      const ids = [...new Set<string>((data || []).map(other))],
-        people = new Map<string, Person>();
+      const people=new Map(snapshot.map(c=>[other(c),c.person]));
+      const ids=[...new Set<string>(data.map(other))].filter(id=>!people.has(id));
       for (let i = 0; i < ids.length; i += 60) {
         const { data: profiles } = await supabase
           .from("profiles")
@@ -147,7 +144,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
         profiles?.forEach((p) => people.set(p.id, p));
       }
       if (live && seq === version) {
-        set(
+        set(snapshot=
           data.map((c) => ({
             ...c,
             person: people.get(other(c)) || { id: other(c) },

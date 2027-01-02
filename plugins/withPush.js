@@ -3,6 +3,7 @@ const {withDangerousMod,withAndroidManifest,AndroidConfig}=require('@expo/config
 const fs=require('fs'), path=require('path');
 const nativeActions = `      val category = fx?.optString("actions")?.takeIf { it.isNotBlank() } ?: content.categoryId
       if (category == "fixoraChat" || category == "brelapComment") {
+        builder.setOnlyAlertOnce(true)
         val prefix = if (category == "fixoraChat") "fx" else "comment"
         builder.setCategory(if (prefix == "fx") NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
         builder.addAction(buildTextInputAction(TextInputNotificationAction(prefix+"Reply","Reply",true,"Reply")))
@@ -107,6 +108,18 @@ ${nativeActions}
       return
     }
     if (fx?.optBoolean("localPreview")==true) {
+      // Post a private placeholder even when Android cannot start the JS task.
+      // The decrypted preview replaces the same tag and only alerts once.
+      val id = fx.optString("notificationId")
+      if (id.isNotEmpty() && !fx.has("commentPreview") && !fx.has("callId") && !fx.has("ringAudioId")) {
+        val content = expo.modules.notifications.notifications.model.NotificationContent.Builder()
+          .setTitle(fx.optString("sender","Brelap"))
+          .setText("Sent you a message")
+          .setCategoryId("fixoraChat")
+          .setBody(org.json.JSONObject().put("notificationId",id).put("actions","fixoraChat"))
+          .useDefaultSound().build()
+        NotificationsService.receive(context, Notification(NotificationRequest(id,content,FirebaseNotificationTrigger(remoteMessage)), Date(remoteMessage.sentTime)))
+      }
       runTaskManagerTasks(context.applicationContext, RemoteMessageSerializer.toBundle(remoteMessage))
       return
     }

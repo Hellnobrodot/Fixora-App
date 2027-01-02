@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Animated,
   PanResponder,
+  useWindowDimensions,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -174,7 +175,7 @@ export function OrderPager({
   inline?: boolean;
 }) {
   const scroll = useRef<ScrollView>(null),
-    [width, measure] = useState(0);
+    [width, measure] = useState(useWindowDimensions().width);
   const { index, items, x, pager, set } = swipe;
   const settled = useRef(index);
   const startIndex = useRef(index);
@@ -193,7 +194,7 @@ export function OrderPager({
   return (
     <View
       style={inline ? { marginTop: 10 } : { flex: 1 }}
-      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      onLayout={(e) => {if(e.nativeEvent.layout.width>0)measure(e.nativeEvent.layout.width)}}
     >
       {!!width && (
         <ScrollView

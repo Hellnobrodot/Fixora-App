@@ -148,7 +148,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   if (start !== generation) return false;
   if (expired()) return false;
   const { error } = await supabase.rpc("brelap_register_actions", {
-    action_mask:mask | (preview && backgroundRingAvailable ? 8 : 0),
+    action_mask:mask | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
     device_token: value,
     compact,
     preview,

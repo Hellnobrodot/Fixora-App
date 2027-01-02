@@ -1,3 +1,4 @@
+import {callDelta} from "../data/callSync";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,27 +13,14 @@ export function useCallHistory(peer?: string, active = true) {
     if (!active || !peer || !uid || peer === uid) return;
     let live = true,
       sequence = 0;
+    let snapshot=rows;
     const refresh = async () => {
-      const current = ++sequence;
-      const { data } = await supabase
-        .from("chat_call_history")
-        .select("*")
-        .or(
-          "and(caller.eq." +
-            uid +
-            ",callee.eq." +
-            peer +
-            "),and(caller.eq." +
-            peer +
-            ",callee.eq." +
-            uid +
-            ")",
-        )
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (live && data && current === sequence) set(data);
+      const current=++sequence;
+      const next=await callDelta(peer,snapshot,500).catch(()=>null);
+      if(!live||!next||current!==sequence)return;
+      if(next.length!==snapshot.length||next.some((r,i)=>snapshot[i]!==r))set(snapshot=next);
     };
-    void refresh();
+
     const channel = supabase
       .channel("calls-chat-" + peer + "-" + Date.now())
       .on(
@@ -40,11 +28,11 @@ export function useCallHistory(peer?: string, active = true) {
         { event: "*", schema: "public", table: "chat_call_history" },
         refresh,
       )
-      .subscribe();
-    const t = setInterval(refresh, 30000);
+      .subscribe(status=>{if(status==="SUBSCRIBED")void refresh()});
+
     return () => {
       live = false;
-      clearInterval(t);
+
       void supabase.removeChannel(channel);
     };
   }, [peer, active, uid, set]);

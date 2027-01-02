@@ -183,6 +183,7 @@ function Panel({
   const [epoch, setEpoch] = useState(()=>room?localRead<number>("group-version:"+room.id)||0:0);
   const [posts, setPosts] = useState<Post[]>(()=>room?localRead<Post[]>("room:"+room.id)||[]:[]);
   const newest = useRef<number | undefined>(undefined);
+  const local=useRef(posts);local.current=posts;
   const [more, setMore] = useState(false);
 
   const [notice, setNotice] = useState("");
@@ -206,13 +207,11 @@ function Panel({
     const token = ++generation.current;
     reading.current = true;
     try {
-      const result = await rpc(
-        !id ? "list" : "read",
-        id,
-        undefined,
-        undefined,
-        cursor,
-      );
+      const snapshot=new Map(local.current.map(p=>[p.seq,p]));
+      const result = id&&!cursor
+        ? await supabase.rpc("brelap_group_delta",{room_id:id,cached_seqs:[...snapshot.keys()].slice(0,50)})
+          .then(({data,error})=>{if(error)throw error;return data})
+        : await rpc(!id?"list":"read",id,undefined,undefined,cursor);
       if (token !== generation.current) return;
       if (!id) { setGroups(result); if(JSON.stringify(result)!==lastList.current){lastList.current=JSON.stringify(result);localSave("group-list",result,uid)} }
       else {
@@ -244,11 +243,11 @@ function Panel({
         const reset =
           !cursor && !page.posts.some((p) => p.seq === newest.current);
         if (!cursor) newest.current = page.posts[0]?.seq;
-        const next = page.posts.map((p) => ({
+        const next = page.posts.map((p) => !p.cipher&&snapshot.has(p.seq)?snapshot.get(p.seq)!:({
           ...p,
           body: unpack(p, id, page.keys[p.epoch]),
         }));
-        if(!cursor)localSave("room:"+id,next.filter(p=>!p.expires),uid)
+        if(!cursor&&next.some((p,i)=>p!==local.current[i])||(!cursor&&next.length!==local.current.length))localSave("room:"+id,next.filter(p=>!p.expires),uid)
         setPosts((old) => {
           if (reset) return next;
           const merged = new Map(old.map((p) => [p.seq, p]));
@@ -285,8 +284,10 @@ function Panel({
         !reading.current
       )
         refresh();
-    }, 4500);
+    }, 30000);
+    const channel=supabase.channel("group-sync-"+uid+"-"+(id||"list")).on("postgres_changes",{event:"*",schema:"public",table:"brelap_group_updates",filter:"member_id=eq."+uid},()=>{if(!writing.current)void refresh()}).subscribe();
     return () => {
+      void supabase.removeChannel(channel);
       clearInterval(timer);
       generation.current++;
     };
