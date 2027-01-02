@@ -1,3 +1,4 @@
+import { Dialog } from "./Dialogs";
 import {tapData} from "../data/notificationTap";
 import {registrationDelay} from "../data/registrationDelay";
 import {cachedActivity} from "../data/screenCache";
@@ -92,6 +93,13 @@ export function Alerts() {
       clearTimeout(retry);
       try {
         if(await registerPush(uid)) registeredAt=Date.now();
+        else if(live && (await api.getPermissionsAsync()).granted) {
+          // Session restoration or a permission change can race the first attempt.
+          // Retry granted phones only, without presenting another permission prompt.
+          if(live && AppState.currentState==="active")
+            retry=setTimeout(refreshPhone,registrationDelay(attempts++));
+          return;
+        }
         attempts=0;
       } catch {
         if(live && AppState.currentState==="active") retry=setTimeout(refreshPhone,registrationDelay(attempts++));
@@ -151,7 +159,7 @@ export function Alerts() {
           try {
             await addComment(data.entity_id,body,data.source_comment_id);
           } catch {
-            require("react-native").Alert.alert("Reply couldn’t be sent","Open the post to try again.");
+            Dialog.alert("Reply couldn’t be sent","Open the post to try again.");
             return open(data);
           }
           await updateNotificationRead(id,true).catch(()=>{});

@@ -61,6 +61,11 @@ function ProfileBody({ profileId }: { profileId?: string }) {
   const {width}=useWindowDimensions()
   const [heights,setHeights]=useState<Record<number,number>>({})
   const [tab, setTab] = useState<Tab>("Posts");
+  const [visited,visit]=useState(() => new Set<Tab>(["Posts"]));
+  const [postLimit,extend]=useState(6);
+  function prepare(label:Tab){
+    visit(old=>old.has(label)?old:new Set([...old,label]));
+  }
   const pageIndex=tabs.findIndex(t=>t.label===tab)
   useEffect(()=>{pager.current?.scrollTo({x:width*pageIndex,animated:false})},[width])
   const [profile, setProfile] = useState(getProfile());
@@ -114,9 +119,23 @@ function ProfileBody({ profileId }: { profileId?: string }) {
         getMyProfileStats().then(value => { if (mounted) setStats(value); }).catch(reason => { if (mounted && !cachedCounts()) setError("Could not refresh follower counts."); }),
       ]).finally(() => { if (mounted) setLoading(false); });
     } else {
-      bound("");getPublicProfile(profileId).then(async value => {if(session&&value){const {data,error}=await supabase.rpc("fixora_boundaries");if(!mounted)return;if(error){bound("error");return}const found=data.filter((x:any)=>x.blocked_id===value.profile.id);bound(found.some((x:any)=>x.mine)?"mine":found.length?"other":"ok")}
+      // Keep the block check authoritative and independent of the posts query.
+      const boundaries=session ? Promise.resolve(supabase.rpc("fixora_boundaries")) : null;
+      const cached=profileCache.get(cacheKey);
+      function allow(result:any,id:string){
+        if(!mounted)return false;
+        if(!result)return true;
+        if(result.error||!Array.isArray(result.data)){bound("error");return false}
+        const found=result.data.filter((x:any)=>x.blocked_id===id);
+        bound(found.some((x:any)=>x.mine)?"mine":found.length?"other":"ok");
+        return !found.length;
+      }
+      if(boundaries && cached?.profile?.id===profileId)
+        void boundaries.then(result=>allow(result,profileId)).catch(()=>{if(mounted)bound("error")});
+      Promise.all([getPublicProfile(profileId),boundaries]).then(async ([value,result]) => {
+        if(value&&!allow(result,value.profile.id))return;
         if (!mounted) return;
-        if (!value) { setError("This Brelap profile is unavailable."); return; }
+        if (!value) { setPublicData(null);bound("error");setError("This Brelap profile is unavailable."); return; }
         if (value.isSelf) {
           await loadProfileFromSupabase().catch(reason => { if (mounted && !getProfile().name) setError("Could not load profile."); });
           if (!mounted) return;
@@ -135,6 +154,7 @@ function ProfileBody({ profileId }: { profileId?: string }) {
   }, [profileId, session?.user.id,focused,retryBlock]);
   useEffect(() => {
     let active = true;
+    if (!focused) return;
     if (!targetProfileId) { setActiveStories([]); return () => { active = false; }; }
     listStories(targetProfileId).then(rows => {
       if (active) setActiveStories((rows as any[]).filter(item => String(item.author_id) === targetProfileId).reverse());
@@ -219,7 +239,10 @@ function ProfileBody({ profileId }: { profileId?: string }) {
     Share.share({message:[displayProfile.name,displayProfile.handle,url].filter(Boolean).join("\n")}).catch(()=>Alert.alert("Could not share profile"))
   }
   return <SafeAreaView style={s.safe} edges={["top"]}>
-    <ScrollView ref={outer} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={s.content} onLayout={event => { profileViewportHeight.current = event.nativeEvent.layout.height; updateActivePost(); }} onScroll={event => { motion.follow(event.nativeEvent);profileScrollY.current = event.nativeEvent.contentOffset.y; updateActivePost(); }} scrollEventThrottle={16}>
+    <ScrollView ref={outer} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={s.content} onLayout={event => { profileViewportHeight.current = event.nativeEvent.layout.height; updateActivePost(); }} onScroll={event => { motion.follow(event.nativeEvent);profileScrollY.current = event.nativeEvent.contentOffset.y;
+      if(tab==="Posts" && postLimit<visiblePosts.length && profileScrollY.current+profileViewportHeight.current+650>event.nativeEvent.contentSize.height)
+        extend(postLimit+6);
+      updateActivePost(); }} scrollEventThrottle={16}>
       <View style={s.header}>
         <Pressable onPress={() => router.back()} hitSlop={10}><Ionicons name="chevron-back" size={27} color={colors.ink} /></Pressable>
         <Text style={s.headerTitle}>Profile</Text>
@@ -253,13 +276,13 @@ function ProfileBody({ profileId }: { profileId?: string }) {
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!session && isSelf && <Pressable onPress={() => router.push("/sign-in" as never)} style={s.signIn}><Text style={s.signInText}>Sign in to load your profile</Text></Pressable>}
 {targetProfileId&&<LiveRooms profile={targetProfileId}/>}
-        <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab x={x} i={i} width={width} key={item.label} item={item} active={tab===item.label} onPress={()=>pager.current?.scrollTo({x:i*width,animated:true})}/>)}</View>
+        <View style={s.tabBar}><Ink x={x} width={width} count={tabs.length}/>{tabs.map((item,i)=><ProfileTab x={x} i={i} width={width} key={item.label} item={item} active={tab===item.label} onPress={()=>{prepare(item.label);pager.current?.scrollTo({x:i*width,animated:true})}}/>)}</View>
         <Animated.ScrollView keyboardShouldPersistTaps="handled" ref={pager} horizontal pagingEnabled directionalLockEnabled showsHorizontalScrollIndicator={false}
         style={{height:x.interpolate({inputRange:tabs.map((_,i)=>i*width),outputRange:tabs.map((_,i)=>Math.max(310,heights[i]||0)),extrapolate:"clamp"}),flexGrow:0}} contentContainerStyle={{alignItems:"flex-start"}}
         onLayout={e=>{postsSectionY.current=e.nativeEvent.layout.y;updateActivePost()}}
-        onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab)setTab(next)}} scrollEventThrottle={16}>
+        onScroll={e=>{x.setValue(e.nativeEvent.contentOffset.x);const next=tabs[Math.round(e.nativeEvent.contentOffset.x/width)]?.label;if(next&&next!==tab){prepare(next);setTab(next)}}} scrollEventThrottle={16}>
         {tabs.map(({label},i)=><View key={label} style={{width}} onLayout={e=>{const h=Math.ceil(e.nativeEvent.layout.height);setHeights(old=>old[i]===h?old:{...old,[i]:h})}}>
-        {label==="Posts"&&!visiblePosts.length&&loading?<ContentSkeleton kind="cards" count={2}/>:label==="Posts"&&!visiblePosts.length&&isSelf&&!hasPostSnapshot()?<Text style={s.sectionCopy}>Connect to load posts on this device.</Text>:label==="Posts"?<Posts seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!addingStory&&!watching&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
+        {!visited.has(label)?<View style={{height:310}}/>:label==="Posts"&&!visiblePosts.length&&loading?<ContentSkeleton kind="cards" count={2}/>:label==="Posts"&&!visiblePosts.length&&isSelf&&!hasPostSnapshot()?<Text style={s.sectionCopy}>Connect to load posts on this device.</Text>:label==="Posts"?<Posts limit={postLimit} seen={record} posts={visiblePosts} profile={displayProfile} currentUserId={targetProfileId} canCompose={isSelf} activePostId={focused&&!addingStory&&!watching&&!composing&&tab==="Posts" ? activePostId : null} onSectionLayout={()=>{}} onPostLayout={(postId, y, height) => { postLayouts.current.set(postId, { y, height }); updateActivePost(); }} onCompose={() => setComposing(true)} />:label==="Shop"?<ShopTab profileId={isSelf?undefined:targetProfileId}/>:label==="Services"?<ServicesTab profileId={isSelf?undefined:targetProfileId}/>:<ClassesTab profileId={isSelf?undefined:targetProfileId}/>}
         </View>)}</Animated.ScrollView>
       </Animated.View>
     </ScrollView>
@@ -279,14 +302,14 @@ function ProfileTab({ x,width,i,item, active, onPress }: { x:Animated.Value;widt
  </Pressable>
 }
 function InfoRow({ icon, text, linked }: { icon: keyof typeof Ionicons.glyphMap; text: string; linked?: boolean }) { if (!text?.trim()) return null; return <View style={s.infoRow}><Ionicons name={icon} size={16} color={colors.muted} /><Text style={[s.infoText, linked && s.linkText]}>{text}</Text></View>; }
-function Posts({ seen,posts, profile, currentUserId, canCompose, activePostId, onSectionLayout, onPostLayout, onCompose, }: { seen:(id:string)=>void; posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; }) {
+function Posts({ limit,seen,posts, profile, currentUserId, canCompose, activePostId, onSectionLayout, onPostLayout, onCompose, }: { limit:number; seen:(id:string)=>void; posts: ProfilePost[]; profile: ReturnType<typeof getProfile>; currentUserId: string; canCompose: boolean; activePostId: string | null; onSectionLayout: (y: number) => void; onPostLayout: (postId: string, y: number, height: number) => void; onCompose: () => void; }) {
   const [viewer,setViewer]=useState<Selection|null>(null);
   const focused=useIsFocused();
   useEffect(()=>{if(!focused)setViewer(null)},[focused]);
   return <View onLayout={event => onSectionLayout(event.nativeEvent.layout.y)} style={s.section}>
     {posts.length === 0 && <View style={s.empty}><Scene name="posts"/><Text style={s.emptyTitle}>No posts yet</Text><Text style={s.emptyCopy}>Your repairs, products, and lessons will appear here.</Text></View>}
     {viewer && focused && <MediaPager onSeen={seen} posts={posts} start={viewer} avatar={profile.avatarUrl} close={()=>setViewer(null)}/>}
-    {posts.map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Brelap member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
+    {posts.slice(0,limit).map((post, index) => <PostCard onRemove={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{});onPostLayout(post.id,0,0)}} onEdit={()=>{if(canCompose)void loadProfileFromSupabase().catch(()=>{})}} gutter={17} onMediaOpen={mediaIndex=>{seen(post.id);setViewer({postId:post.id,mediaIndex,isVideo:isVideoMedia(post.images?.[mediaIndex]||post.image)})}} pausePreviewPlayback={!!viewer} key={post.id} authorPressDisabled postId={post.id} authorId={post.authorId || currentUserId} authorImage={profile.avatarUrl} commenterAvatar={profile.avatarUrl} verified={profile.verified} createdAt={post.createdAt} editedAt={post.editedAt} name={post.name || profile.name || "Brelap member"} handle={post.handle || profile.handle} text={post.text} image={post.image} images={post.images} mediaPlaybackActive={activePostId === post.id} onPostLayout={onPostLayout} likes={String(post.likes ?? 0)} comments={String(post.comments ?? 0)} reposts={String(post.reposts ?? 0)} initialLiked={Boolean(post.likedByMe)} initialReposted={Boolean(post.repostedByMe)} initialSaved={Boolean(post.savedByMe)} delay={Math.min(index, 5) * 80} />)}
   </View>;
 }
 function ShopTab({ profileId }: { profileId?: string }) { const router=useRouter();

@@ -59,7 +59,8 @@ export function useInboxControls(uid: string, focused: boolean) {
         for (const r of data)
           if (b[r.blocked_id] !== "mine")
             b[r.blocked_id] = r.mine ? "mine" : "other";
-        set(b);
+        set(previous=>Object.keys(previous).length===Object.keys(b).length&&
+          Object.keys(b).every(id=>b[id]===previous[id])?previous:b);
       }
     }
     refresh();

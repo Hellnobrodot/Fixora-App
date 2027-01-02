@@ -200,32 +200,34 @@ export async function getPublicProfile(profileIdOrUsername: string) {
   requireSupabaseConfig();
   const value = profileIdOrUsername.trim();
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  // UUID routes already identify the author. Start all independent reads
+  // together. A username link needs just one preliminary ID lookup.
   const profileQuery = supabase.from("profiles").select("*");
-  const { data: profile, error } = await (isUuid
-    ? profileQuery.eq("id", value).maybeSingle()
-    : profileQuery.ilike("username", value.replace(/^@/, "")).maybeSingle());
-  if (error) throw error;
-  if (!profile) return null;
-  const [postsResult, followersResult, followingResult, auth] = await Promise.all([
-    supabase.from("posts_feed").select("*", { count: "exact" }).eq("author_id", profile.id)
-      .order("created_at", { ascending: false }).limit(100),
-    supabase.from("follows").select("follower_id", { count: "exact", head: true })
-      .eq("following_id", profile.id),
-    supabase.from("follows").select("following_id", { count: "exact", head: true })
-      .eq("follower_id", profile.id),
-    supabase.auth.getSession(),
+  const byName = isUuid ? null : await profileQuery.ilike("username",value.replace(/^@/,"")).maybeSingle();
+  if (byName?.error) throw byName.error;
+  const id = isUuid ? value : byName?.data?.id;
+  if (!id) return null;
+  const viewer = supabase.auth.getSession();
+  const [identity,postsResult,followersResult,followingResult,auth,follow] = await Promise.all([
+    byName ?? profileQuery.eq("id",id).maybeSingle(),
+    supabase.from("posts_feed").select("*",{count:"exact"}).eq("author_id",id)
+      .order("created_at",{ascending:false}).limit(100),
+    supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",id),
+    supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",id),
+    viewer,
+    viewer.then(({data})=>{
+      const user=data.session?.user.id;
+      if(!user||user===id)return null;
+      return supabase.from("follows").select("follower_id").eq("follower_id",user).eq("following_id",id).maybeSingle();
+    }),
   ]);
-  const relatedError = postsResult.error || followersResult.error || followingResult.error;
-  if (relatedError) throw relatedError;
-  let isFollowing = false;
-  const viewerId = auth.data.session?.user?.id;
-  if (viewerId && viewerId !== profile.id) {
-    const { data: follow, error: followError } = await supabase.from("follows")
-      .select("follower_id").eq("follower_id", viewerId).eq("following_id", profile.id).maybeSingle();
-    if (followError) throw followError;
-    isFollowing = Boolean(follow);
-  }
-  const repairerProfile = await getRepairerProfile(profile.id);
+  if(identity.error)throw identity.error;
+  const profile=identity.data;
+  if(!profile)return null;
+  const relatedError=postsResult.error||followersResult.error||followingResult.error||follow?.error;
+  if(relatedError)throw relatedError;
+  const viewerId=auth.data.session?.user.id;
+  const isFollowing=!!follow?.data;
   return {
     profile,
     posts: postsResult.data || [],
@@ -234,7 +236,6 @@ export async function getPublicProfile(profileIdOrUsername: string) {
     following: followingResult.count || 0,
     isFollowing,
     isSelf: viewerId === profile.id,
-    repairerProfile,
   };
 }
 

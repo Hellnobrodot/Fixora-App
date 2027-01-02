@@ -1,7 +1,9 @@
 import {callDelta} from "../data/callSync";
 import Storage from "@react-native-async-storage/async-storage";
 import { ArrowLeft, Star } from "./StudioIcons";
-import { Modal, Alert } from "react-native";
+import { Modal } from "react-native";
+import {Dialog as Alert} from "./Dialogs";
+import {inbox} from "../data/chat";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   getOrCreateConversation,
@@ -32,7 +34,7 @@ type Person = {
   avatar_url?: string;
 };
 type RecordRow = CallRecord & { person: Person };
-export function RecentCalls({ open }: { open: (id: string) => void }) {
+export function RecentCalls({ open,active=true }: { open: (id: string) => void; active?:boolean }) {
   const [rows, set, , uid] = useCachedRows<RecordRow>("recent-calls-v1"),
     [query, search] = useState(""),
     [filter, pick] = useState("All"),
@@ -50,6 +52,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
   const [contacts, setContacts] = useState<Person[]>([]);
   useEffect(() => {
     let live = true;
+    if(!active)return;
     if (!uid || !favorites.length) {
       setContacts([]);
       return;
@@ -67,7 +70,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
     return () => {
       live = false;
     };
-  }, [uid, favorites]);
+  }, [uid, favorites,active]);
   async function callContact(person: Person, video: boolean) {
     try {
       await getOrCreateConversation(person.id);
@@ -93,6 +96,10 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
   useEffect(() => {
     let ok = true;
     if (!picker) return;
+    const search=term.trim().toLowerCase();
+    const known=uid?inbox.get(uid)||[]:[];
+    showPeople(known.map(c=>c.other_user).filter(p=>p?.id&&
+      [p.full_name,p.username].join(" ").toLowerCase().includes(search)));
     const timer = setTimeout(
       () =>
         listMessageRecipients(term)
@@ -108,7 +115,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
       clearTimeout(timer);
       ok = false;
     };
-  }, [term, picker]);
+  }, [term, picker,uid]);
   function toggle(id: string) {
     const next = favorites.includes(id)
       ? favorites.filter((x) => x !== id)
@@ -121,7 +128,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
   }
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !active) return;
     let live = true,
       version = 0;
     let snapshot=rows;
@@ -170,7 +177,7 @@ export function RecentCalls({ open }: { open: (id: string) => void }) {
       clearInterval(timer);
       void supabase.removeChannel(sub);
     };
-  }, [uid, set, limit]);
+  }, [uid, set, limit,active]);
   const filtered = useMemo(
     () =>
       rows.filter((c) => {

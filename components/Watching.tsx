@@ -34,6 +34,7 @@ let account = "",
   failed = false,
   revision = 0;
 let displayed:Watch[]=[];
+let liked = new Set<string>();
 function hydrate(){
  account=currentAccount();
  version++;
@@ -59,13 +60,14 @@ export async function retryWatches(uid:string){
        {text:"Retry",onPress:()=>{if(stageWatch(uid,edit)){emit();void retryWatches(uid)}}}
      ]);
    }else Alert.alert("Couldn’t update watched items","The listing may no longer be available.");
-   if(edit.field==="product")requestStats(edit.id);
+   if(edit.field==="product")requestStats(edit.id,true);
    emit();
  });
  if(changed&&uid===account)void sync(uid,true);
 }
 function emit() {
   displayed=account?overlayWatches(rows):[];
+  liked=new Set(displayed.map(row=>row.product?"product:"+row.product:"service:"+row.service));
   revision++;
   listeners.forEach((f) => f());
 }
@@ -113,8 +115,11 @@ type Stat = {
 };
 const stats = new Map<string, Stat>();
 const queue = new Set<string>();
+const checked = new Map<string,number>();
+onAccount(()=>{checked.clear();stats.clear();queue.clear()});
 let timer: ReturnType<typeof setTimeout> | undefined;
-function requestStats(id: string) {
+function requestStats(id: string,force=false) {
+  if(!force&&Date.now()-(checked.get(id)??0)<30000)return;
   queue.add(id);
   if (timer) return;
   timer = setTimeout(async () => {
@@ -128,16 +133,19 @@ function requestStats(id: string) {
         supabase.rpc("listing_stats", { ids: batch }),
       ]);
       if (data) {
-        for (const row of data)
+        const likes=new Map((counts.data||[]).map((r:any)=>[r.id,r.likes]));
+        for (const row of data) {
+          checked.set(row.id,Date.now());
           stats.set(row.id, {
             ...row,
             likes: Number(
-              counts.data?.find((x: any) => x.id === row.id)?.likes ??
+              likes.get(row.id) ??
                 stats.get(row.id)?.likes ??
                 0,
             ),
           });
-        emit();
+        }
+        listeners.forEach(f=>f());
       }
     }
   }, 40);
@@ -153,19 +161,21 @@ export function WatchButton({
   owner?: string;
   mode?: "all" | "heart" | "tags";
 }) {
-  const { uid, items } = useWatches();
+  const uid=useAuth().session?.user.id || "";
   const router = useRouter(),
     field = product ? "product" : "service",
     id = product || service;
   useFocusEffect(
     useCallback(() => {
+      void sync(uid);
       if (product) requestStats(product);
-    }, [product]),
+    }, [product,uid]),
   );
-  const stat = product ? stats.get(product) : undefined;
+  // Subscribe to this listing only. A heart tap does not invalidate the grid.
+  const on=useSyncExternalStore(subscribe,()=>uid===account&&liked.has(field+":"+id));
+  const stat=useSyncExternalStore(subscribe,()=>product?stats.get(product):undefined);
   const own = !!uid && owner === uid;
   if (!id || (own && !product)) return null;
-  const on=items.some(x=>x[field]===id);
   function toggle(){
     if(!uid)return router.push("/sign-in");
     if(!id||own)return;
@@ -177,7 +187,7 @@ export function WatchButton({
       Alert.alert("Account changed","Reopen this listing to try again.");
       return;
     }
-    if(stat)stat.likes=Math.max(0,stat.likes+(on?-1:1));
+    if(stat)stats.set(id,{...stat,likes:Math.max(0,stat.likes+(on?-1:1))});
     emit();
     void retryWatches(uid);
   }

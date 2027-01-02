@@ -1,6 +1,6 @@
 import React from "react";
 import { Image as NativeImage, type ImageProps } from "react-native";
-import { currentAccount, offlineCopy } from "../data/device";
+import { currentAccount, offlineCopy, pinnedCover } from "../data/device";
 import { identitySource, defaultsUrl } from "./identity";
 export type Image = NativeImage;
 const DeviceImage = React.forwardRef<NativeImage, ImageProps>((props, ref) => {
@@ -21,7 +21,7 @@ const DeviceImage = React.forwardRef<NativeImage, ImageProps>((props, ref) => {
       uri &&
       /\/storage\/v1\/object\/public\/(avatars|product-media)\//.test(uri) &&
       account
-        ? offlineCopy(uri)
+        ? pinnedCover(uri)
         : undefined,
     [uri, account],
   );

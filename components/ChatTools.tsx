@@ -90,7 +90,7 @@ export function useReceipts(thread: string | null, user: string) {
         .eq("conversation_id", thread)
         .neq("user_id", user)
         .then(({ data }) => update(data?.[0]));
-    void refresh();
+    const fallback=setTimeout(refresh,1200);
     const ch = supabase
       .channel("receipts:" + thread + Date.now())
       .on(
@@ -104,10 +104,11 @@ export function useReceipts(thread: string | null, user: string) {
         (e) => update(e.new),
       )
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void refresh();
+        if (status === "SUBSCRIBED"&&live) {clearTimeout(fallback);void refresh();}
       });
     return () => {
       live = false;
+      clearTimeout(fallback);
       void supabase.removeChannel(ch);
     };
   }, [thread, user]);

@@ -1,3 +1,4 @@
+import {useCachedRows} from "../data/screenCache";
 import { useState, useEffect } from "react";
 import { View, Text, TextInput, Image, Modal, StyleSheet } from "react-native";
 import Animated, {
@@ -303,11 +304,13 @@ export function useThreadRepairs(
   peer: string | undefined,
   enabled: boolean,
 ) {
-  const [rows, set] = useState<any[]>([]);
+  const [rows, set] = useCachedRows<any>("thread-repairs:"+peer);
   useEffect(() => {
     if (!uid || !peer || peer === uid || !enabled) return;
     let live = true;
+    let revision=0;
     async function load() {
+      const current=++revision;
       const { data } = await supabase
         .from("repair_requests")
         .select(
@@ -318,15 +321,24 @@ export function useThreadRepairs(
         )
         .order("created_at", { ascending: false })
         .limit(250);
-      if (live && data) set(data);
+      if (live && data && current===revision)
+        set(old=>JSON.stringify(old)===JSON.stringify(data)?old:data);
     }
-    load();
-    const timer = setInterval(load, 15000);
+    // Keep cached repairs on screen. Reconcile on connect and changes, not
+    // by re-downloading the entire history every 15 seconds.
+    const timer=setTimeout(load,1200);
+    const channel=supabase.channel("repair-chat:"+uid+":"+peer+":"+Date.now())
+      .on("postgres_changes",{event:"*",schema:"public",table:"repair_requests"},e=>{
+        if(e.eventType==="DELETE"||[e.new.customer_id,e.new.repairer_id].includes(peer))void load();
+      }).subscribe(status=>{
+        if(status==="SUBSCRIBED"&&live){clearTimeout(timer);void load()}
+      });
     return () => {
       live = false;
-      clearInterval(timer);
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
     };
-  }, [uid, peer, enabled]);
+  }, [uid, peer, enabled, set]);
   const items =
     enabled && peer
       ? rows.filter(

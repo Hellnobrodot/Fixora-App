@@ -104,7 +104,7 @@ if (compact) {
               row,
             );
             if(currentAccount()!==user)return;
-            require("./incomingChat").cacheIncoming(user,row,text);
+            require("./incomingChat").cacheIncoming(user,row,text,hint.notificationId);
             body =
               preferences().preview && text && !text.startsWith("🔒")
                 ? messagePreview(text).slice(0, 240)

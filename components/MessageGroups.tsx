@@ -202,7 +202,8 @@ function Panel({
     invalidate(x=>x+1)
     if(sent?.epoch&&sent.conversation_id===id&&sent.sender_id===uid&&!writing.current)void refresh()
   }),[uid,id])
-  const lastList=useRef(JSON.stringify(groups))
+  const lastList=useRef<string|null>(null)
+  if(lastList.current===null)lastList.current=JSON.stringify(groups)
   async function refresh(cursor?: number) {
     const token = ++generation.current;
     reading.current = true;
@@ -213,7 +214,10 @@ function Panel({
           .then(({data,error})=>{if(error)throw error;return data})
         : await rpc(!id?"list":"read",id,undefined,undefined,cursor);
       if (token !== generation.current) return;
-      if (!id) { setGroups(result); if(JSON.stringify(result)!==lastList.current){lastList.current=JSON.stringify(result);localSave("group-list",result,uid)} }
+      if (!id) {
+        const signature=JSON.stringify(result);
+        if(signature!==lastList.current){setGroups(result);lastList.current=signature;localSave("group-list",result,uid)}
+      }
       else {
         const page: Page = result;
         setEpoch(page.version);if(page.version!==epoch&&localRead("group-version:"+id)!==page.version)localSave("group-version:"+id,page.version,uid)

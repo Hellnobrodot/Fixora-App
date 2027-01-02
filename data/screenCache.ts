@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore, type SetStateAction } from "react";
 import { useAuth } from "./AuthContext";
-import { currentAccount, onAccount, StoredMap } from "./device";
+import { currentAccount, onAccount, StoredMap, read } from "./device";
 
 // A screen can mount before session restoration or before its first warm read.
 // Subscribe by account and route so those rows appear without a second visit.
@@ -63,6 +63,8 @@ export function useCachedRows<T>(name: string) {
 
 export function cachedActivity(uid:string,id:string) {
   if (!uid || currentAccount() !== uid) return;
+  const entry=read<[string,string][]>("chat-alert-routes")?.find(([notice])=>notice===id);
+  if(entry)return {id,recipient_id:uid,type:"message",entity_type:"conversation",entity_id:entry[1],is_read:false};
   const rows = snapshots.get(uid + ":activity-v2") as import("./alerts").Notice[] | undefined;
   return rows?.find(row => row.id === id && row.recipient_id === uid && row.type !== "message");
 }

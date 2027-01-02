@@ -5,6 +5,7 @@ import {
   View,
   ScrollView,
   Clipboard,
+  Platform,
   Vibration,
   StyleSheet,
   Animated,
@@ -369,7 +370,7 @@ export function Page({
       <BlurView
         intensity={65}
         tint="light"
-        experimentalBlurMethod="dimezisBlurView"
+        experimentalBlurMethod={Platform.OS==="android"&&Number(Platform.Version)<31?"none":"dimezisBlurView"}
         style={{ padding: 16, gap: 14 }}
       >
         <View style={ui.row}>

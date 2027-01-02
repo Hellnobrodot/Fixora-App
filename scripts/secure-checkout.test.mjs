@@ -20,7 +20,7 @@ test("Native session migration survives restart, detects corrupt storage and ser
   const open=()=>load("data/sessionStorage.ts",{
     "react-native":{Platform:{OS:"android"}},
     "expo-crypto":{getRandomBytes:randomBytes},
-    "expo-secure-store":{getItem:k=>vault.get(k),setItem:(k,v)=>vault.set(k,v)},
+    "expo-secure-store":{getItemAsync:async k=>vault.get(k),setItemAsync:async(k,v)=>vault.set(k,v)},
     "@react-native-async-storage/async-storage":{default:{
       getItem:async k=>disk.get(k),setItem:async(k,v)=>disk.set(k,v),removeItem:async k=>disk.delete(k)
     }}

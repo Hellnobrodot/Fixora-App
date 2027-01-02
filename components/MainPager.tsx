@@ -15,7 +15,7 @@ import {WatchButton} from "./Watching"
 import {usePreferences,visiblePost} from "../data/localPreferences"
 import {Menu as InboxMenuIcon,Settings as InboxSettings,UserRound as InboxProfile,Shield as InboxShield} from "./StudioIcons"
 import {Studio} from "./Studio"
-import {TextInput as InboxSearch} from "react-native";
+import {FlatList,TextInput as InboxSearch} from "react-native";
 import { messagePreview, plainNotice } from "../data/alerts";
 import {RecentCalls} from "./RecentCalls"
 import {MessageGroups} from "./MessageGroups"
@@ -155,10 +155,10 @@ export function MainPager({ initial, messageTo, storyId }: { initial: MainRoute;
       {/* Main menu navigation is button-only; keep horizontal paging gestures out of this container. */}
       <View style={styles.viewport} onLayout={event => { const width = event.nativeEvent.layout.width; if(width>0&&width!==pageWidth){setPageWidth(width); trackPosition.setValue(-pageIndex.current * width);} }}>
         <Animated.View style={[styles.track, { opacity:pageFade,width: pageWidth ? pageWidth * menuRoutes.length : "400%", transform: [{ translateX: trackPosition }] }]}>
-          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(0) && <HomePage onScroll={onScroll} />}</View>
-          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(1) && <RepairPage onScroll={onScroll} />}</View>
-          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(2) && <CommunityPage onScroll={onScroll} onOverlayChange={setCommunityOverlayOpen} messageTo={messageTo} storyId={storyId} isActive={activePageIndex === 2} />}</View>
-          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(3) && <MorePage onScroll={onScroll} />}</View>
+          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(0) && <StableHomePage onScroll={onScroll} />}</View>
+          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(1) && <StableRepairPage onScroll={onScroll} />}</View>
+          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(2) && <StableCommunityPage onScroll={onScroll} onOverlayChange={setCommunityOverlayOpen} messageTo={messageTo} storyId={storyId} isActive={activePageIndex === 2} />}</View>
+          <View style={[styles.page, { width: pageWidth || 1 }]}>{visitedPages.has(3) && <StableMorePage onScroll={onScroll} />}</View>
         </Animated.View>
       </View>
       {!communityOverlayOpen && <BottomNav active={menuRoutes[activePageIndex]} visibility={visibility} pageProgress={pageProgress} onSelect={index => selectMenu(index)} />}
@@ -281,7 +281,7 @@ function RepairPage({ onScroll }: PageProps) {
   return <ScrollView contentContainerStyle={repairStyles.content} onScroll={onScroll} scrollEventThrottle={16}><View style={repairStyles.head}><IconButton name="chevron-back" onPress={() => router.back()} /><Text style={repairStyles.title}>Request a repair</Text><View style={{ width: 42 }} /></View><Text style={repairStyles.step}>1 of 3</Text><Text style={repairStyles.h1}>What needs fixing?</Text><Text style={repairStyles.sub}>Choose the issue or find a workshop near you.</Text><Pressable onPress={()=>router.push("/repairers")} style={{paddingVertical:12}}><Text style={{fontFamily:"JakartaBold",color:"#215DD9",fontSize:16}}>Browse repairers by area →</Text></Pressable><ScrollView horizontal snapToInterval={slideWidth+12} decelerationRate="fast" showsHorizontalScrollIndicator={false} style={repairStyles.carousel} onMomentumScrollEnd={event => setRepairSlide(Math.round(event.nativeEvent.contentOffset.x / slideWidth))}>{repairSlides.map(slide => <View key={slide.title} style={[repairStyles.slide, { width: slideWidth }]}><Image source={{ uri: slide.image }} style={repairStyles.slideImage} resizeMode="cover" /><View style={repairStyles.slideShade} /><View style={repairStyles.slideCopy}><Text style={repairStyles.slideTitle}>{slide.title}</Text><Text style={repairStyles.slideText}>{slide.copy}</Text></View></View>)}</ScrollView><View style={repairStyles.slideDots}>{repairSlides.map((slide, index) => <View key={slide.title} style={[repairStyles.slideDot, index === repairSlide && repairStyles.slideDotActive]} />)}</View><Pressable onPress={() => router.push("/repair/options" as never)} style={({ pressed }) => [repairStyles.device, pressed && { opacity: 0.78 }]}><Ionicons name="phone-portrait-outline" size={25} color={colors.ink} /><View style={{ flex: 1 }}><Text style={repairStyles.deviceTitle}>Choose device</Text><Text style={repairStyles.deviceSub}>Brand and model</Text></View></Pressable><View style={repairStyles.grid}>{issues.map((item, index) => <Pressable key={item} onPress={() => router.push(("/repair/options?issue=" + encodeURIComponent(item)) as never)} style={({ pressed }) => [repairStyles.issue, pressed && { transform: [{ scale: 0.97 }] }]}><View style={repairStyles.issueBody}><View style={repairStyles.issueIcon}><Ionicons name={icons[index] as keyof typeof Ionicons.glyphMap} size={24} color="#fff"/></View><Text style={repairStyles.issueText}>{item}</Text></View></Pressable>)}</View><Pressable onPress={()=>router.push("/repair/options?issue=Other%20issue" as never)} style={repairStyles.cta}><Text style={repairStyles.ctaText}>Other issue</Text></Pressable></ScrollView>;
 }
 
-type CommunityStory = { watched?:boolean;
+type CommunityStory = { watched?:boolean; expires_at?:string;
   id: string; author_id: string; name: string; image: string; profile_avatar_url?: string; media_type?: string; caption: string; created_at?: string;
   likes_count: number; liked_by_me: boolean; view_count?: number; views_count?: number; views?: number;
 };
@@ -552,16 +552,28 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="New message"><Ionicons name="create-outline" size={22} color={colors.ink} /></Pressable>}
       </View>
-  const chats=selected||assistantOpen ? null : (<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
-        {newMessageMode ? <>
+  const chats=selected||assistantOpen ? null : newMessageMode ? (
+    <FlatList<MessageRecipient> key="recipients" data={recipients.filter(r=>r.id!==user)}
+      initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
+      keyboardShouldPersistTaps="always" contentContainerStyle={feedStyles.messageList}
+      keyExtractor={item=>item.id}
+      ListHeaderComponent={<>
           <Text style={feedStyles.newMessageHint}>Choose a Brelap member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
-          {recipients.filter(r=>r.id!==user).map(item => <Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
+      </>}
+      ListEmptyComponent={<Text style={feedStyles.emptyMessages}>No members found.</Text>}
+      renderItem={({item})=><Pressable key={item.id} onPress={() => void openRecipient(item)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
             {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={feedStyles.messageAvatar} /> : <View style={[feedStyles.messageAvatar, feedStyles.avatarFallback]}><Ionicons name="person" size={20} color={colors.muted} /></View>}
             <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{item.full_name || item.username || "Brelap member"}</Text><Text style={feedStyles.messagePreview}>{item.location || (item.username ? `@${item.username}` : "")}</Text></View>
-          </Pressable>)}
-          {!recipients.length && <Text style={feedStyles.emptyMessages}>No members found.</Text>}
-        </> : <>
+          </Pressable>}
+    />
+  ) : (
+    <FlatList<MessageSummary> key="inbox" showsVerticalScrollIndicator={false}
+      data={pins.sorted(conversations).filter(c=>!filter||[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase()))}
+      initialNumToRender={10} maxToRenderPerBatch={6} windowSize={5}
+      keyExtractor={item=>item.id}
+      contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always"
+      ListHeaderComponent={<>
           {!!error && <Text style={feedStyles.messageError}>{error}</Text>}
           <InboxSearch style={{fontFamily:"Jakarta",backgroundColor:"#f3f5fa",padding:12,borderRadius:20,marginVertical:10}} placeholder="Search chats" value={filter} onChangeText={searchInbox}/>
  {(!filter&&addStory)&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,paddingVertical:8}}>
@@ -573,7 +585,8 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
 
           </Pressable>
 
-{pins.sorted(conversations).filter(c=>[c.other_user?.full_name,c.other_user?.username].join(" ").toLowerCase().includes(filter.toLowerCase())).map(item => {
+      </>}
+      renderItem={({item})=>{
             const user = item.other_user;
             const name = user?.full_name || user?.username || "Brelap member";
             return <Pressable key={item.id} onLongPress={()=>user?.id?controls.open({peer:user.id,name,pinned:pins.has(item.id),pin:()=>pins.toggle(item.id),profile:()=>onOpenProfile(user.id)}):pins.choose(item.id)} onPress={() => selectCached(item.id)} style={({ pressed }) => [feedStyles.messageRow, pressed && feedStyles.pressed]}>
@@ -581,11 +594,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
               <View style={feedStyles.messageCopy}><Text style={feedStyles.messageName}>{plainNotice(name, "Brelap member")}</Text><Text style={feedStyles.messagePreview} numberOfLines={1}>{controls.blocks[user?.id]?"This person is unavailable":prefs.preview?messagePreview(outgoing.filter(m=>m.conversation_id===item.id).at(-1)?.body||item.last_message?.body):"Message"}</Text></View>
               {pins.has(item.id)&&<Pin size={16} color={colors.blue}/>}<View style={feedStyles.messageMeta}>{item.unread_count > 0 && <View style={feedStyles.unread}><Text style={feedStyles.unreadText}>{item.unread_count}</Text></View>}</View>
             </Pressable>;
-          })}
+      }}
+      ListEmptyComponent={<>
           {loading && !conversations.length && !error && <ContentSkeleton/>}
           {!loading && conversations.length === 0 && !error && <Pressable onPress={()=>setNewMessageMode(true)}><Scene name="chat"/><Text style={feedStyles.emptyMessages}>No conversations yet. Start a message with a Brelap member.</Text><Text style={{textAlign:"center",fontFamily:"JakartaBold",color:colors.blue}}>New message</Text></Pressable>}
-        </>}
-      </ScrollView>)
+      </>}
+    />
+  );
   return <Animated.View style={[feedStyles.messageOverlay, { opacity: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] }]}>
       {replyStory&&selected&&<StoryViewer key={replyStory.id} items={[replyStory]} start={replyStory.id} close={()=>viewReplyStory(undefined)} refresh={()=>{}}/>}
       <ChatDock>{controls.sheet}{pins.sheet}{msgPins.sheet}
@@ -657,12 +672,12 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
       {!selected&&!assistantOpen&&!newMessageMode&&<>
        <OrderPager swipe={inboxSwipe}>{page=><View style={{flex:1,paddingHorizontal:18}}>
        {header(page)}
-       {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={!selected&&tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
+       {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls active={tab==="Calls"&&focused&&foreground} open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={!selected&&tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
        </View>}</OrderPager>
       </>}
       </InboxPages>
       </View>
-      {!selected&&!assistantOpen&&!newMessageMode&&<BlurView tint="light" intensity={52} experimentalBlurMethod="dimezisBlurView" onLayout={e=>measureBar(e.nativeEvent.layout.width)} style={{flexDirection:"row",backgroundColor:"#ffffffdc",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
+      {!selected&&!assistantOpen&&!newMessageMode&&<BlurView tint="light" intensity={52} experimentalBlurMethod={Platform.OS==="android"&&Number(Platform.Version)<31?"none":"dimezisBlurView"} onLayout={e=>measureBar(e.nativeEvent.layout.width)} style={{flexDirection:"row",backgroundColor:"#ffffffdc",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
         {!!slot&&<Animated.View pointerEvents="none" style={{position:"absolute",top:8,height:32,width:64,borderRadius:18,left:(slot-64)/2,backgroundColor:"#deedff",transform:[{translateX:Animated.multiply(inboxSwipe.x,slot)},{scaleX:inboxSwipe.x.interpolate({inputRange:[0,.5,1,1.5,2,2.5,3],outputRange:[1,1.42,1,1.42,1,1.42,1]})}]}}/>}
         {(["Chats","Calls","Groups","Menu"] as const).map((t,i)=>{
           const range=[i-1,i,i+1]
@@ -695,7 +710,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
   const feedPrefs=usePreferences(),playFeed=feedPrefs.autoplay; const communityIsActive = isActive && routeFocused && appIsActive;
   const cacheKey="public-feed-v2:"+(session?.user.id||"guest")
   const [offline,markOffline]=useState(false),[retry,reload]=useState(0)
-  const [renderLimit,showMorePosts]=useState(12);
+  const [renderLimit,showMorePosts]=useState(6);
   const [initialFeed,waitingFeed]=useState(true);
   const cursor=useRef(0),fetching=useRef(false),epoch=useRef(0)
   const refreshedFeed=useRef({at:0,key:"",retry:-1});
@@ -730,7 +745,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     }catch{if(ticket===epoch.current)markOffline(true)}
     finally{if(ticket===epoch.current){fetching.current=false;waitingFeed(false)}}
   },[cacheKey])
-  useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.filter(x=>x?.id && (!x.body||typeof x.body==="string")).slice(0,200))}}).catch(()=>{})
+  useEffect(()=>{let active=true;Store.getItem(cacheKey).then(v=>{if(v&&active&&cursor.current===0){const data=JSON.parse(v);if(Array.isArray(data))setFeedRows(old=>old.length||cursor.current!==0?old:data.filter(x=>x?.id && (!x.body||typeof x.body==="string")).slice(0,200))}}).catch(()=>{})
    return ()=>{active=false;epoch.current++;cursor.current=0}},[cacheKey])
   useFocusEffect(useCallback(()=>{
     if(!isActive)return;
@@ -772,9 +787,29 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     const saved=read<any[]>(cacheKey);
     return Array.isArray(saved)?saved.filter(x=>x?.id && (!x.body||typeof x.body==="string")):[];
   });
-  useEffect(()=>{if(feedRows.length||cursor.current!==0)saveSnapshot(cacheKey,feedRows.filter(r=>r.visibility==="public").slice(0,200),session?.user.id)},[cacheKey,feedRows])
-  useEffect(()=>{const id=setInterval(()=>setStories(old=>old.filter((s:any)=>Date.parse(s.expires_at||"")>Date.now()||(!s.expires_at&&Date.parse(s.created_at)+86400000>Date.now()))),30000);return ()=>clearInterval(id)},[])
-  useEffect(()=>{if(cursor.current!==0&&!offline)void Store.setItem(cacheKey,JSON.stringify(feedRows.filter(r=>r.visibility==="public").slice(0,200))).catch(()=>{})},[feedRows,cacheKey,offline])
+  useEffect(()=>{
+    if(!feedRows.length && cursor.current===0)return;
+    // Merge page and ranking updates before serializing the same feed twice.
+    const timer=setTimeout(()=>{
+      const rows=feedRows.filter(r=>r.visibility==="public").slice(0,200);
+      if(!saveSnapshot(cacheKey,rows,session?.user.id) && !offline && cursor.current!==0)
+        void Store.setItem(cacheKey,JSON.stringify(rows)).catch(()=>{});
+    },350);
+    return ()=>clearTimeout(timer);
+  },[cacheKey,feedRows,offline,session?.user.id])
+  useEffect(()=>{
+    if(!communityIsActive)return;
+    function expire(){
+      const now=Date.now();
+      setStories(old=>{
+        const next=old.filter(s=>Date.parse(s.expires_at||"")>now||(!s.expires_at&&Date.parse(s.created_at||"")+86400000>now));
+        return old.length===next.length?old:next;
+      });
+    }
+    expire();
+    const id=setInterval(expire,30000);
+    return ()=>clearInterval(id);
+  },[communityIsActive])
   const [activeFeedPostId, setActiveFeedPostId] = useState<string | null>(null);
   const [mediaViewer, setMediaViewer] = useState<MediaViewerSelection | null>(null);
   const postLayouts = useRef(new Map<string, { y: number; height: number }>());
@@ -841,7 +876,7 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     onScroll(event);
     const {contentSize,contentOffset,layoutMeasurement}=event.nativeEvent
     if(contentSize.height-contentOffset.y-layoutMeasurement.height<750){
-      if(renderLimit<matchingPosts.length)showMorePosts(n=>n+12);
+      if(renderLimit<matchingPosts.length)showMorePosts(renderLimit+6);
       else if(!offline)void loadPage()
     }
     const nextY = Math.max(0, event.nativeEvent.contentOffset.y);
@@ -936,6 +971,8 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     if (communityIsActive && !offline && !followingOnly && !searchText.trim() &&
         !recommended.length && cursor.current > 0) void loadPage()
   }, [communityIsActive, offline, followingOnly, searchText, recommended, loadPage])
+  const query = searchText.trim().toLowerCase();
+  const matchingPosts = useMemo(()=>{
   const timeline = followingOnly || searchText.trim() ? feedRows.filter(x=>visiblePost(x,feedPrefs)) : recommended;
   const linked = entry.post && !timeline.some(row => row.id === entry.post)
     ? (linkedPost?.id===entry.post?linkedPost:feedRows.find(row => row.id === entry.post)) : null;
@@ -959,12 +996,12 @@ function CommunityPage({ onScroll, onOverlayChange, messageTo, storyId, isActive
     saved: Boolean(post.saved_by_me),
     initialComments: [] as string[],
   }));
-  const query = searchText.trim().toLowerCase();
-  const matchingPosts = (entry.post?[...posts].sort((a,b)=>Number(b.id===entry.post)-Number(a.id===entry.post)):posts).filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => String(value).toLowerCase().includes(query)));
-  const visiblePosts=matchingPosts.slice(0,renderLimit);
-  const videoIds = new Set<string>(visiblePosts
+  return (entry.post?[...posts].sort((a,b)=>Number(b.id===entry.post)-Number(a.id===entry.post)):posts).filter(post=>!followingOnly || following?.has(post.authorId)).filter(post => !query || [post.name, post.handle, post.text].some(value => String(value).toLowerCase().includes(query)));
+  },[entry.post,linkedPost,feedRows,followingOnly,following,query,feedPrefs,recommended,excluded]);
+  const visiblePosts=useMemo(()=>matchingPosts.slice(0,renderLimit),[matchingPosts,renderLimit]);
+  const videoIds = useMemo(()=>new Set<string>(visiblePosts
     .filter(post => post.images?.some((uri: string) => isVideoMedia(uri)) || isVideoMedia(post.image))
-    .map(post => post.id));
+    .map(post => post.id)),[visiblePosts]);
   const layoutIds = JSON.stringify(visiblePosts.map(post => post.id));
   useEffect(() => {
     const ids = new Set(JSON.parse(layoutIds));
@@ -1252,3 +1289,11 @@ const feedStyles = StyleSheet.create({
   chatComposer: { paddingHorizontal:12,backgroundColor:"white",flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
   messageInput: { flex: 1, height: 42, borderRadius: 21, backgroundColor: colors.soft, paddingHorizontal: 15, color: colors.ink, fontSize: 14 },
 });
+
+const StableHomePage = memo(HomePage);
+
+const StableRepairPage = memo(RepairPage);
+
+const StableCommunityPage = memo(CommunityPage);
+
+const StableMorePage = memo(MorePage);

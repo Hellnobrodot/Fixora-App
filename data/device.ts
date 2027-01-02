@@ -15,6 +15,8 @@ function remember(key:string, raw:string){
   if(hot.size>=32)hot.delete(hot.keys().next().value!);
   hot.set(key,raw);
 }
+const digests = new Map<string,string>();
+let pinnedUrls: Set<string> | undefined;
 let cachedKey: Uint8Array | undefined;
 const listeners = new Set<() => void>();
 export function currentAccount() {
@@ -33,6 +35,8 @@ export function activate(uid: string) {
   if (uid === account) return;
   const old = account;
   hot.clear();
+  digests.clear();
+  pinnedUrls=undefined;
   account = uid;
   cachedKey = undefined;
   if (old) {
@@ -45,7 +49,12 @@ export function activate(uid: string) {
   listeners.forEach((fn) => fn());
 }
 function digest(s: string) {
-  return Buffer.from(hash(Buffer.from(s)).slice(0, 18)).toString("hex");
+  const hit=digests.get(s);
+  if(hit)return hit;
+  const result=Buffer.from(hash(Buffer.from(s)).slice(0, 18)).toString("hex");
+  if(digests.size>=256)digests.delete(digests.keys().next().value!);
+  if(s.length<1024)digests.set(s,result);
+  return result;
 }
 function file(key: string, uid = account) {
   return new File(directory(uid), digest(key));
@@ -154,8 +163,13 @@ export class StoredMap<T> extends Map<string, T> {
   }
 }
 
-// Consult legacy downloads only after native loading fails. Never start a
-// second download alongside Fresco or ExoPlayer.
+// Consult one small per-user index before rendering a grid. Legacy files
+// can still be checked on a native image load failure.
+export function pinnedCover(url:string) {
+  if(!account)return;
+  pinnedUrls ??= new Set(read<string[]>("cover-index")||[]);
+  if (pinnedUrls.has(url)) return offlineCopy(url);
+}
 export function offlineCopy(url: string) {
   if (!account || !/^https:\/\//i.test(url)) return;
   try {
@@ -215,5 +229,9 @@ export async function pinCovers(
     } finally {
       if (tmp.uri !== dest.uri && tmp.exists) tmp.delete();
     }
+  }
+  if (uid===account && active()) {
+    pinnedUrls = new Set(urls);
+    save("cover-index",urls,uid);
   }
 }

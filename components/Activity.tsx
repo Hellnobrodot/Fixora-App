@@ -35,6 +35,7 @@ export function Presence({ peer }: { peer: string }) {
   useEffect(() => {
     let live = true;
     function read() {
+      if(AppState.currentState!=="active")return;
       supabase.rpc("chat_presence", { peer }).then(({ data }) => {
         if (live) set(data);
       });

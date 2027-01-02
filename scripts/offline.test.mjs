@@ -571,3 +571,82 @@ test("Android requests POST_NOTIFICATIONS once even when Expo initially says den
     assert.equal(count,version>=33?1:0);
   }
 });
+
+test("background message saves once for offline open, ignores stale messages and account changes",()=>{
+  const disk=new Map();
+  const inbox=new Map([["alice",[{id:"thread",unread_count:0}]]]),threads=new Map();
+  const d=boot("incomingChat",disk,{"./chat":{threads,inbox},"./alerts":{messagePreview:s=>s}});
+  const row={id:"new",conversation_id:"thread",body:"sealed",created_at:"2027-01-01T09:00:00Z"};
+  d.cacheIncoming("alice",row,"hello","notice");
+  d.cacheIncoming("alice",row,"hello","notice");
+  d.cacheIncoming("alice",{...row,id:"old",created_at:"2027-01-01T08:00:00Z"},"previous");
+  assert.deepEqual(threads.get("alicethread").map(r=>r.body),["previous","hello"]);
+  assert.equal(inbox.get("alice")[0].last_message.body,"hello");
+  assert.equal(inbox.get("alice")[0].unread_count,1);
+  assert.deepEqual(disk.get("alicechat-alert-routes"),[["notice","thread"]]);
+  d.switchTo("bob");
+  d.cacheIncoming("alice",{...row,id:"next"},"wrong account","other");
+  assert.equal(threads.get("alicethread").length,2);
+  assert.equal(disk.has("bobchat-alert-routes"),false);
+});
+
+test("profile requests run concurrently and skip unvisited service and class tabs",async()=>{
+  const id="22222222-2222-4222-8222-222222222222";
+  const batch=[];
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  const supabase={
+    auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
+    from(table){
+      const result=async()=>{
+        batch.push(table);
+        await gate;
+        return {data:table==="profiles"?{id}:table==="follows"?{follower_id:"alice"}:[],count:3};
+      };
+      return {select(){return this},eq(){return this},order(){return this},
+        then(resolve,reject){return result().then(resolve,reject)},limit:result,maybeSingle:result};
+    }
+  };
+  const repo=boot("fixoraRepository",new Map(),{
+    "./alerts":{},"./chat":{},"./chatSound":{},"./batchActivity":{batchActivity:()=>()=>{}},
+    "../supabase":{supabase,requireSupabaseConfig(){}}
+  });
+  const profile=repo.getPublicProfile(id);
+  await wait(0);
+  assert.deepEqual(batch.sort(),["follows","follows","follows","posts_feed","profiles"]);
+  release();
+  const result=await profile;
+  assert.equal(result.isFollowing,true);
+  assert.equal(result.followers,3);
+  assert.equal(result.profile.id,id);
+});
+
+test("APK9 registers native calls even if the optional preview task fails and activity is muted",async()=>{
+  const calls=[],categories=new Map();
+  let allowed=true;
+  const api={
+    setNotificationHandler(){},AndroidImportance:{MAX:5,HIGH:4,NONE:0},
+    setNotificationChannelAsync:async()=>{},getNotificationChannelAsync:async()=>({importance:0}),
+    setNotificationCategoryAsync:async(identifier,actions)=>categories.set(identifier,{identifier,actions}),
+    getNotificationCategoriesAsync:async()=>[...categories.values()],
+    getPermissionsAsync:async()=>({granted:allowed}),getExpoPushTokenAsync:async()=>({data:"test-token"})
+  };
+  const d=boot("push",new Map(),{
+    "./callSound":{backgroundRingAvailable:true},"./pushPreview":{compact:true,enablePreviews:async()=>{throw Error()}},
+    "expo-constants":{default:{expoConfig:{android:{package:"com.fixora.standalone"}}}},
+    "expo-modules-core":{requireOptionalNativeModule:()=>true},
+    "react-native":{Platform:{OS:"android"},NativeModules:{FixoraLiveEffects:{nativeIncomingCall:true,nativeActions:true}}},
+    "expo-notifications":api,"@react-native-async-storage/async-storage":{default:{getItem:async()=>null,setItem:async()=>{}}},
+    "../supabase":{supabase:{auth:{getSession:async()=>({data:{session:{user:{id:"alice"}}}})},
+      rpc:async(name,params)=>{calls.push([name,params]);return {}}}}
+  });
+  assert.equal(await d.registerPush("bob"),false);
+  assert.deepEqual(await Promise.all([d.registerPush("alice"),d.registerPush("alice")]),[true,true]);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],"brelap_register_actions");
+  assert.equal(calls[0][1].action_mask,55);
+  assert.equal(calls[0][1].preview,false);
+  allowed=false;
+  assert.equal(await d.registerPush("alice"),false);
+  assert.equal(calls.length,1);
+});
