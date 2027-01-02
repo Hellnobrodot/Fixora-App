@@ -2,7 +2,9 @@ import {Switch} from "../../components/GlassSwitch";
 import { supabase } from "../../supabase";
 import { InboxPrivacy } from "../../components/InboxControls";
 import * as Updates from "expo-updates";
-import { Alert as UpdateAlert } from "react-native";
+import {Linking, Platform} from "react-native";
+import {requestNotificationAccess} from "../../data/notificationAccess";
+import {nativePush,registerPush} from "../../data/push";
 import { Dialog as Alert } from "../../components/Dialogs";
 import Storage from "@react-native-async-storage/async-storage";
 import { soundKey } from "../../data/chatSound";
@@ -25,6 +27,37 @@ type ToggleKey = "push" | "tips" | "location" | "activity" | "messages";
 export default function Settings() {
   const router = useRouter();
   const { session, signOut } = useAuth();
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  async function checkPhone(){
+    if (checkingPhone || !session) return;
+    setCheckingPhone(true);
+    const settings = [
+      {text:"Close",style:"cancel" as const},
+      {text:"Open settings",onPress:()=>{void Linking.openSettings()}}
+    ];
+    try {
+      const api=nativePush();
+      if(!api)return Alert.alert("Notifications unavailable","This installation is missing push support.");
+      if(!await requestNotificationAccess(api))
+        return Alert.alert("Notifications are off","Allow Brelap notifications in your phone settings.",settings);
+      const registered=await registerPush(session.user.id);
+      if(!registered)throw Error();
+      if(Platform.OS==="android"){
+        const channels=await api.getNotificationChannelsAsync();
+        const voice=channels?.find(c=>c.id==="brelap-voice-v2") ?? channels?.find(c=>c.id==="incoming-calls");
+        const activity=channels?.find(c=>c.id==="activity");
+        if(voice && voice.importance < api.AndroidImportance.DEFAULT)
+          return Alert.alert("Call alerts are quiet","This phone is registered. Check call sound and vibration in Settings.",settings);
+        if(activity?.importance===api.AndroidImportance.NONE)
+          return Alert.alert("Activity alerts are off","This phone is registered. Enable Brelap activity in Settings.",settings);
+      }
+      Alert.alert("Phone registered","Notifications are allowed and Brelap saved this phone for alerts.",settings);
+    } catch {
+      Alert.alert("Registration incomplete","Brelap couldn’t confirm notification access and registration. Check your connection and retry.",[
+        {text:"Close",style:"cancel"},{text:"Retry",onPress:()=>void checkPhone()}
+      ]);
+    } finally {setCheckingPhone(false)}
+  }
   const [mail, setMail] = useState<{ updates: boolean; promotions: boolean }>(),
     [savingMail, busyMail] = useState(false);
   useEffect(() => {
@@ -178,6 +211,12 @@ export default function Settings() {
         />
       </SettingsGroup>
       <SettingsGroup title="Notifications">
+        {!!session && Platform.OS!=="web" && <SettingRow
+          icon="notifications-outline"
+          label="Phone notifications"
+          meta={checkingPhone ? "Checking this phone…" : "Check permissions and register this phone for alerts"}
+          onPress={()=>void checkPhone()}
+        />}
         <SettingRow
           icon="options-outline"
           label="In-app alerts"
@@ -369,12 +408,12 @@ export default function Settings() {
         onPress={async () => {
           try {
             if (!Updates.isEnabled)
-              return UpdateAlert.alert("Updates unavailable in this build");
+              return Alert.alert("Updates unavailable in this build");
             const check = await Updates.checkForUpdateAsync();
             if (!check.isAvailable)
-              return UpdateAlert.alert("Your build is up to date");
+              return Alert.alert("Your build is up to date");
             await Updates.fetchUpdateAsync();
-            UpdateAlert.alert(
+            Alert.alert(
               "Update ready",
               "Restart Brelap to apply changes.",
               [
@@ -383,7 +422,7 @@ export default function Settings() {
               ],
             );
           } catch {
-            UpdateAlert.alert(
+            Alert.alert(
               "Could not check for updates",
               "Check your connection and try again.",
             );

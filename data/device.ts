@@ -45,9 +45,7 @@ export function activate(uid: string) {
   listeners.forEach((fn) => fn());
 }
 function digest(s: string) {
-  return Buffer.from(hash(Buffer.from(s)))
-    .subarray(0, 18)
-    .toString("hex");
+  return Buffer.from(hash(Buffer.from(s)).slice(0, 18)).toString("hex");
 }
 function file(key: string, uid = account) {
   return new File(directory(uid), digest(key));
@@ -69,7 +67,8 @@ function deviceKey() {
 export function readBytes(key: string) {
   if (!account) return;
   try {
-    const f = file(key);
+    let f = file(key);
+    if (!f.exists) f = file("backup:" + key);
     if (!f.exists) return;
     const b = f.bytesSync();
     return (
@@ -91,9 +90,28 @@ export function writeBytes(key: string, bytes: Uint8Array, uid = account) {
     out.set(nonce);
     out.set(data, 24);
     const tmp = file("pending:" + key);
-    tmp.write(out);
-    if (f.exists) f.delete();
-    tmp.move(f);
+    // Some native bridges cannot write a TypedArray directly. Base64 is
+    // decoded by the filesystem module, so the encrypted format stays identical.
+    try {
+      tmp.write(out);
+      if (tmp.size !== out.length) throw Error("Incomplete write");
+    } catch {
+      tmp.write(Buffer.from(out).toString("base64"), {encoding:"base64"});
+      if (tmp.size !== out.length) return;
+    }
+    const backup=file("backup:"+key);
+    if (f.exists) {
+      if (backup.exists) backup.delete();
+      file(key).move(backup);
+    }
+    try {
+      tmp.move(f);
+    } catch {
+      // A native rename failure must not discard the last committed copy.
+      if (!f.exists && backup.exists) backup.move(f);
+      return;
+    }
+    try { if (backup.exists) backup.delete(); } catch {}
     hot.delete(key);
     return true;
   } catch {}

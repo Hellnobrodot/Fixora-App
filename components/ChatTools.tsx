@@ -1,3 +1,4 @@
+import {composerDraft} from "../data/composerDraft";
 import { ChatPhoto } from "./ChatPhoto";
 import { Image } from "./DeviceImage";
 import { Dialog as Alert } from "./Dialogs";
@@ -589,6 +590,7 @@ export function ChatBar({
   const input = useRef<TextInput>(null),
     slide = useRef(new Animated.Value(0)).current;
 
+  const [draft] = useState(() => composerDraft(set, () => input.current?.clear()));
   const key = "stickers:" + user;
   const [custom, setCustom] = useState<string[]>([]),
     [quote, setQuote] = useState(""),[quotedId,quoteId]=useState("");
@@ -717,13 +719,12 @@ export function ChatBar({
         }}
         onSubmit={() =>
           run(async () => {
-            const body = text.trim();
-            if (
-              body &&
-              (await send(quote&&quotedId?"fxreply:message:"+quotedId+"\n"+body:quote ? "> " + quote + "\n" + body : body))
-            ) {
-              setQuote("");
-              set((old) => (old === text ? "" : old));
+            const sent = await draft.submit(body =>
+              send(quote && quotedId ? "fxreply:message:"+quotedId+"\n"+body : quote ? "> "+quote+"\n"+body : body)
+            );
+            if (sent) {
+              setQuote(current => current === quote ? "" : current);
+              quoteId(current => current === quotedId ? "" : current);
             }
           })
         }
@@ -734,7 +735,7 @@ export function ChatBar({
               ref={input}
               onFocus={() => show(false)}
               value={text}
-              onChangeText={set}
+              onChangeText={draft.edit}
               multiline
               placeholder="Message"
               placeholderTextColor="#696e74"
@@ -755,7 +756,7 @@ export function ChatBar({
                 <Pressable
                   accessibilityLabel="Add a quick reply"
                   onPress={() => {
-                    set("Thanks! ");
+                    draft.edit("Thanks! ");
                     input.current?.focus();
                   }}
                   style={{
@@ -816,7 +817,7 @@ export function ChatBar({
               ref={input}
               onFocus={() => show(false)}
               value={text}
-              onChangeText={set}
+              onChangeText={draft.edit}
               multiline
               placeholder="Message"
               placeholderTextColor="#696e74"
@@ -902,7 +903,7 @@ export function ChatBar({
                         alignItems: "center",
                         paddingVertical: 4,
                       }}
-                      onPress={() => set((t) => t + e)}
+                      onPress={() => draft.append(e)}
                     >
                       <Text style={{ fontSize: 28 }}>{e}</Text>
                     </Pressable>

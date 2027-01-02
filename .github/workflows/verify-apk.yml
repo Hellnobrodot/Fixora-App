@@ -39,8 +39,14 @@ jobs:
           unzip -p Brelap.apk "classes*.dex" > classes.bin
           for marker in fixoraCallId localPreview fxDecline fxAnswer; do echo "$marker"; LC_ALL=C grep -aFq "$marker" classes.bin || missing=1; done
           test -z "$missing"
-          if grep -q "versionCode='8'" info; then
-            "$tools/apksigner" verify --print-certs Brelap.apk | grep -iF 'certificate SHA-256 digest: 296e7163b5a8a88559e5fa146fc732c87e1deb526c64e1d0c0b7a50c7eb9a289' || echo '::warning::Certificate differs from version 7. This APK requires a clean install.'
+          if grep -q "versionCode='9'" info; then
+            grep -q 'android.permission.POST_NOTIFICATIONS' manifest
+            grep -q 'gcm_defaultSenderId' resources
+            grep -aq 'nativeIncomingCall' classes.bin
+            grep -aq 'nativeIncomingCall' bundle
+            "$tools/apksigner" verify --print-certs Brelap.apk | grep -iF 'certificate SHA-256 digest: df76e575da587bae2927774f9c16fc7d9ded11fb4d6f29d25c9ece76615fb384'
+          fi
+          if grep -Eq "versionCode='(8|9)'" info; then
             for marker in viewNotice 'Mute 1h' RNPurchases nativeActions brelap-voice-v2 startRingtoneWithVibration; do
               echo "Native $marker"
               LC_ALL=C grep -aFq "$marker" classes.bin

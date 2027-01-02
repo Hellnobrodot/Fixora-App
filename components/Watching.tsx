@@ -6,7 +6,8 @@ import {currentAccount,onAccount,read,save} from "../data/device"
 import { Art, cost } from "./ServiceArt";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useSyncExternalStore, useState } from "react";
-import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { Dialog as Alert } from "./Dialogs";
+import { ActivityIndicator, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../data/AuthContext";
 import { supabase } from "../supabase";
@@ -45,13 +46,18 @@ hydrate();
 export async function retryWatches(uid:string){
  if(!uid||uid!==currentAccount()||!watchChanges().length)return;
  let changed=false;
- await flushWatches(uid,(edit,ok)=>{
+ await flushWatches(uid,(edit,ok,offline)=>{
    changed=true;
    version++;loading=false;
    if(ok){
      rows=rows.filter(w=>w[edit.field]!==edit.id);
      if(edit.wanted)rows.unshift(edit.row);
      save("watch-list",rows,uid);
+   }else if(offline){
+     Alert.alert("Couldn’t sync this change","Reconnect and try again.",[
+       {text:"Cancel",style:"cancel"},
+       {text:"Retry",onPress:()=>{if(stageWatch(uid,edit)){emit();void retryWatches(uid)}}}
+     ]);
    }else Alert.alert("Couldn’t update watched items","The listing may no longer be available.");
    if(edit.field==="product")requestStats(edit.id);
    emit();
@@ -168,7 +174,7 @@ export function WatchButton({
       ||(product?read<any[]>("recentListings")?.find(x=>x.id===id):null);
     const row={product:product||null,service:service||null,p:product?listing:null,o:service?listing:null};
     if(!stageWatch(uid,{field,id,wanted:!on,row})){
-      Alert.alert("Couldn’t save this change","Check the available storage on this phone.");
+      Alert.alert("Account changed","Reopen this listing to try again.");
       return;
     }
     if(stat)stat.likes=Math.max(0,stat.likes+(on?-1:1));

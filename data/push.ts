@@ -13,33 +13,31 @@ export function nativePush(): typeof import("expo-notifications") | null {
     return require("expo-notifications");
   if (
     Platform.OS !== "android" ||
-    !(
-      NativeModules.FixoraLiveEffects?.firebaseMessaging ??
-      (Constants.expoConfig?.android?.package === "com.fixora.standalone" ||
-        Constants.expoConfig?.extra?.pushEnabled)
-    ) ||
+    !(NativeModules.FixoraLiveEffects?.firebaseMessaging ||
+      Constants.expoConfig?.android?.package === "com.fixora.standalone" ||
+      Constants.expoConfig?.extra?.pushEnabled) ||
     !requireOptionalNativeModule("ExpoNotificationPermissionsModule")
   )
     return null;
   return require("expo-notifications");
 }
 const registrations = new Map<string, Promise<boolean>>();
-export function registerPush(uid: string, ask = false) {
+export function registerPush(uid: string) {
   const key = uid + ":" + generation;
   const current = registrations.get(key);
   if (current) return current;
-  const work = timedRegistration(uid, ask).finally(() =>
+  const work = timedRegistration(uid).finally(() =>
     registrations.delete(key),
   );
   registrations.set(key, work);
   return work;
 }
-async function timedRegistration(uid: string, ask: boolean) {
+async function timedRegistration(uid: string) {
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      register(uid, ask, () => expired),
+      register(uid, () => expired),
       new Promise<boolean>((_, reject) => {
         timer = setTimeout(() => {
           expired = true;
@@ -53,7 +51,7 @@ async function timedRegistration(uid: string, ask: boolean) {
     clearTimeout(timer);
   }
 }
-async function register(uid: string, ask: boolean, expired: () => boolean) {
+async function register(uid: string, expired: () => boolean) {
   const start = generation;
   const api = nativePush();
   if (!api) return false;
@@ -125,15 +123,8 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
       return bits | (name==="fixoraChat"?1:name==="brelapComment"?2:4);
     },0);
   }
-  let { granted, canAskAgain } = await api.getPermissionsAsync();
-  if (!granted && ask && canAskAgain)
-    granted = (await api.requestPermissionsAsync()).granted;
-  if (!granted) {
-    await unregisterPush();
-    return false;
-  }
-  const channel = Platform.OS==="android" ? await api.getNotificationChannelAsync("activity") : null;
-  if (channel?.importance === api.AndroidImportance.NONE) return false;
+  if (!(await api.getPermissionsAsync()).granted) return false;
+  // A muted activity channel must not unregister calls or prevent token rotation.
   const value = (
     await api.getExpoPushTokenAsync({
       projectId: Constants.expoConfig?.extra?.eas?.projectId,
@@ -148,7 +139,7 @@ async function register(uid: string, ask: boolean, expired: () => boolean) {
   if (start !== generation) return false;
   if (expired()) return false;
   const { error } = await supabase.rpc("brelap_register_actions", {
-    action_mask:mask | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
+    action_mask:mask | (NativeModules.FixoraLiveEffects?.nativeIncomingCall ? 32 : 0) | (NativeModules.FixoraLiveEffects?.nativeActions ? 16 : 0) | (preview && backgroundRingAvailable ? 8 : 0),
     device_token: value,
     compact,
     preview,

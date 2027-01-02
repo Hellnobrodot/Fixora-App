@@ -1,9 +1,11 @@
+import {requestNotificationAccess} from "../data/notificationAccess";
 import {useEffect} from "react";
 import {AppState,Platform} from "react-native";
 import {nativePush,registerPush} from "../data/push";
 
 // The OS owns each prompt. Never present two permission activities together.
 let chain=Promise.resolve();
+let asked=false;
 export function PermissionSheet({uid,calling}:{uid:string;calling:boolean}){
   useEffect(()=>{
     if(calling||Platform.OS==="web")return;
@@ -12,11 +14,10 @@ export function PermissionSheet({uid,calling}:{uid:string;calling:boolean}){
     async function run(){
       const requests=[
         async()=>{
-          if(!api)return;
-          if(Platform.OS==="android")await api.setNotificationChannelAsync("activity",{name:"Brelap activity",sound:"default",importance:api.AndroidImportance.HIGH});
-          let p=await api.getPermissionsAsync();
-          if(live&&p.status==="undetermined"&&p.canAskAgain)p=await api.requestPermissionsAsync();
-          if(live&&p.granted)void registerPush(uid).catch(()=>{});
+          if(!api || asked)return;
+          asked=true;
+          const allowed=await requestNotificationAccess(api).catch(error=>{asked=false;throw error});
+          if(live&&allowed)void registerPush(uid).catch(()=>{});
         },
         async()=>{
           const {Camera}=await import("expo-camera");

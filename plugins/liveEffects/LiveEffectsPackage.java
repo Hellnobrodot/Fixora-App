@@ -67,6 +67,7 @@ public final class LiveEffectsPackage implements ReactPackage {
             values.put("version", 4);
             values.put("pushStyle", 2);
             values.put("nativeActions", true);
+            values.put("nativeIncomingCall", true);
             values.put("firebaseMessaging", app.getResources().getIdentifier(
                 "gcm_defaultSenderId", "string", app.getPackageName()) != 0);
             return values;

@@ -46,7 +46,7 @@ import {ChatWallpaper} from "./ChatWallpaper"
 import Store from "@react-native-async-storage/async-storage"
 import {CreateStory} from "./CreateStory"
 import {StoryViewer} from "./StoryViewer"
-import {Fragment} from "react"
+import {Fragment,memo,type ReactNode} from "react"
 import {Suggestions,Reels} from "./Discover"
 import {Publish} from "./Publish"
 import {FadeOutUp,FadeIn,FadeOut} from "react-native-reanimated"
@@ -319,6 +319,12 @@ function StoryTile({ story, onPress }: { story: CommunityStory; count?: number; 
     <Text style={feedStyles.storyName} numberOfLines={2}>{story.name}</Text>
   </Pressable>;
 }
+// Leave the inbox mounted at its previous scroll position. A direct link
+// can skip mounting it altogether until the user actually opens the list.
+const InboxPages = memo(function InboxPages({children}:{hidden:boolean;children:ReactNode}){
+  return <>{children}</>;
+},(_,next)=>next.hidden);
+
 export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef,direct=false,onClose, onOpenProfile, onUnreadCountChange, initialSelected }: {stories?:CommunityStory[];seeStory?:(x:CommunityStory)=>void;addStory?:()=>void;groupCount?:number;backRef?:{current:(()=>boolean)|null};direct?:boolean; onClose: () => void; onOpenProfile: (id: string) => void; onUnreadCountChange: (count: number) => void; initialSelected: string | null }) {
   const slide = useRef(new Animated.Value(direct?0:1)).current;
   const {group:linkedRoom}=useLocalSearchParams<{group?:string}>()
@@ -477,19 +483,24 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         }
       }catch(e){if(live&&!threads.get(user+selected!)?.length&&!queued(user).length)setError("Could not refresh messages.")}
     }
-    void refresh();
-    const unsubscribe=subscribeConversationMessages(selected,refresh);
-    return ()=>{live=false;unsubscribe()};
+    // Let the local transcript paint before reconciling with the server.
+    const pendingRefresh=setTimeout(refresh,threads.has(user+selected)?180:0);
+    const unsubscribe=subscribeConversationMessages(selected,()=>{clearTimeout(pendingRefresh);void refresh()});
+    return ()=>{live=false;clearTimeout(pendingRefresh);unsubscribe()};
   },[selected,user,foreground,focused]);
   useEffect(() => {
     if (!newMessageMode) return;
     let activeRequest = true;
-    listMessageRecipients(recipientSearch).then(rows => {
+    const search=recipientSearch.trim().toLowerCase();
+    const known=conversations.map(c=>c.other_user).filter(p=>p?.id&&
+      [p.full_name,p.username].join(" ").toLowerCase().includes(search));
+    setRecipients(known as MessageRecipient[]);
+    const lookup=setTimeout(()=>listMessageRecipients(recipientSearch).then(rows => {
       if (activeRequest) setRecipients(rows as MessageRecipient[]);
     }).catch(reason => {
       if (activeRequest) setError(reason instanceof Error ? reason.message : "Could not find Brelap members.");
-    });
-    return () => { activeRequest = false; };
+    }),search?180:0);
+    return () => { activeRequest = false;clearTimeout(lookup); };
   }, [newMessageMode, recipientSearch]);
   const picking=useRef(false);
   const openRecipient = async (recipient: MessageRecipient) => {
@@ -497,7 +508,13 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
     picking.current=true;
     try {
       setError("");
-      const conversationId=conversations.find(c=>c.other_user?.id===recipient.id)?.id||await getOrCreateConversation(recipient.id);
+      const existing=conversations.find(c=>c.other_user?.id===recipient.id)?.id;
+      if(!existing){
+        router.push({pathname:"/chat",params:{messageTo:recipient.id}});
+        setNewMessageMode(false);
+        return;
+      }
+      const conversationId=existing;
       selectCached(conversationId);
       void loadConversations();
       setNewMessageMode(false);
@@ -532,7 +549,7 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         {selected&&!assistantOpen&&!unavailable&&<ChatActions filter={v=>{queryChat("");filterChat(v)}} peer={active?.other_user} profile={()=>active?.other_user?.id&&onOpenProfile(active.other_user.id)}/>}
         {!assistantOpen && !selected && !newMessageMode && tab==="Chats" && <Pressable style={feedStyles.newMessageButton} hitSlop={8} onPress={() => setNewMessageMode(true)} accessibilityRole="button" accessibilityLabel="New message"><Ionicons name="create-outline" size={22} color={colors.ink} /></Pressable>}
       </View>
-  const chats=(<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
+  const chats=selected||assistantOpen ? null : (<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={feedStyles.messageList} keyboardShouldPersistTaps="always">
         {newMessageMode ? <>
           <Text style={feedStyles.newMessageHint}>Choose a Brelap member to start a conversation.</Text>
           <View style={feedStyles.recipientSearch}><Ionicons name="search-outline" size={18} color={colors.muted} /><TextInput value={recipientSearch} onChangeText={setRecipientSearch} placeholder="Search members" placeholderTextColor={colors.muted} style={feedStyles.messageInput} /></View>
@@ -633,10 +650,14 @@ export function MessagesPage({ stories=[],seeStory,addStory,groupCount=0,backRef
         }} row={menu} user={user} close={()=>showMenu(null)}/>}<ChatBar key={selected} thread={selected} user={user} send={sendMessage} busy={sending}/></Receipts.Provider>
       </View> : newMessageMode ? chats : null}
       <View style={{flex:1,marginHorizontal:-18,display:selected||assistantOpen||newMessageMode?"none":"flex"}}>
+      <InboxPages hidden={!!selected||assistantOpen||newMessageMode}>
+      {!selected&&!assistantOpen&&!newMessageMode&&<>
        <OrderPager swipe={inboxSwipe}>{page=><View style={{flex:1,paddingHorizontal:18}}>
        {header(page)}
        {page==="Menu"?<InboxMenu groups={()=>inboxSwipe.move(2)} newChat={()=>{changeTab("Chats");setNewMessageMode(true)}}/>:page==="Calls"?<View style={{flex:1,marginHorizontal:-18}}><RecentCalls open={onOpenProfile}/></View>:page==="Groups"?<View style={{flex:1,marginHorizontal:-18}}><MessageGroups active={!selected&&tab==="Groups"} onClose={()=>inboxSwipe.move(0)}/></View>:chats}
        </View>}</OrderPager>
+      </>}
+      </InboxPages>
       </View>
       {!selected&&!assistantOpen&&!newMessageMode&&<BlurView tint="light" intensity={52} experimentalBlurMethod="dimezisBlurView" onLayout={e=>measureBar(e.nativeEvent.layout.width)} style={{flexDirection:"row",backgroundColor:"#ffffffdc",paddingVertical:8,borderTopWidth:StyleSheet.hairlineWidth,borderColor:"#e9ebef"}}>
         {!!slot&&<Animated.View pointerEvents="none" style={{position:"absolute",top:8,height:32,width:64,borderRadius:18,left:(slot-64)/2,backgroundColor:"#deedff",transform:[{translateX:Animated.multiply(inboxSwipe.x,slot)},{scaleX:inboxSwipe.x.interpolate({inputRange:[0,.5,1,1.5,2,2.5,3],outputRange:[1,1.42,1,1.42,1,1.42,1]})}]}}/>}

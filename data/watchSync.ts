@@ -14,9 +14,11 @@ export type Change = {
 };
 let changes: Change[] | undefined;
 let running = false;
+let volatile = false;
 let generation = 0;
 onAccount(() => {
   changes = undefined;
+  volatile = false;
   generation++;
   running = false;
 });
@@ -29,7 +31,9 @@ export function stageWatch(uid: string, next: Change) {
     ...watchChanges().filter((c) => c.field !== next.field || c.id !== next.id),
     next,
   ];
-  if (!save("watch-changes", updated, uid)) return false;
+  // A device-cache failure should never prevent an online like. Preserve the
+  // same ordered queue, account checks and last-intent-wins semantics.
+  volatile = !save("watch-changes", updated, uid);
   changes = updated;
   return true;
 }
@@ -50,7 +54,7 @@ export function overlayWatches(rows: Watch[]) {
 }
 export async function flushWatches(
   uid: string,
-  applied: (c: Change, ok: boolean) => void,
+  applied: (c: Change, ok: boolean, offline?: boolean) => void,
 ) {
   if (!uid || uid !== currentAccount() || running || !watchChanges().length)
     return;
@@ -91,11 +95,19 @@ export async function flushWatches(
       if (!watchChanges().includes(edit)) continue;
       changes = watchChanges().filter((c) => c !== edit);
       applied(edit, ok);
-      save("watch-changes", changes, uid);
+      volatile = !save("watch-changes", changes, uid);
     }
   } catch {
     // Transport errors leave the last intent on disk for the reconnect check.
   } finally {
-    if (epoch === generation) running = false;
+    if (epoch === generation) {
+      running = false;
+      if (volatile && changes?.length && !save("watch-changes", changes, uid)) {
+        const pending = changes;
+        changes = [];
+        for (const change of pending) applied(change, false, true);
+      }
+      volatile = false;
+    }
   }
 }

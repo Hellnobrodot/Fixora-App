@@ -69,17 +69,20 @@ module.exports=config=>withDangerousMod(ownPresentation(config),['android',async
       if (Build.VERSION.SDK_INT >= 26) {
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         val old = manager.getNotificationChannel("incoming-calls")
+        builder.setChannelId("incoming-calls")
         if (old == null || (old.importance >= 4 && old.sound == Settings.System.DEFAULT_NOTIFICATION_URI)) {
           val channel = android.app.NotificationChannel("brelap-voice-v2","Brelap calls",android.app.NotificationManager.IMPORTANCE_HIGH)
           val attrs = android.media.AudioAttributes.Builder()
             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
           channel.setSound(Settings.System.DEFAULT_RINGTONE_URI,attrs)
+          channel.vibrationPattern = longArrayOf(0,550,320,550,1580)
           channel.enableVibration(old?.shouldVibrate() ?: true)
           manager.createNotificationChannel(channel)
           builder.setChannelId(channel.id)
         }
       }
+      builder.setOngoing(true).setAutoCancel(true)
       val caller = androidx.core.app.Person.Builder().setName(content.title ?: "Brelap caller").setImportant(true)
       face?.let { caller.setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) }
       fun intentFor(id:String,label:String) = createNotificationResponseIntent(context, notification, NotificationAction(id,label,true))
@@ -95,16 +98,47 @@ ${nativeActions}
   if(!source.includes('FLAG_INSISTENT')){
     if(!source.includes('return builder.build()'))throw Error('Check SDK builder return');
     fs.writeFileSync(builder,source.replace('return builder.build()',`face?.let { builder.setLargeIcon(it) }
+    val isSilentCall = !shouldPlaySound()
     return builder.build().apply {
-      if(callId.isNotEmpty()) flags = flags or Notification.FLAG_INSISTENT
+      if(callId.isNotEmpty()) {
+        flags = flags or Notification.FLAG_INSISTENT
+        if(Build.VERSION.SDK_INT < 26 && !isSilentCall) {
+          defaults = defaults and Notification.DEFAULT_SOUND.inv()
+          sound = Settings.System.DEFAULT_RINGTONE_URI
+          audioAttributes = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()
+        }
+      }
     }`));
   }
   patch('service/delegates/FirebaseMessagingDelegate','val notification = createNotification(remoteMessage)',`
     val fx = runCatching { org.json.JSONObject(remoteMessage.data["body"] ?: "{}") }.getOrNull()
     val end = fx?.optString("endCall").orEmpty()
+    val history = context.getSharedPreferences("brelap.call.stop", Context.MODE_PRIVATE)
     if (end.isNotEmpty()) {
+      history.edit().putString("last",end).apply()
       val manager = context.getSystemService(android.app.NotificationManager::class.java)
       manager.activeNotifications.filter { it.notification.extras.getString("fixoraCallId") == end }.forEach { manager.cancel(it.tag,it.id) }
+      return
+    }
+    // The server sends a data-only FCM payload to this receiver. A top-level
+    // notification would be rendered by Play Services without our CallStyle.
+    if (fx != null && fx.optBoolean("nativeIncomingCall")) {
+      val call = fx.optString("callId")
+      val left = fx.optLong("expiresAt") - System.currentTimeMillis()
+      if (call.isBlank() || left <= 0 || history.getString("last",null) == call) return
+      val content = expo.modules.notifications.notifications.model.NotificationContent.Builder()
+        .setTitle(fx.optString("sender").ifBlank { "Brelap" })
+        .setText(if(fx.optBoolean("video")) "Incoming video call" else "Incoming voice call")
+        .setCategoryId("fixoraCall").setSticky(true).setAutoDismiss(true)
+        .setBody(fx).useDefaultSound().build()
+      val request = NotificationRequest(call,content,FirebaseNotificationTrigger(remoteMessage))
+      NotificationsService.receive(context, Notification(request,Date(remoteMessage.sentTime)))
+      if (android.os.Build.VERSION.SDK_INT < 26) {
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+          val manager = context.getSystemService(android.app.NotificationManager::class.java)
+          manager.activeNotifications.filter { it.tag == call }.forEach { manager.cancel(it.tag,it.id) }
+        },left.coerceAtMost(42000L))
+      }
       return
     }
     if (fx?.optBoolean("localPreview")==true) {
